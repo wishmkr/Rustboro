@@ -15,18 +15,11 @@ use core::ptr::{read_volatile, write_volatile};
 type Ptr = *mut u8;
 
 // struct SoundInfo
-const SI_IDENT: usize = 0x00;
 const SI_PCM_DMA_COUNTER: usize = 0x04;
 const SI_REVERB: usize = 0x05;
 const SI_MAX_CHANS: usize = 0x06;
 const SI_MASTER_VOLUME: usize = 0x07;
-const SI_PCM_DMA_PERIOD: usize = 0x0B;
-const SI_MAX_LINES: usize = 0x0C;
-const SI_PCM_SAMPLES_PER_VBLANK: usize = 0x10;
 const SI_DIV_FREQ: usize = 0x18;
-const SI_MPLAY_MAIN_HEAD: usize = 0x20;
-const SI_MUSIC_PLAYER_HEAD: usize = 0x24;
-const SI_CGB_SOUND: usize = 0x28;
 const SI_CHANS: usize = 0x50;
 const SI_PCM_BUFFER: usize = 0x350;
 
@@ -65,6 +58,7 @@ const VCOUNT_VBLANK: u32 = 160;
 const TOTAL_SCANLINES: u32 = 228;
 const REG_VCOUNT: crate::global::Rom<u8> =
     crate::global::Link::<u8>::io(0x0400_0006 as usize).rom();
+const VCOUNT: Ptr = REG_VCOUNT.as_ptr();
 
 const SF_START: u8 = 0x80;
 const SF_STOP: u8 = 0x40;
@@ -87,71 +81,58 @@ const TONEDATA_TYPE_CMP: u8 = 0x20;
 static sDecodingBuffer: crate::global::Global<crate::ffi::Align4<[i8; 0x40]>> =
     crate::global::Global::new(crate::ffi::Align4([0; 0x40]));
 
+// Every access of the mixer goes through these two. They are not `Link`'s,
+// which are Thumb code in ROM that the ARM code here cannot inline.
+#[inline(always)]
+#[cfg_attr(target_os = "none", unsafe(link_section = ".iwram_code"))]
+#[cfg_attr(target_arch = "arm", instruction_set(arm::a32))]
+fn load<T: Copy>(p: Ptr, off: usize) -> T {
+    // SAFETY: the callers pass SoundInfo, one of its channels, its buffer or
+    // a wave, with the offset of an aligned field or a sample inside it.
+    unsafe { read_volatile(p.wrapping_add(off).cast::<T>()) }
+}
+#[inline(always)]
+#[cfg_attr(target_os = "none", unsafe(link_section = ".iwram_code"))]
+#[cfg_attr(target_arch = "arm", instruction_set(arm::a32))]
+fn save<T: Copy>(p: Ptr, off: usize, v: T) {
+    // SAFETY: as for `load`; only RAM is written.
+    unsafe { write_volatile(p.wrapping_add(off).cast::<T>(), v) }
+}
 #[inline(always)]
 #[cfg_attr(target_os = "none", unsafe(link_section = ".iwram_code"))]
 #[cfg_attr(target_arch = "arm", instruction_set(arm::a32))]
 fn r8(p: Ptr, off: usize) -> u8 {
-    {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            read_volatile(p.add(off))
-        }
-    }
+    load(p, off)
 }
 #[inline(always)]
 #[cfg_attr(target_os = "none", unsafe(link_section = ".iwram_code"))]
 #[cfg_attr(target_arch = "arm", instruction_set(arm::a32))]
 fn w8(p: Ptr, off: usize, v: u8) {
-    {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            write_volatile(p.add(off), v)
-        }
-    }
+    save(p, off, v)
 }
 #[inline(always)]
 #[cfg_attr(target_os = "none", unsafe(link_section = ".iwram_code"))]
 #[cfg_attr(target_arch = "arm", instruction_set(arm::a32))]
 fn r32(p: Ptr, off: usize) -> u32 {
-    {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            read_volatile(p.add(off).cast::<u32>())
-        }
-    }
+    load(p, off)
 }
 #[inline(always)]
 #[cfg_attr(target_os = "none", unsafe(link_section = ".iwram_code"))]
 #[cfg_attr(target_arch = "arm", instruction_set(arm::a32))]
 fn w32(p: Ptr, off: usize, v: u32) {
-    {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            write_volatile(p.add(off).cast::<u32>(), v)
-        }
-    }
+    save(p, off, v)
 }
 #[inline(always)]
 #[cfg_attr(target_os = "none", unsafe(link_section = ".iwram_code"))]
 #[cfg_attr(target_arch = "arm", instruction_set(arm::a32))]
 fn rp(p: Ptr, off: usize) -> Ptr {
-    {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            read_volatile(p.add(off).cast::<Ptr>())
-        }
-    }
+    load(p, off)
 }
 #[inline(always)]
 #[cfg_attr(target_os = "none", unsafe(link_section = ".iwram_code"))]
 #[cfg_attr(target_arch = "arm", instruction_set(arm::a32))]
 fn wp(p: Ptr, off: usize, v: Ptr) {
-    {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            write_volatile(p.add(off).cast::<Ptr>(), v)
-        }
-    }
+    save(p, off, v)
 }
 
 /// The scanline, counting the vblank lines as after the visible ones.
@@ -159,12 +140,7 @@ fn wp(p: Ptr, off: usize, v: Ptr) {
 #[cfg_attr(target_os = "none", unsafe(link_section = ".iwram_code"))]
 #[cfg_attr(target_arch = "arm", instruction_set(arm::a32))]
 fn scanline() -> u32 {
-    let v = u32::from({
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            read_volatile(REG_VCOUNT.as_ptr())
-        }
-    });
+    let v = u32::from(r8(VCOUNT, 0));
     if v < VCOUNT_VBLANK {
         v + TOTAL_SCANLINES
     } else {
@@ -177,91 +153,43 @@ fn scanline() -> u32 {
 /// This one stays in ROM (Thumb), so it uses none of the IWRAM helpers below.
 #[unsafe(no_mangle)]
 pub fn SoundMain() {
-    {
-        let si = unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            read_volatile(0x0300_7FF0 as *const Ptr)
-        };
-        let ident = si.wrapping_add(SI_IDENT).cast::<u32>();
-        if unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            read_volatile(ident)
-        } != ID_NUMBER
-        {
-            return;
-        }
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            write_volatile(ident, ID_NUMBER + 1)
-        };
+    let head = crate::m4a_engine::sound_info();
+    let si = head.cast::<crate::types::SoundInfo>().r();
+    if crate::gl!(&si.ident).read_volatile() != ID_NUMBER {
+        return;
+    }
+    crate::gl!(&si.ident).write_volatile(ID_NUMBER + 1);
 
-        // A scanline budget: stop mixing channels once it is reached.
-        let mut limit = u32::from(unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            read_volatile(si.add(SI_MAX_LINES))
-        });
-        if limit != 0 {
-            let v = u32::from(unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                read_volatile(REG_VCOUNT.as_ptr())
-            });
-            limit += if v < VCOUNT_VBLANK {
-                v + TOTAL_SCANLINES
-            } else {
-                v
-            };
-        }
-        let main_head = unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            read_volatile(si.add(SI_MPLAY_MAIN_HEAD).cast::<usize>())
-        };
-        if main_head != 0 {
-            let f: fn(Ptr) = unsafe {
-                /* SAFETY: a pointer of the same size, stored as a number. */
-                core::mem::transmute(main_head)
-            };
-            f(unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                read_volatile(si.add(SI_MUSIC_PLAYER_HEAD).cast::<Ptr>())
-            });
-        }
-        let cgb: fn() = unsafe {
-            /* SAFETY: a pointer of the same size, stored as a number. */
-            core::mem::transmute(read_volatile(si.add(SI_CGB_SOUND).cast::<usize>()))
-        };
-        cgb();
-
-        // This frame's part of the ring of PCM buffers.
-        let samples = unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            read_volatile(si.add(SI_PCM_SAMPLES_PER_VBLANK).cast::<u32>())
-        };
-        let counter = unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            read_volatile(si.add(SI_PCM_DMA_COUNTER))
-        };
-        let mut buf = si.wrapping_add(SI_PCM_BUFFER);
-        if counter > 1 {
-            let done = u32::from(unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                read_volatile(si.add(SI_PCM_DMA_PERIOD))
-            })
-            .wrapping_sub(u32::from(counter) - 1);
-            buf = buf.wrapping_add(done.wrapping_mul(samples) as usize);
-        }
-
-        // The mixer is in IWRAM, out of `bl` range: call it through a pointer.
-        let mixer: fn(Ptr, Ptr, u32, u32) = unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            read_volatile(&raw const MIXER)
-        };
-        mixer(si, buf, samples, limit);
-
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            write_volatile(ident, ID_NUMBER)
+    // A scanline budget: stop mixing channels once it is reached.
+    let mut limit = u32::from(crate::gl!(si.maxLines));
+    if limit != 0 {
+        let v = u32::from(REG_VCOUNT.read_volatile());
+        limit += if v < VCOUNT_VBLANK {
+            v + TOTAL_SCANLINES
+        } else {
+            v
         };
     }
+    if let Some(play) = crate::gl!(si.MPlayMainHead) {
+        play(crate::gl!(si.musicPlayerHead).r());
+    }
+    crate::gl!(si.CgbSound).unwrap_or_else(|| crate::c::missing())();
+
+    // This frame's part of the ring of PCM buffers. (The DMA interrupt
+    // changes the counter.)
+    let samples = crate::gl!(si.pcmSamplesPerVBlank) as u32;
+    let counter = crate::gl!(&si.pcmDmaCounter).read_volatile();
+    let mut buf = head.wrapping_add(SI_PCM_BUFFER);
+    if counter > 1 {
+        let done = u32::from(crate::gl!(si.pcmDmaPeriod)).wrapping_sub(u32::from(counter) - 1);
+        buf = buf.wrapping_add(done.wrapping_mul(samples) as usize);
+    }
+
+    // The mixer is in IWRAM, out of `bl` range: call it through a pointer.
+    let mixer = crate::global::Rom::of(&MIXER).read_volatile();
+    mixer(head.ptr(), buf.ptr(), samples, limit);
+
+    crate::gl!(&si.ident).write_volatile(ID_NUMBER);
 }
 
 static MIXER: fn(Ptr, Ptr, u32, u32) = SoundMainRAM;
@@ -337,12 +265,7 @@ static MIX_CHANNEL: crate::global::Global<Ptr> = crate::global::Global::new(core
 #[cfg_attr(target_os = "none", unsafe(link_section = ".iwram_code"))]
 #[cfg_attr(target_arch = "arm", instruction_set(arm::a32))]
 fn chan() -> Ptr {
-    {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            read_volatile(crate::gl!(&raw MIX_CHANNEL).cast_const())
-        }
-    }
+    rp(MIX_CHANNEL.as_ptr().cast(), 0)
 }
 
 /// Envelope, then mixing, for one channel.
@@ -351,10 +274,7 @@ fn chan() -> Ptr {
 #[cfg_attr(target_arch = "arm", instruction_set(arm::a32))]
 fn mix_channel(c: Ptr, buf: Ptr, n: usize, div_freq: u32, master: u32) {
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            write_volatile(crate::gl!(&raw MIX_CHANNEL), c)
-        };
+        wp(MIX_CHANNEL.as_ptr().cast(), 0, c);
         let wav = rp(c, C_WAV);
         let mut sf = r8(c, C_STATUS);
         if sf & SF_ON == 0 {
@@ -507,34 +427,34 @@ macro_rules! mix_words {
         // the next output byte (right buffer); its low bits count the
         // samples in the current word, which keeps a register free
         let mut q = out.buf;
-        let end = q.add($n);
+        let end = q.wrapping_add($n);
         let (mut r, mut l) = (0u32, 0u32);
         let finished: bool = $stop: {
             while q != end {
-                r = q.cast::<u32>().read();
-                l = q.add(PCM_DMA_BUF_SIZE).cast::<u32>().read();
+                r = r32(q, 0);
+                l = r32(q, PCM_DMA_BUF_SIZE);
                 loop {
                     let v: i32 = $sample;
                     let prod = out.vol.wrapping_mul(v) as u32;
                     r = ror(r, 8).wrapping_add(prod.wrapping_add(0x8000) & 0xFF00_0000);
                     l = ror(l, 8).wrapping_add((prod << 16) & 0xFF00_0000);
-                    q = q.add(1);
+                    q = q.wrapping_add(1);
                     $advance
                     if (q as usize) & 3 == 0 {
                         break;
                     }
                 }
-                q.sub(4).cast::<u32>().write(r);
-                q.sub(4).add(PCM_DMA_BUF_SIZE).cast::<u32>().write(l);
+                w32(q.wrapping_sub(4), 0, r);
+                w32(q.wrapping_sub(4), PCM_DMA_BUF_SIZE, l);
             }
             true
         };
         if !finished {
             // store the word, its bytes not reached rotated back into place
             let j = ((q as u32).wrapping_sub(1) & 3) + 1;
-            let w = q.sub(j as usize);
-            w.cast::<u32>().write(ror(r, 32 - 8 * j));
-            w.add(PCM_DMA_BUF_SIZE).cast::<u32>().write(ror(l, 32 - 8 * j));
+            let w = q.wrapping_sub(j as usize);
+            w32(w, 0, ror(r, 32 - 8 * j));
+            w32(w, PCM_DMA_BUF_SIZE, ror(l, 32 - 8 * j));
         }
         finished
     }};
@@ -576,21 +496,18 @@ fn mix_fixed(c: Ptr, out: Out, n: usize) {
     {
         let mut count = r32(c, C_COUNT) as i32;
         let mut p = rp(c, C_CURRENT_POINTER);
-        let go = unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            mix_words!(out, n, 'stop, s8(p), {
-                p = p.add(1);
-                count -= 1;
-                if count == 0 {
-                    let (loop_start, loop_len) = loop_info();
-                    if loop_len == 0 {
-                        break 'stop false;
-                    }
-                    count = loop_len;
-                    p = loop_start;
+        let go = mix_words!(out, n, 'stop, s8(p), {
+            p = p.wrapping_add(1);
+            count -= 1;
+            if count == 0 {
+                let (loop_start, loop_len) = loop_info();
+                if loop_len == 0 {
+                    break 'stop false;
                 }
-            })
-        };
+                count = loop_len;
+                p = loop_start;
+            }
+        });
         let c = chan();
         if !go {
             w8(c, C_STATUS, 0);
@@ -616,45 +533,42 @@ fn mix_resampled(c: Ptr, out: Out, n: usize, div_freq: u32) {
         let mut cur = s8(next);
         next = next.wrapping_add(1);
         let mut delta = s8(next) - cur;
-        let go = unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            mix_words!(out, n, 'stop, cur + ((fw as i32).wrapping_mul(delta) >> 23), {
-                'adv: {
-                    fw = fw.wrapping_add(step);
-                    let mut adv = (fw >> 23) as i32;
-                    if adv == 0 {
-                        break 'adv;
-                    }
-                    fw &= !0x3F80_0000;
-                    count -= adv;
-                    if count <= 0 {
-                        let (loop_start, loop_len) = loop_info();
-                        if loop_len == 0 {
-                            break 'stop false;
-                        }
-                        // wrap into the loop by the overshoot
-                        next = loop_start;
-                        adv = -count;
-                        loop {
-                            count += loop_len;
-                            if count > 0 {
-                                break;
-                            }
-                            adv -= loop_len;
-                        }
-                        next = next.offset(adv as isize);
-                        cur = s8(next);
-                    } else if adv == 1 {
-                        cur += delta;
-                    } else {
-                        next = next.offset((adv - 1) as isize);
-                        cur = s8(next);
-                    }
-                    next = next.add(1);
-                    delta = s8(next) - cur;
+        let go = mix_words!(out, n, 'stop, cur + ((fw as i32).wrapping_mul(delta) >> 23), {
+            'adv: {
+                fw = fw.wrapping_add(step);
+                let mut adv = (fw >> 23) as i32;
+                if adv == 0 {
+                    break 'adv;
                 }
-            })
-        };
+                fw &= !0x3F80_0000;
+                count -= adv;
+                if count <= 0 {
+                    let (loop_start, loop_len) = loop_info();
+                    if loop_len == 0 {
+                        break 'stop false;
+                    }
+                    // wrap into the loop by the overshoot
+                    next = loop_start;
+                    adv = -count;
+                    loop {
+                        count += loop_len;
+                        if count > 0 {
+                            break;
+                        }
+                        adv -= loop_len;
+                    }
+                    next = next.wrapping_offset(adv as isize);
+                    cur = s8(next);
+                } else if adv == 1 {
+                    cur += delta;
+                } else {
+                    next = next.wrapping_offset((adv - 1) as isize);
+                    cur = s8(next);
+                }
+                next = next.wrapping_add(1);
+                delta = s8(next) - cur;
+            }
+        });
         let c = chan();
         if !go {
             w8(c, C_STATUS, 0);
@@ -705,15 +619,10 @@ fn decode(index: u32) -> i32 {
                 i += 2;
             }
         }
-        i32::from(unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            read_volatile(
-                (crate::global::Loan::to(crate::gl!(&sDecodingBuffer))
-                    .cast::<i8>()
-                    .add((index & 0x3F) as usize))
-                .ptr(),
-            )
-        })
+        s8(sDecodingBuffer
+            .as_ptr()
+            .cast::<u8>()
+            .wrapping_add((index & 0x3F) as usize))
     }
 }
 
@@ -725,10 +634,7 @@ fn decode(index: u32) -> i32 {
 fn mix_special(c: Ptr, out: Out, n: usize, div_freq: u32, kind: u8) {
     {
         let wav = rp(c, C_WAV);
-        let compressed = unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            read_volatile(wav.add(W_TYPE).cast::<u16>())
-        } != 0;
+        let compressed = load::<u16>(wav, W_TYPE) != 0;
         let reverse = kind & TONEDATA_TYPE_REV != 0;
         let mut pos = rp(c, C_CURRENT_POINTER) as u32;
         let sf = r8(c, C_STATUS);
@@ -761,44 +667,41 @@ fn mix_special(c: Ptr, out: Out, n: usize, div_freq: u32, kind: u8) {
                 let mut cur = decode(pos);
                 pos = pos.wrapping_add(1);
                 let mut delta = decode(pos) - cur;
-                let go = unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    mix_words!(out, n, 'stop, cur + ((fw as i32).wrapping_mul(delta) >> 23), {
-                        'adv: {
-                            fw = fw.wrapping_add(step);
-                            let mut adv = (fw >> 23) as i32;
-                            if adv == 0 {
-                                break 'adv;
-                            }
-                            fw &= !0x3F80_0000;
-                            count -= adv;
-                            if count <= 0 {
-                                let (_, loop_len) = loop_info();
-                                if loop_len == 0 {
-                                    break 'stop false;
-                                }
-                                pos = r32(rp(chan(), C_WAV), W_LOOP_START);
-                                adv = -count;
-                                loop {
-                                    count += loop_len;
-                                    if count > 0 {
-                                        break;
-                                    }
-                                    adv -= loop_len;
-                                }
-                                pos = pos.wrapping_add(adv as u32);
-                                cur = decode(pos);
-                            } else if adv == 1 {
-                                cur += delta;
-                            } else {
-                                pos = pos.wrapping_add((adv - 1) as u32);
-                                cur = decode(pos);
-                            }
-                            pos = pos.wrapping_add(1);
-                            delta = decode(pos) - cur;
+                let go = mix_words!(out, n, 'stop, cur + ((fw as i32).wrapping_mul(delta) >> 23), {
+                    'adv: {
+                        fw = fw.wrapping_add(step);
+                        let mut adv = (fw >> 23) as i32;
+                        if adv == 0 {
+                            break 'adv;
                         }
-                    })
-                };
+                        fw &= !0x3F80_0000;
+                        count -= adv;
+                        if count <= 0 {
+                            let (_, loop_len) = loop_info();
+                            if loop_len == 0 {
+                                break 'stop false;
+                            }
+                            pos = r32(rp(chan(), C_WAV), W_LOOP_START);
+                            adv = -count;
+                            loop {
+                                count += loop_len;
+                                if count > 0 {
+                                    break;
+                                }
+                                adv -= loop_len;
+                            }
+                            pos = pos.wrapping_add(adv as u32);
+                            cur = decode(pos);
+                        } else if adv == 1 {
+                            cur += delta;
+                        } else {
+                            pos = pos.wrapping_add((adv - 1) as u32);
+                            cur = decode(pos);
+                        }
+                        pos = pos.wrapping_add(1);
+                        delta = decode(pos) - cur;
+                    }
+                });
                 let c = chan();
                 if !go {
                     stop_special(c);
@@ -810,31 +713,28 @@ fn mix_special(c: Ptr, out: Out, n: usize, div_freq: u32, kind: u8) {
                 let mut cur = decode(pos);
                 pos = pos.wrapping_sub(1);
                 let mut delta = decode(pos) - cur;
-                let go = unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    mix_words!(out, n, 'stop, cur + ((fw as i32).wrapping_mul(delta) >> 23), {
-                        'adv: {
-                            fw = fw.wrapping_add(step);
-                            let adv = (fw >> 23) as i32;
-                            if adv == 0 {
-                                break 'adv;
-                            }
-                            fw &= !0x3F80_0000;
-                            count -= adv;
-                            if count <= 0 {
-                                break 'stop false;
-                            }
-                            if adv == 1 {
-                                cur += delta;
-                            } else {
-                                pos = pos.wrapping_sub((adv - 1) as u32);
-                                cur = decode(pos);
-                            }
-                            pos = pos.wrapping_sub(1);
-                            delta = decode(pos) - cur;
+                let go = mix_words!(out, n, 'stop, cur + ((fw as i32).wrapping_mul(delta) >> 23), {
+                    'adv: {
+                        fw = fw.wrapping_add(step);
+                        let adv = (fw >> 23) as i32;
+                        if adv == 0 {
+                            break 'adv;
                         }
-                    })
-                };
+                        fw &= !0x3F80_0000;
+                        count -= adv;
+                        if count <= 0 {
+                            break 'stop false;
+                        }
+                        if adv == 1 {
+                            cur += delta;
+                        } else {
+                            pos = pos.wrapping_sub((adv - 1) as u32);
+                            cur = decode(pos);
+                        }
+                        pos = pos.wrapping_sub(1);
+                        delta = decode(pos) - cur;
+                    }
+                });
                 let c = chan();
                 if !go {
                     stop_special(c);
@@ -848,26 +748,23 @@ fn mix_special(c: Ptr, out: Out, n: usize, div_freq: u32, kind: u8) {
             p = p.wrapping_sub(1);
             let mut cur = s8(p);
             let mut delta = s8(p.wrapping_sub(1)) - cur;
-            let go = unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                mix_words!(out, n, 'stop, cur + ((fw as i32).wrapping_mul(delta) >> 23), {
-                    'adv: {
-                        fw = fw.wrapping_add(step);
-                        let adv = (fw >> 23) as usize;
-                        if adv == 0 {
-                            break 'adv;
-                        }
-                        fw &= !0x3F80_0000;
-                        count -= adv as i32;
-                        if count <= 0 {
-                            break 'stop false;
-                        }
-                        p = p.sub(adv);
-                        cur = s8(p);
-                        delta = s8(p.sub(1)) - cur;
+            let go = mix_words!(out, n, 'stop, cur + ((fw as i32).wrapping_mul(delta) >> 23), {
+                'adv: {
+                    fw = fw.wrapping_add(step);
+                    let adv = (fw >> 23) as usize;
+                    if adv == 0 {
+                        break 'adv;
                     }
-                })
-            };
+                    fw &= !0x3F80_0000;
+                    count -= adv as i32;
+                    if count <= 0 {
+                        break 'stop false;
+                    }
+                    p = p.wrapping_sub(adv);
+                    cur = s8(p);
+                    delta = s8(p.wrapping_sub(1)) - cur;
+                }
+            });
             let c = chan();
             if !go {
                 stop_special(c);

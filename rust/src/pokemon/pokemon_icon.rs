@@ -72,19 +72,18 @@ const _: () = {
 const INVALID_ICON_SPECIES: u16 = 260;
 
 static gMonIconPaletteIndices: Table<CArray<u8, 440>> =
-    Table((&raw const crate::data::pokemon_icon::gMonIconPaletteIndices).cast());
+    Table::of(&crate::data::pokemon_icon::gMonIconPaletteIndices);
 static gMonIconPaletteTable: Table<CArray<SpritePalette, 6>> =
-    Table((&raw const crate::data::pokemon_icon::gMonIconPaletteTable).cast());
+    Table::of(&crate::data::pokemon_icon::gMonIconPaletteTable);
 pub(crate) static gMonIconTable: Table<CArray<crate::global::Link<u8>, 440>> =
-    Table((&raw const crate::data::pokemon_icon::gMonIconTable).cast());
+    Table::of(&crate::data::pokemon_icon::gMonIconTable);
 static sMonIconAffineAnims: Table<CArray<crate::global::Rom<AffineAnimCmd>, 2>> =
-    Table((&raw const crate::data::pokemon_icon::sMonIconAffineAnims).cast());
+    Table::of(&crate::data::pokemon_icon::sMonIconAffineAnims);
 static sMonIconAnims: Table<CArray<crate::global::Rom<AnimCmd>, 5>> =
-    Table((&raw const crate::data::pokemon_icon::sMonIconAnims).cast());
-static sMonIconOamData: Table<OamData> =
-    Table((&raw const crate::data::pokemon_icon::sMonIconOamData).cast());
+    Table::of(&crate::data::pokemon_icon::sMonIconAnims);
+static sMonIconOamData: Table<OamData> = Table::of(&crate::data::pokemon_icon::sMonIconOamData);
 static sSpriteImageSizes: Table<CArray<CArray<u16, 4>, 3>> =
-    Table((&raw const crate::data::pokemon_icon::sSpriteImageSizes).cast());
+    Table::of(&crate::data::pokemon_icon::sSpriteImageSizes);
 
 pub fn CreateMonIcon(
     species: u16,
@@ -242,10 +241,8 @@ pub fn SpriteCB_MonIcon(sprite: &crate::global::Global<Sprite>) {
 pub fn GetMonIconTiles(species: u16, handleDeoxys: u32) -> crate::global::Link<u8> {
     let mut iconSprite: crate::global::Loan<'_, u8> = gMonIconTable[species];
     if species == SPECIES_DEOXYS as u16 && handleDeoxys == TRUE as u32 {
-        iconSprite = unsafe {
-            // SAFETY: a table in ROM.
-            crate::global::Link::new((0x400 + iconSprite.ptr() as usize as u32) as usize as *mut u8)
-        };
+        iconSprite =
+            crate::global::Link::<u8>::mapped((0x400 + iconSprite.ptr() as usize as u32) as usize);
     }
     iconSprite
 }
@@ -276,16 +273,13 @@ pub fn GetValidMonIconPalettePtr(mut species: u16) -> crate::global::Link<u16> {
 pub fn UpdateMonIconFrame(sprite: &crate::global::Global<Sprite>) -> u8 {
     let mut result: u8 = 0;
     if crate::gl!(sprite.animDelayCounter()) == 0 {
-        let frame: i16 = unsafe {
-            /* SAFETY: the game is the only user, as in C. */
-            crate::gl!(sprite.anims)
-                .at(crate::gl!(sprite.animNum))
-                .get()
-                .at(crate::gl!(sprite.animCmdIndex))
-                .get()
-                .frame
-                .imageValue()
-        } as i16;
+        let frame: i16 = crate::gl!(sprite.anims)
+            .at(crate::gl!(sprite.animNum))
+            .get()
+            .at(crate::gl!(sprite.animCmdIndex))
+            .get()
+            .frame()
+            .imageValue() as i16;
         match frame {
             -1 => {}
             -2 => {
@@ -293,15 +287,13 @@ pub fn UpdateMonIconFrame(sprite: &crate::global::Global<Sprite>) -> u8 {
             }
             _ => {
                 RequestSpriteCopy(
-                    unsafe {
-                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                        crate::global::Rom::new(
-                            ((crate::gl!(sprite.images)).as_ptr() as *mut u8).at(sSpriteImageSizes
-                                [crate::gl!(sprite.oam.shape())][crate::gl!(sprite.oam.size())]
-                                as i32
-                                * frame as i32),
-                        )
-                    },
+                    (crate::gl!(sprite.images))
+                        .link()
+                        .cast::<u8>()
+                        .at(sSpriteImageSizes[crate::gl!(sprite.oam.shape())]
+                            [crate::gl!(sprite.oam.size())] as i32
+                            * frame as i32)
+                        .rom(),
                     {
                         crate::global::Link::<u8>::video(
                             (OBJ_VRAM0 + crate::gl!(sprite.oam.tileNum()) as i32 * 32) as usize,
@@ -310,16 +302,17 @@ pub fn UpdateMonIconFrame(sprite: &crate::global::Global<Sprite>) -> u8 {
                     sSpriteImageSizes[crate::gl!(sprite.oam.shape())]
                         [crate::gl!(sprite.oam.size())],
                 );
-                crate::gl!(sprite.set_animDelayCounter(unsafe {
-                    /* SAFETY: the game is the only user, as in C. */
-                    crate::gl!(sprite.anims)
-                        .at(crate::gl!(sprite.animNum))
-                        .get()
-                        .at(crate::gl!(sprite.animCmdIndex))
-                        .get()
-                        .frame
-                        .duration()
-                } as u8,));
+                crate::gl!(
+                    sprite.set_animDelayCounter(
+                        crate::gl!(sprite.anims)
+                            .at(crate::gl!(sprite.animNum))
+                            .get()
+                            .at(crate::gl!(sprite.animCmdIndex))
+                            .get()
+                            .frame()
+                            .duration() as u8,
+                    )
+                );
                 crate::gl!(sprite.animCmdIndex += 1);
                 result = crate::gl!(sprite.animCmdIndex);
             }
@@ -329,24 +322,31 @@ pub fn UpdateMonIconFrame(sprite: &crate::global::Global<Sprite>) -> u8 {
     }
     result
 }
+/// Holds the size of a sprite's picture while a sprite is made or destroyed:
+/// only `size` is read, and the sprite can keep the address.
+#[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
+static SIZE_ONLY_IMAGE: crate::global::Global<SpriteFrameImage> =
+    crate::global::Global::new(SpriteFrameImage {
+        data: crate::global::Link::NULL,
+        size: 0,
+    });
+
 pub(crate) fn CreateMonIconSprite(
     iconTemplate: crate::global::Loan<'_, MonIconSpriteTemplate>,
     x: i16,
     y: i16,
     subpriority: u8,
 ) -> u8 {
-    let mut image: SpriteFrameImage = zeroed();
-    image.data = crate::global::Link::NULL;
-    image.size = sSpriteImageSizes[(*(*iconTemplate).oam).shape()][(*(*iconTemplate).oam).size()];
+    crate::gl!(
+        SIZE_ONLY_IMAGE.size =
+            sSpriteImageSizes[(*(*iconTemplate).oam).shape()][(*(*iconTemplate).oam).size()]
+    );
     let mut spriteTemplate: SpriteTemplate = zeroed();
     spriteTemplate.tileTag = TAG_NONE;
     spriteTemplate.paletteTag = (*iconTemplate).paletteTag;
     spriteTemplate.oam = (*iconTemplate).oam.rom();
     spriteTemplate.anims = (*iconTemplate).anims;
-    spriteTemplate.images = unsafe {
-        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-        crate::global::Rom::new(&raw mut image)
-    };
+    spriteTemplate.images = crate::global::Loan::to(&SIZE_ONLY_IMAGE).rom();
     spriteTemplate.affineAnims = (*iconTemplate).affineAnims;
     spriteTemplate.callback = (*iconTemplate).callback;
     let spriteId: u8 = CreateSprite(
@@ -361,15 +361,11 @@ pub(crate) fn CreateMonIconSprite(
     spriteId
 }
 fn FreeAndDestroyMonIconSprite_(sprite: &crate::global::Global<Sprite>) {
-    let mut image: SpriteFrameImage = zeroed();
-    image.data = crate::global::Link::NULL;
-    image.size = sSpriteImageSizes[crate::gl!(sprite.oam.shape())][crate::gl!(sprite.oam.size())];
     crate::gl!(
-        sprite.images = unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            crate::global::Rom::new(&raw mut image)
-        }
+        SIZE_ONLY_IMAGE.size =
+            sSpriteImageSizes[crate::gl!(sprite.oam.shape())][crate::gl!(sprite.oam.size())]
     );
+    crate::gl!(sprite.images = crate::global::Loan::to(&SIZE_ONLY_IMAGE).rom());
     DestroySprite(sprite);
 }
 pub fn SetPartyHPBarSprite(sprite: &crate::global::Global<Sprite>, animNum: u8) {

@@ -269,7 +269,7 @@ fn SetTaskFuncWithFollowupFunc(a0: u8, a1: Option<fn(u8)>, a2: Option<fn(u8)>) {
 #[inline]
 fn StringAppend<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringAppend(a0 as _, a1.rom().cast()).cast()
 }
@@ -277,7 +277,7 @@ fn StringAppend<'a>(
 #[inline]
 fn StringCopy<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringCopy(a0 as _, a1.rom().cast()).cast()
 }
@@ -285,7 +285,7 @@ fn StringCopy<'a>(
 #[inline]
 fn StringExpandPlaceholders<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringExpandPlaceholders(a0 as _, a1.rom().cast()).cast()
 }
@@ -411,33 +411,33 @@ const TEXT_BOX_X: i16 = 272;
 const TEXT_BOX_Y: u16 = 144;
 
 static sBgTemplates: Table<CArray<BgTemplate, 4>> =
-    Table((&raw const crate::data::contest_util::sBgTemplates).cast());
+    Table::of(&crate::data::contest_util::sBgTemplates);
 static sContestLinkTextColors: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::contest_util::sContestLinkTextColors).cast());
+    Table::of(&crate::data::contest_util::sContestLinkTextColors);
 static sContestantLocalIds_0: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::contest_util::sContestantLocalIds_0).cast());
+    Table::of(&crate::data::contest_util::sContestantLocalIds_0);
 static sResultsTextWindow_Gfx: Table<CArray<u8, 256>> =
-    Table((&raw const crate::data::contest_util::sResultsTextWindow_Gfx).cast());
+    Table::of(&crate::data::contest_util::sResultsTextWindow_Gfx);
 static sResultsTextWindow_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::contest_util::sResultsTextWindow_Pal).cast());
+    Table::of(&crate::data::contest_util::sResultsTextWindow_Pal);
 static sSpritePalette_Confetti: Table<CompressedSpritePalette> =
-    Table((&raw const crate::data::contest_util::sSpritePalette_Confetti).cast());
+    Table::of(&crate::data::contest_util::sSpritePalette_Confetti);
 static sSpritePalette_ResultsTextWindow: Table<SpritePalette> =
-    Table((&raw const crate::data::contest_util::sSpritePalette_ResultsTextWindow).cast());
+    Table::of(&crate::data::contest_util::sSpritePalette_ResultsTextWindow);
 static sSpriteSheet_Confetti: Table<CompressedSpriteSheet> =
-    Table((&raw const crate::data::contest_util::sSpriteSheet_Confetti).cast());
+    Table::of(&crate::data::contest_util::sSpriteSheet_Confetti);
 static sSpriteSheet_WirelessIndicatorWindow: Table<SpriteSheet> =
-    Table((&raw const crate::data::contest_util::sSpriteSheet_WirelessIndicatorWindow).cast());
+    Table::of(&crate::data::contest_util::sSpriteSheet_WirelessIndicatorWindow);
 static sSpriteSheets_ResultsTextWindow: Table<CArray<SpriteSheet, 8>> =
-    Table((&raw const crate::data::contest_util::sSpriteSheets_ResultsTextWindow).cast());
+    Table::of(&crate::data::contest_util::sSpriteSheets_ResultsTextWindow);
 static sSpriteTemplate_Confetti: Table<SpriteTemplate> =
-    Table((&raw const crate::data::contest_util::sSpriteTemplate_Confetti).cast());
+    Table::of(&crate::data::contest_util::sSpriteTemplate_Confetti);
 static sSpriteTemplate_ResultsTextWindow: Table<SpriteTemplate> =
-    Table((&raw const crate::data::contest_util::sSpriteTemplate_ResultsTextWindow).cast());
+    Table::of(&crate::data::contest_util::sSpriteTemplate_ResultsTextWindow);
 static sSpriteTemplate_WirelessIndicatorWindow: Table<SpriteTemplate> =
-    Table((&raw const crate::data::contest_util::sSpriteTemplate_WirelessIndicatorWindow).cast());
+    Table::of(&crate::data::contest_util::sSpriteTemplate_WirelessIndicatorWindow);
 static sWindowTemplates: Table<CArray<WindowTemplate, 5>> =
-    Table((&raw const crate::data::contest_util::sWindowTemplates).cast());
+    Table::of(&crate::data::contest_util::sWindowTemplates);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sContestResults: crate::global::Slot<ContestResults> = crate::global::Slot::new();
@@ -1361,28 +1361,19 @@ fn DrawResultsTextWindow(text: crate::global::Loan<'_, u8>, spriteId: u8) -> i32
         text,
     );
     {
-        let mut windowTilesPtr: crate::global::Loan<'_, u8> = unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(
-                GetWindowAttribute(windowId as u8, WINDOW_TILE_DATA) as usize as *mut u8,
-            )
-        };
+        let mut windowTilesPtr: crate::global::Loan<'_, u8> = crate::global::Link::<u8>::mapped(
+            (GetWindowAttribute(windowId as u8, WINDOW_TILE_DATA)) as usize,
+        );
         let src: crate::global::Loan<'_, u8> = crate::global::Link::first(&sResultsTextWindow_Gfx);
         let sprite: &crate::global::Global<Sprite> = crate::gl!(&gSprites[spriteId]);
-        spriteTilePtrs[0] = unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(
-                (crate::gl!(sprite.oam.tileNum()) as i32 * 32 + OBJ_VRAM0) as usize as *mut u8,
-            )
-        };
+        spriteTilePtrs[0] = crate::global::Link::<u8>::vram(
+            (crate::gl!(sprite.oam.tileNum()) as i32 * 32 + OBJ_VRAM0) as usize,
+        );
         for i in 1..4i32 {
-            spriteTilePtrs[i] = unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(
-                    (crate::gl!(gSprites[crate::gl!(sprite.data[i - 1])].oam.tileNum()) as i32 * 32
-                        + OBJ_VRAM0) as usize as *mut c_void as *mut u8,
-                )
-            };
+            spriteTilePtrs[i] = crate::global::Link::vram(
+                (crate::gl!(gSprites[crate::gl!(sprite.data[i - 1])].oam.tileNum()) as i32 * 32
+                    + OBJ_VRAM0) as usize,
+            );
         }
         for i in 0..4i32 {
             {

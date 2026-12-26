@@ -185,37 +185,34 @@ const RFUSTATE_UR_STOP_MANAGER: u16 = 14;
 const RFUSTATE_UR_STOP_MANAGER_END: u16 = 15;
 
 static sASCII_15Spaces: Table<CArray<u8, 16>> =
-    Table((&raw const crate::data::link_rfu_2::sASCII_15Spaces).cast());
+    Table::of(&crate::data::link_rfu_2::sASCII_15Spaces);
 static sASCII_30Spaces: Table<CArray<u8, 31>> =
-    Table((&raw const crate::data::link_rfu_2::sASCII_30Spaces).cast());
-static sASCII_8Spaces: Table<CArray<u8, 9>> =
-    Table((&raw const crate::data::link_rfu_2::sASCII_8Spaces).cast());
+    Table::of(&crate::data::link_rfu_2::sASCII_30Spaces);
+static sASCII_8Spaces: Table<CArray<u8, 9>> = Table::of(&crate::data::link_rfu_2::sASCII_8Spaces);
 static sASCII_LinkLossDisconnect: Table<CArray<u8, 22>> =
-    Table((&raw const crate::data::link_rfu_2::sASCII_LinkLossDisconnect).cast());
+    Table::of(&crate::data::link_rfu_2::sASCII_LinkLossDisconnect);
 static sASCII_LinkLossRecoveryNow: Table<CArray<u8, 23>> =
-    Table((&raw const crate::data::link_rfu_2::sASCII_LinkLossRecoveryNow).cast());
-static sASCII_NowSlot: Table<CArray<u8, 8>> =
-    Table((&raw const crate::data::link_rfu_2::sASCII_NowSlot).cast());
+    Table::of(&crate::data::link_rfu_2::sASCII_LinkLossRecoveryNow);
+static sASCII_NowSlot: Table<CArray<u8, 8>> = Table::of(&crate::data::link_rfu_2::sASCII_NowSlot);
 static sASCII_PokemonSioInfo: Table<CArray<u8, 15>> =
-    Table((&raw const crate::data::link_rfu_2::sASCII_PokemonSioInfo).cast());
+    Table::of(&crate::data::link_rfu_2::sASCII_PokemonSioInfo);
 static sAcceptedSerialNos: Table<CArray<u16, 4>> =
-    Table((&raw const crate::data::link_rfu_2::sAcceptedSerialNos).cast());
+    Table::of(&crate::data::link_rfu_2::sAcceptedSerialNos);
 static sAllBlocksReceived: Table<CArray<u32, 25>> =
-    Table((&raw const crate::data::link_rfu_2::sAllBlocksReceived).cast());
-static sAvailSlots: Table<CArray<u8, 5>> =
-    Table((&raw const crate::data::link_rfu_2::sAvailSlots).cast());
+    Table::of(&crate::data::link_rfu_2::sAllBlocksReceived);
+static sAvailSlots: Table<CArray<u8, 5>> = Table::of(&crate::data::link_rfu_2::sAvailSlots);
 static sBlockRequests: Table<CArray<BlockRequest, 5>> =
-    Table((&raw const crate::data::link_rfu_2::sBlockRequests).cast());
+    Table::of(&crate::data::link_rfu_2::sBlockRequests);
 static sPlayerBitsToCount: Table<CArray<u8, 16>> =
-    Table((&raw const crate::data::link_rfu_2::sPlayerBitsToCount).cast());
+    Table::of(&crate::data::link_rfu_2::sPlayerBitsToCount);
 static sPlayerBitsToNewChildIdx: Table<CArray<u8, 16>> =
-    Table((&raw const crate::data::link_rfu_2::sPlayerBitsToNewChildIdx).cast());
+    Table::of(&crate::data::link_rfu_2::sPlayerBitsToNewChildIdx);
 static sRfuReqConfigTemplate: Table<InitializeParametersTag> =
-    Table((&raw const crate::data::link_rfu_2::sRfuReqConfigTemplate).cast());
+    Table::of(&crate::data::link_rfu_2::sRfuReqConfigTemplate);
 static sShutdownTasks: Table<CArray<Option<fn(u8)>, 3>> =
-    Table((&raw const crate::data::link_rfu_2::sShutdownTasks).cast());
+    Table::of(&crate::data::link_rfu_2::sShutdownTasks);
 static sSlotToLinkPlayerTableId: Table<CArray<u8, 9>> =
-    Table((&raw const crate::data::link_rfu_2::sSlotToLinkPlayerTableId).cast());
+    Table::of(&crate::data::link_rfu_2::sSlotToLinkPlayerTableId);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gRfuAPIBuffer: crate::global::Global<CArray<u32, 921>> =
@@ -1328,7 +1325,7 @@ pub fn Rfu_SendPacket(data: crate::global::Loan<'_, u8>) {
         RfuPrepareSendBuffer(RFUCMD_SEND_PACKET as u16);
     }
 }
-pub fn Rfu_InitBlockSend(src: crate::global::Link<u8>, size: u32) -> u32 {
+pub fn Rfu_InitBlockSend(src: crate::global::Loan<'_, u8>, size: u32) -> u32 {
     if crate::gl!(gRfu.callback).is_some() {
         return FALSE as u32;
     }
@@ -1345,6 +1342,11 @@ pub fn Rfu_InitBlockSend(src: crate::global::Link<u8>, size: u32) -> u32 {
     crate::gl!(gRfu.sendBlock.count = (size / 12) as u16 + r4 as u16);
     crate::gl!(gRfu.sendBlock.next = 0);
     if size > BLOCK_BUFFER_SIZE {
+        // sent from where it is, so it has to stay there: not a local
+        let src = src
+            .rom()
+            .outliving()
+            .map_or(crate::global::Link::NULL, |src| src.link());
         crate::gl!(gRfu.sendBlock.payload = src);
     } else {
         if src != crate::global::Loan::to(crate::gl!(&gBlockSendBuffer[0])) {
@@ -1887,9 +1889,11 @@ fn ReceiveRfuLinkPlayers(sioInfo: &crate::global::Global<SioInfo>) {
     }
     for i in 0..MAX_RFU_PLAYERS {
         crate::gl!(gLinkPlayers[i] = crate::gl!(sioInfo.linkPlayers[i]));
-        ConvertLinkPlayerName(crate::global::cell(
-            crate::gl!(&gLinkPlayers[0]).as_ptr().at(i),
-        ));
+        ConvertLinkPlayerName(
+            crate::global::Loan::to(crate::gl!(&gLinkPlayers[0]))
+                .at(i)
+                .r(),
+        );
     }
 }
 fn ValidateAndReceivePokemonSioInfo(recvBuffer: crate::global::Loan<'_, u8>) {
@@ -2775,19 +2779,12 @@ fn ReadU16(ptr: crate::global::Loan<'_, u8>) -> u16 {
 fn GetPartnerIndexByNameAndTrainerID(name: crate::global::Loan<'_, u8>, id: u16) -> u8 {
     let mut idx: u8 = 0xFF;
     for i in 0..RFU_CHILD_MAX {
-        let trainerId: u16 = ReadU16({
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(
-                    ((*(crate::gl!(&raw(gRfuLinkStatus.r()).partner[i].gname[0])
-                        as *mut RfuGameData))
-                        .compatibility
-                        .playerTrainerId
-                        .as_mut_ptr() as *mut c_void)
-                        .cast(),
-                )
-            }
-        });
+        let mut data =
+            crate::global::Loan::to(crate::gl!(&(gRfuLinkStatus.r()).partner[i].gname[0]))
+                .cast::<RfuGameData>();
+        let trainerId: u16 = ReadU16(crate::global::Loan::items(
+            &mut data.compatibility.playerTrainerId,
+        ));
         if IsRfuSerialNumberValid(crate::gl!((gRfuLinkStatus.r()).partner[i].serialNo) as u32) != 0
             && StringCompare(
                 name.rom(),

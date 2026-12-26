@@ -115,24 +115,22 @@ const _: () = {
 };
 
 static sBattlePikeFunctions: Table<CArray<Option<fn()>, 29>> =
-    Table((&raw const crate::data::battle_pike::sBattlePikeFunctions).cast());
+    Table::of(&crate::data::battle_pike::sBattlePikeFunctions);
 static sFrontierBrainStreakAppearances: Table<CArray<CArray<u8, 4>, 7>> =
-    Table((&raw const crate::data::battle_pike::sFrontierBrainStreakAppearances).cast());
+    Table::of(&crate::data::battle_pike::sFrontierBrainStreakAppearances);
 static sNPCSpeeches: Table<CArray<CArray<u16, 6>, 42>> =
-    Table((&raw const crate::data::battle_pike::sNPCSpeeches).cast());
-static sNPCTable: Table<CArray<PikeRoomNPC, 25>> =
-    Table((&raw const crate::data::battle_pike::sNPCTable).cast());
+    Table::of(&crate::data::battle_pike::sNPCSpeeches);
+static sNPCTable: Table<CArray<PikeRoomNPC, 25>> = Table::of(&crate::data::battle_pike::sNPCTable);
 static sNumMonsToHealBeforePikeQueen: Table<CArray<CArray<u8, 3>, 6>> =
-    Table((&raw const crate::data::battle_pike::sNumMonsToHealBeforePikeQueen).cast());
-static sRoomTypeHints: Table<CArray<u8, 9>> =
-    Table((&raw const crate::data::battle_pike::sRoomTypeHints).cast());
+    Table::of(&crate::data::battle_pike::sNumMonsToHealBeforePikeQueen);
+static sRoomTypeHints: Table<CArray<u8, 9>> = Table::of(&crate::data::battle_pike::sRoomTypeHints);
 static sStatusInflictionScreenFlashFuncs: Table<
     CArray<Option<fn(crate::global::Ref<Task>) -> u8>, 2>,
-> = Table((&raw const crate::data::battle_pike::sStatusInflictionScreenFlashFuncs).cast());
+> = Table::of(&crate::data::battle_pike::sStatusInflictionScreenFlashFuncs);
 static sWildMons: Table<CArray<crate::global::Link<crate::global::Link<PikeWildMon>>, 2>> =
-    Table((&raw const crate::data::battle_pike::sWildMons).cast());
+    Table::of(&crate::data::battle_pike::sWildMons);
 static sWinStreakFlags: Table<CArray<u32, 2>> =
-    Table((&raw const crate::data::battle_pike::sWinStreakFlags).cast());
+    Table::of(&crate::data::battle_pike::sWinStreakFlags);
 
 pub(crate) static sRoomType: crate::global::Global<u8> = crate::global::Global::new(0);
 pub(crate) static sStatusMon: crate::global::Global<u8> = crate::global::Global::new(0);

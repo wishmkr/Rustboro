@@ -965,6 +965,12 @@ pub fn AnimTask_TintPalettes(taskId: u8) {
         DestroyAnimVisualTask(taskId);
     }
 }
+/// Notes the variable a sprite shakes by its address (C does it with
+/// StoreSpriteCallbackInData6).
+fn store_shaken(sprite: &crate::global::Global<Sprite>, address: u32) {
+    crate::gl!(sprite.data[sShakePtrLo] = address as i16);
+    crate::gl!(sprite.data[sShakePtrHi] = (address >> 16) as i16);
+}
 pub(crate) fn AnimShakeMonOrBattlePlatforms(sprite: &crate::global::Global<Sprite>) {
     let cmd: &crate::global::Global<Anon11> =
         crate::global::Loan::to(crate::gl!(&gBattleAnimArgs[0])).seen();
@@ -975,45 +981,24 @@ pub(crate) fn AnimShakeMonOrBattlePlatforms(sprite: &crate::global::Global<Sprit
     crate::gl!(sprite.data[3] = crate::gl!(cmd.shakeDuration));
     match crate::gl!(cmd.r#type) {
         SHAKE_BG_X => {
-            StoreSpriteCallbackInData6(sprite, unsafe {
-                /* SAFETY: a pointer of the same size, stored as a number. */
-                core::mem::transmute::<_, Option<fn(crate::global::Ref<Sprite>)>>(
-                    gBattle_BG3_X.as_ptr() as *mut c_void,
-                )
-            });
+            store_shaken(sprite, gBattle_BG3_X.as_ptr() as usize as u32);
         }
         SHAKE_BG_Y => {
-            StoreSpriteCallbackInData6(sprite, unsafe {
-                /* SAFETY: a pointer of the same size, stored as a number. */
-                core::mem::transmute::<_, Option<fn(crate::global::Ref<Sprite>)>>(
-                    gBattle_BG3_Y.as_ptr() as *mut c_void,
-                )
-            });
+            store_shaken(sprite, gBattle_BG3_Y.as_ptr() as usize as u32);
         }
         SHAKE_MON_X => {
-            StoreSpriteCallbackInData6(sprite, unsafe {
-                /* SAFETY: a pointer of the same size, stored as a number. */
-                core::mem::transmute::<_, Option<fn(crate::global::Ref<Sprite>)>>(
-                    gSpriteCoordOffsetX.as_ptr() as *mut c_void,
-                )
-            });
+            store_shaken(sprite, gSpriteCoordOffsetX.as_ptr() as usize as u32);
         }
         _ => {
-            StoreSpriteCallbackInData6(sprite, unsafe {
-                /* SAFETY: a pointer of the same size, stored as a number. */
-                core::mem::transmute::<_, Option<fn(crate::global::Ref<Sprite>)>>(
-                    gSpriteCoordOffsetY.as_ptr() as *mut c_void,
-                )
-            });
+            store_shaken(sprite, gSpriteCoordOffsetY.as_ptr() as usize as u32);
         }
     }
     crate::gl!(
-        sprite.data[sOriginalValue] = unsafe {
-            /* SAFETY: a pointer the game made itself, as in C. */
-            *((crate::gl!(sprite.data[sShakePtrLo]) as i32
+        sprite.data[sOriginalValue] = crate::global::Link::<u16>::mapped(
+            (crate::gl!(sprite.data[sShakePtrLo]) as i32
                 | (crate::gl!(sprite.data[sShakePtrHi]) as i32) << 16) as usize
-                as *mut u16)
-        } as i16
+        )
+        .read() as i16
     );
     crate::gl!(sprite.data[sType] = crate::gl!(cmd.r#type));
     if crate::gl!(sprite.data[sType]) == SHAKE_MON_X
@@ -1031,21 +1016,27 @@ pub(crate) fn AnimShakeMonOrBattlePlatforms_Step(sprite: &crate::global::Global<
             crate::gl!(sprite.data[sShakeTimer] -= 1);
         } else {
             crate::gl!(sprite.data[sShakeTimer] = crate::gl!(sprite.data[sShakeDuration]));
-            unsafe {
-                /* SAFETY: a pointer the game made itself, as in C. */
-                *((crate::gl!(sprite.data[sShakePtrLo]) as i32
-                    | (crate::gl!(sprite.data[sShakePtrHi]) as i32) << 16)
-                    as usize as *mut u16) += crate::gl!(sprite.data[sShakeVelocity]) as u16
-            };
+            crate::global::Link::<u16>::mapped(
+                (crate::gl!(sprite.data[sShakePtrLo]) as i32
+                    | (crate::gl!(sprite.data[sShakePtrHi]) as i32) << 16) as usize,
+            )
+            .write(
+                crate::global::Link::<u16>::mapped(
+                    (crate::gl!(sprite.data[sShakePtrLo]) as i32
+                        | (crate::gl!(sprite.data[sShakePtrHi]) as i32) << 16)
+                        as usize,
+                )
+                .read()
+                    + (crate::gl!(sprite.data[sShakeVelocity]) as u16),
+            );
             crate::gl!(sprite.data[sShakeVelocity] = -crate::gl!(sprite.data[sShakeVelocity]));
         }
     } else {
-        unsafe {
-            /* SAFETY: a pointer the game made itself, as in C. */
-            *((crate::gl!(sprite.data[sShakePtrLo]) as i32
-                | (crate::gl!(sprite.data[sShakePtrHi]) as i32) << 16) as usize
-                as *mut u16) = crate::gl!(sprite.data[sOriginalValue]) as u16
-        };
+        crate::global::Link::<u16>::mapped(
+            (crate::gl!(sprite.data[sShakePtrLo]) as i32
+                | (crate::gl!(sprite.data[sShakePtrHi]) as i32) << 16) as usize,
+        )
+        .write(crate::gl!(sprite.data[sOriginalValue]) as u16);
         if crate::gl!(sprite.data[sType]) == SHAKE_MON_X
             || crate::gl!(sprite.data[sType]) == SHAKE_MON_Y
         {

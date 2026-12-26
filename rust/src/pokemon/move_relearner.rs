@@ -102,7 +102,7 @@ fn LoadSpriteSheet(a0: crate::global::Loan<'_, SpriteSheet>) -> u16 {
 #[inline]
 fn StringCopy<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringCopy(a0 as _, a1.rom().cast()).cast()
 }
@@ -110,7 +110,7 @@ fn StringCopy<'a>(
 #[inline]
 fn StringCopy_Nickname<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringCopy_Nickname(a0 as _, a1.rom().cast()).cast()
 }
@@ -118,7 +118,7 @@ fn StringCopy_Nickname<'a>(
 #[inline]
 fn StringExpandPlaceholders<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringExpandPlaceholders(a0 as _, a1.rom().cast()).cast()
 }
@@ -214,17 +214,17 @@ const MENU_STATE_WAIT_FOR_STOP_TEACHING: u8 = 25;
 const MENU_STATE_WAIT_FOR_TRYING_TO_LEARN: u8 = 17;
 
 static sConstestMoveHeartSprite: Table<SpriteTemplate> =
-    Table((&raw const crate::data::move_relearner::sConstestMoveHeartSprite).cast());
+    Table::of(&crate::data::move_relearner::sConstestMoveHeartSprite);
 static sDisplayModeArrowsTemplate: Table<ScrollArrowsTemplate> =
-    Table((&raw const crate::data::move_relearner::sDisplayModeArrowsTemplate).cast());
+    Table::of(&crate::data::move_relearner::sDisplayModeArrowsTemplate);
 static sMoveListScrollArrowsTemplate: Table<ScrollArrowsTemplate> =
-    Table((&raw const crate::data::move_relearner::sMoveListScrollArrowsTemplate).cast());
+    Table::of(&crate::data::move_relearner::sMoveListScrollArrowsTemplate);
 static sMoveRelearnerMenuBackgroundTemplates: Table<CArray<BgTemplate, 2>> =
-    Table((&raw const crate::data::move_relearner::sMoveRelearnerMenuBackgroundTemplates).cast());
+    Table::of(&crate::data::move_relearner::sMoveRelearnerMenuBackgroundTemplates);
 static sMoveRelearnerPalette: Table<SpritePalette> =
-    Table((&raw const crate::data::move_relearner::sMoveRelearnerPalette).cast());
+    Table::of(&crate::data::move_relearner::sMoveRelearnerPalette);
 static sMoveRelearnerSpriteSheet: Table<SpriteSheet> =
-    Table((&raw const crate::data::move_relearner::sMoveRelearnerSpriteSheet).cast());
+    Table::of(&crate::data::move_relearner::sMoveRelearnerSpriteSheet);
 
 pub(crate) static sMoveRelearnerStruct: crate::global::Slot<typeof___sMoveRelearnerStruct_0_t> =
     crate::global::Slot::new();

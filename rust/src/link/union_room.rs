@@ -314,222 +314,218 @@ const UR_STATE_WAIT_FOR_RESPONSE_TO_REQUEST: u8 = 29;
 const UR_STATE_WAIT_FOR_START_MENU: u8 = 23;
 
 static sAcceptedActivityIds: Table<CArray<crate::global::Link<u8>, 22>> =
-    Table((&raw const crate::data::union_room::sAcceptedActivityIds).cast());
+    Table::of(&crate::data::union_room::sAcceptedActivityIds);
 static sAwaitingResponseTexts: Table<CArray<crate::global::Link<u8>, 2>> =
-    Table((&raw const crate::data::union_room::sAwaitingResponseTexts).cast());
+    Table::of(&crate::data::union_room::sAwaitingResponseTexts);
 static sBattleDeclinedTexts: Table<CArray<crate::global::Link<u8>, 2>> =
-    Table((&raw const crate::data::union_room::sBattleDeclinedTexts).cast());
+    Table::of(&crate::data::union_room::sBattleDeclinedTexts);
 static sBattleReactionTexts: Table<CArray<CArray<crate::global::Link<u8>, 4>, 2>> =
-    Table((&raw const crate::data::union_room::sBattleReactionTexts).cast());
+    Table::of(&crate::data::union_room::sBattleReactionTexts);
 static sCantTransmitToTrainerTexts: Table<CArray<crate::global::Link<u8>, 2>> =
-    Table((&raw const crate::data::union_room::sCantTransmitToTrainerTexts).cast());
+    Table::of(&crate::data::union_room::sCantTransmitToTrainerTexts);
 static sCardColorTexts: Table<CArray<crate::global::Link<u8>, 5>> =
-    Table((&raw const crate::data::union_room::sCardColorTexts).cast());
+    Table::of(&crate::data::union_room::sCardColorTexts);
 static sChatDeclinedTexts: Table<CArray<crate::global::Link<u8>, 2>> =
-    Table((&raw const crate::data::union_room::sChatDeclinedTexts).cast());
+    Table::of(&crate::data::union_room::sChatDeclinedTexts);
 static sChatReactionTexts: Table<CArray<CArray<crate::global::Link<u8>, 4>, 2>> =
-    Table((&raw const crate::data::union_room::sChatReactionTexts).cast());
+    Table::of(&crate::data::union_room::sChatReactionTexts);
 static sChooseTrainerTexts: Table<CArray<crate::global::Link<u8>, 22>> =
-    Table((&raw const crate::data::union_room::sChooseTrainerTexts).cast());
+    Table::of(&crate::data::union_room::sChooseTrainerTexts);
 static sCommunicatingWaitTexts: Table<CArray<crate::global::Link<u8>, 3>> =
-    Table((&raw const crate::data::union_room::sCommunicatingWaitTexts).cast());
+    Table::of(&crate::data::union_room::sCommunicatingWaitTexts);
 static sDeclineChatTexts: Table<CArray<crate::global::Link<u8>, 2>> =
-    Table((&raw const crate::data::union_room::sDeclineChatTexts).cast());
+    Table::of(&crate::data::union_room::sDeclineChatTexts);
 static sGladToMeetYouTexts: Table<CArray<crate::global::Link<u8>, 2>> =
-    Table((&raw const crate::data::union_room::sGladToMeetYouTexts).cast());
+    Table::of(&crate::data::union_room::sGladToMeetYouTexts);
 static sHiDoSomethingTexts: Table<CArray<CArray<crate::global::Link<u8>, 2>, 2>> =
-    Table((&raw const crate::data::union_room::sHiDoSomethingTexts).cast());
+    Table::of(&crate::data::union_room::sHiDoSomethingTexts);
 static sIfYouWantToDoSomethingTexts: Table<CArray<crate::global::Link<u8>, 2>> =
-    Table((&raw const crate::data::union_room::sIfYouWantToDoSomethingTexts).cast());
+    Table::of(&crate::data::union_room::sIfYouWantToDoSomethingTexts);
 static sJoinChatTexts: Table<CArray<CArray<crate::global::Link<u8>, 2>, 2>> =
-    Table((&raw const crate::data::union_room::sJoinChatTexts).cast());
+    Table::of(&crate::data::union_room::sJoinChatTexts);
 static sLinkDroppedTexts: Table<CArray<crate::global::Link<u8>, 10>> =
-    Table((&raw const crate::data::union_room::sLinkDroppedTexts).cast());
+    Table::of(&crate::data::union_room::sLinkDroppedTexts);
 static sLinkGroupActivityNameTexts: Table<CArray<crate::global::Link<u8>, 29>> =
-    Table((&raw const crate::data::union_room::sLinkGroupActivityNameTexts).cast());
+    Table::of(&crate::data::union_room::sLinkGroupActivityNameTexts);
 static sLinkGroupToActivityAndCapacity: Table<CArray<u32, 22>> =
-    Table((&raw const crate::data::union_room::sLinkGroupToActivityAndCapacity).cast());
+    Table::of(&crate::data::union_room::sLinkGroupToActivityAndCapacity);
 static sLinkGroupToURoomActivity: Table<CArray<u8, 24>> =
-    Table((&raw const crate::data::union_room::sLinkGroupToURoomActivity).cast());
+    Table::of(&crate::data::union_room::sLinkGroupToURoomActivity);
 static sListMenuTemplate_InviteToActivity: Table<ListMenuTemplate> =
-    Table((&raw const crate::data::union_room::sListMenuTemplate_InviteToActivity).cast());
+    Table::of(&crate::data::union_room::sListMenuTemplate_InviteToActivity);
 static sListMenuTemplate_PossibleGroupMembers: Table<ListMenuTemplate> =
-    Table((&raw const crate::data::union_room::sListMenuTemplate_PossibleGroupMembers).cast());
+    Table::of(&crate::data::union_room::sListMenuTemplate_PossibleGroupMembers);
 static sListMenuTemplate_RegisterForTrade: Table<ListMenuTemplate> =
-    Table((&raw const crate::data::union_room::sListMenuTemplate_RegisterForTrade).cast());
+    Table::of(&crate::data::union_room::sListMenuTemplate_RegisterForTrade);
 static sListMenuTemplate_UnionRoomGroups: Table<ListMenuTemplate> =
-    Table((&raw const crate::data::union_room::sListMenuTemplate_UnionRoomGroups).cast());
+    Table::of(&crate::data::union_room::sListMenuTemplate_UnionRoomGroups);
 static sMenuTemplate_TradingBoardRequestType: Table<ListMenuTemplate> =
-    Table((&raw const crate::data::union_room::sMenuTemplate_TradingBoardRequestType).cast());
+    Table::of(&crate::data::union_room::sMenuTemplate_TradingBoardRequestType);
 static sNoWonderSharedTexts: Table<CArray<crate::global::Link<u8>, 2>> =
-    Table((&raw const crate::data::union_room::sNoWonderSharedTexts).cast());
+    Table::of(&crate::data::union_room::sNoWonderSharedTexts);
 static sPlayerContactedYouTexts: Table<CArray<crate::global::Link<u8>, 2>> =
-    Table((&raw const crate::data::union_room::sPlayerContactedYouTexts).cast());
+    Table::of(&crate::data::union_room::sPlayerContactedYouTexts);
 static sPlayerDisconnectedTexts: Table<CArray<crate::global::Link<u8>, 10>> =
-    Table((&raw const crate::data::union_room::sPlayerDisconnectedTexts).cast());
+    Table::of(&crate::data::union_room::sPlayerDisconnectedTexts);
 static sPlayerUnavailableTexts: Table<CArray<crate::global::Link<u8>, 2>> =
-    Table((&raw const crate::data::union_room::sPlayerUnavailableTexts).cast());
+    Table::of(&crate::data::union_room::sPlayerUnavailableTexts);
 static sPlayersNeededOrModeTexts: Table<CArray<CArray<crate::global::Link<u8>, 5>, 5>> =
-    Table((&raw const crate::data::union_room::sPlayersNeededOrModeTexts).cast());
+    Table::of(&crate::data::union_room::sPlayersNeededOrModeTexts);
 static sShowTrainerCardDeclinedTexts: Table<CArray<crate::global::Link<u8>, 2>> =
-    Table((&raw const crate::data::union_room::sShowTrainerCardDeclinedTexts).cast());
+    Table::of(&crate::data::union_room::sShowTrainerCardDeclinedTexts);
 static sStartActivityTexts: Table<CArray<CArray<CArray<crate::global::Link<u8>, 3>, 2>, 2>> =
-    Table((&raw const crate::data::union_room::sStartActivityTexts).cast());
+    Table::of(&crate::data::union_room::sStartActivityTexts);
 static sText_AnOKWasSentToPlayer: Table<CArray<u8, 24>> =
-    Table((&raw const crate::data::union_room::sText_AnOKWasSentToPlayer).cast());
+    Table::of(&crate::data::union_room::sText_AnOKWasSentToPlayer);
 static sText_AreTheseMembersOK: Table<CArray<u8, 26>> =
-    Table((&raw const crate::data::union_room::sText_AreTheseMembersOK).cast());
+    Table::of(&crate::data::union_room::sText_AreTheseMembersOK);
 static sText_AskTrainerToMakeTrade: Table<CArray<u8, 42>> =
-    Table((&raw const crate::data::union_room::sText_AskTrainerToMakeTrade).cast());
+    Table::of(&crate::data::union_room::sText_AskTrainerToMakeTrade);
 static sText_AwaitingCommunication: Table<CArray<u8, 48>> =
-    Table((&raw const crate::data::union_room::sText_AwaitingCommunication).cast());
+    Table::of(&crate::data::union_room::sText_AwaitingCommunication);
 static sText_AwaitingLinkPressStart: Table<CArray<u8, 54>> =
-    Table((&raw const crate::data::union_room::sText_AwaitingLinkPressStart).cast());
+    Table::of(&crate::data::union_room::sText_AwaitingLinkPressStart);
 static sText_AwaitingOtherMembers: Table<CArray<u8, 28>> =
-    Table((&raw const crate::data::union_room::sText_AwaitingOtherMembers).cast());
+    Table::of(&crate::data::union_room::sText_AwaitingOtherMembers);
 static sText_AwaitingPlayersResponse: Table<CArray<u8, 24>> =
-    Table((&raw const crate::data::union_room::sText_AwaitingPlayersResponse).cast());
+    Table::of(&crate::data::union_room::sText_AwaitingPlayersResponse);
 static sText_AwaitingPlayersResponseAboutTrade: Table<CArray<u8, 40>> =
-    Table((&raw const crate::data::union_room::sText_AwaitingPlayersResponseAboutTrade).cast());
+    Table::of(&crate::data::union_room::sText_AwaitingPlayersResponseAboutTrade);
 static sText_AwaitingResponseFromWirelessSystem: Table<CArray<u8, 60>> =
-    Table((&raw const crate::data::union_room::sText_AwaitingResponseFromWirelessSystem).cast());
+    Table::of(&crate::data::union_room::sText_AwaitingResponseFromWirelessSystem);
 static sText_BButtonCancel: Table<CArray<u8, 9>> =
-    Table((&raw const crate::data::union_room::sText_BButtonCancel).cast());
+    Table::of(&crate::data::union_room::sText_BButtonCancel);
 static sText_BattleChallenge: Table<CArray<u8, 82>> =
-    Table((&raw const crate::data::union_room::sText_BattleChallenge).cast());
+    Table::of(&crate::data::union_room::sText_BattleChallenge);
 static sText_CancelModeWithTheseMembers: Table<CArray<u8, 35>> =
-    Table((&raw const crate::data::union_room::sText_CancelModeWithTheseMembers).cast());
+    Table::of(&crate::data::union_room::sText_CancelModeWithTheseMembers);
 static sText_CancelRegistrationOfEgg: Table<CArray<u8, 37>> =
-    Table((&raw const crate::data::union_room::sText_CancelRegistrationOfEgg).cast());
+    Table::of(&crate::data::union_room::sText_CancelRegistrationOfEgg);
 static sText_CancelRegistrationOfMon: Table<CArray<u8, 43>> =
-    Table((&raw const crate::data::union_room::sText_CancelRegistrationOfMon).cast());
+    Table::of(&crate::data::union_room::sText_CancelRegistrationOfMon);
 static sText_ChatDropped: Table<CArray<u8, 28>> =
-    Table((&raw const crate::data::union_room::sText_ChatDropped).cast());
+    Table::of(&crate::data::union_room::sText_ChatDropped);
 static sText_ChatEnded: Table<CArray<u8, 21>> =
-    Table((&raw const crate::data::union_room::sText_ChatEnded).cast());
+    Table::of(&crate::data::union_room::sText_ChatEnded);
 static sText_ChatInvitation: Table<CArray<u8, 76>> =
-    Table((&raw const crate::data::union_room::sText_ChatInvitation).cast());
+    Table::of(&crate::data::union_room::sText_ChatInvitation);
 static sText_ChooseJoinCancel: Table<CArray<u8, 27>> =
-    Table((&raw const crate::data::union_room::sText_ChooseJoinCancel).cast());
+    Table::of(&crate::data::union_room::sText_ChooseJoinCancel);
 static sText_ChooseRequestedMonType: Table<CArray<u8, 69>> =
-    Table((&raw const crate::data::union_room::sText_ChooseRequestedMonType).cast());
+    Table::of(&crate::data::union_room::sText_ChooseRequestedMonType);
 static sText_ChooseTrainer: Table<CArray<u8, 25>> =
-    Table((&raw const crate::data::union_room::sText_ChooseTrainer).cast());
-static sText_Colon: Table<CArray<u8, 2>> =
-    Table((&raw const crate::data::union_room::sText_Colon).cast());
+    Table::of(&crate::data::union_room::sText_ChooseTrainer);
+static sText_Colon: Table<CArray<u8, 2>> = Table::of(&crate::data::union_room::sText_Colon);
 static sText_DontHaveEggTrainerWants: Table<CArray<u8, 38>> =
-    Table((&raw const crate::data::union_room::sText_DontHaveEggTrainerWants).cast());
+    Table::of(&crate::data::union_room::sText_DontHaveEggTrainerWants);
 static sText_DontHaveTypeTrainerWants: Table<CArray<u8, 49>> =
-    Table((&raw const crate::data::union_room::sText_DontHaveTypeTrainerWants).cast());
-static sText_EggTrade: Table<CArray<u8, 10>> =
-    Table((&raw const crate::data::union_room::sText_EggTrade).cast());
+    Table::of(&crate::data::union_room::sText_DontHaveTypeTrainerWants);
+static sText_EggTrade: Table<CArray<u8, 10>> = Table::of(&crate::data::union_room::sText_EggTrade);
 static sText_FinishedCheckingPlayersTrainerCard: Table<CArray<u8, 40>> =
-    Table((&raw const crate::data::union_room::sText_FinishedCheckingPlayersTrainerCard).cast());
-static sText_ID: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::union_room::sText_ID).cast());
+    Table::of(&crate::data::union_room::sText_FinishedCheckingPlayersTrainerCard);
+static sText_ID: Table<CArray<u8, 3>> = Table::of(&crate::data::union_room::sText_ID);
 static sText_LinkWithFriendDropped: Table<CArray<u8, 44>> =
-    Table((&raw const crate::data::union_room::sText_LinkWithFriendDropped).cast());
+    Table::of(&crate::data::union_room::sText_LinkWithFriendDropped);
 static sText_ModeWithTheseMembersWillBeCanceled: Table<CArray<u8, 52>> =
-    Table((&raw const crate::data::union_room::sText_ModeWithTheseMembersWillBeCanceled).cast());
+    Table::of(&crate::data::union_room::sText_ModeWithTheseMembersWillBeCanceled);
 static sText_NameWantedOfferLv: Table<CArray<u8, 28>> =
-    Table((&raw const crate::data::union_room::sText_NameWantedOfferLv).cast());
+    Table::of(&crate::data::union_room::sText_NameWantedOfferLv);
 static sText_NeedTwoMonsOfLevel30OrLower1: Table<CArray<u8, 68>> =
-    Table((&raw const crate::data::union_room::sText_NeedTwoMonsOfLevel30OrLower1).cast());
+    Table::of(&crate::data::union_room::sText_NeedTwoMonsOfLevel30OrLower1);
 static sText_NeedTwoMonsOfLevel30OrLower2: Table<CArray<u8, 59>> =
-    Table((&raw const crate::data::union_room::sText_NeedTwoMonsOfLevel30OrLower2).cast());
+    Table::of(&crate::data::union_room::sText_NeedTwoMonsOfLevel30OrLower2);
 static sText_OfferDeclined1: Table<CArray<u8, 25>> =
-    Table((&raw const crate::data::union_room::sText_OfferDeclined1).cast());
+    Table::of(&crate::data::union_room::sText_OfferDeclined1);
 static sText_OfferDeclined2: Table<CArray<u8, 25>> =
-    Table((&raw const crate::data::union_room::sText_OfferDeclined2).cast());
+    Table::of(&crate::data::union_room::sText_OfferDeclined2);
 static sText_OfferToTradeEgg: Table<CArray<u8, 82>> =
-    Table((&raw const crate::data::union_room::sText_OfferToTradeEgg).cast());
+    Table::of(&crate::data::union_room::sText_OfferToTradeEgg);
 static sText_OfferToTradeMon: Table<CArray<u8, 116>> =
-    Table((&raw const crate::data::union_room::sText_OfferToTradeMon).cast());
+    Table::of(&crate::data::union_room::sText_OfferToTradeMon);
 static sText_PlayerContactedYouAddToMembers: Table<CArray<u8, 38>> =
-    Table((&raw const crate::data::union_room::sText_PlayerContactedYouAddToMembers).cast());
+    Table::of(&crate::data::union_room::sText_PlayerContactedYouAddToMembers);
 static sText_PlayerContactedYouForXAccept: Table<CArray<u8, 33>> =
-    Table((&raw const crate::data::union_room::sText_PlayerContactedYouForXAccept).cast());
+    Table::of(&crate::data::union_room::sText_PlayerContactedYouForXAccept);
 static sText_PlayerContactedYouShareX: Table<CArray<u8, 37>> =
-    Table((&raw const crate::data::union_room::sText_PlayerContactedYouShareX).cast());
-static sText_PlayerHasBeenAskedToRegisterYouPleaseWait: Table<CArray<u8, 60>> = Table(
-    (&raw const crate::data::union_room::sText_PlayerHasBeenAskedToRegisterYouPleaseWait).cast(),
-);
+    Table::of(&crate::data::union_room::sText_PlayerContactedYouShareX);
+static sText_PlayerHasBeenAskedToRegisterYouPleaseWait: Table<CArray<u8, 60>> =
+    Table::of(&crate::data::union_room::sText_PlayerHasBeenAskedToRegisterYouPleaseWait);
 static sText_PlayerOKdRegistration: Table<CArray<u8, 39>> =
-    Table((&raw const crate::data::union_room::sText_PlayerOKdRegistration).cast());
+    Table::of(&crate::data::union_room::sText_PlayerOKdRegistration);
 static sText_PlayerSentBackOK: Table<CArray<u8, 22>> =
-    Table((&raw const crate::data::union_room::sText_PlayerSentBackOK).cast());
+    Table::of(&crate::data::union_room::sText_PlayerSentBackOK);
 static sText_PleaseStartOver: Table<CArray<u8, 38>> =
-    Table((&raw const crate::data::union_room::sText_PleaseStartOver).cast());
+    Table::of(&crate::data::union_room::sText_PleaseStartOver);
 static sText_QuitBeingMember: Table<CArray<u8, 21>> =
-    Table((&raw const crate::data::union_room::sText_QuitBeingMember).cast());
+    Table::of(&crate::data::union_room::sText_QuitBeingMember);
 static sText_RegisterMonAtTradingBoard: Table<CArray<u8, 137>> =
-    Table((&raw const crate::data::union_room::sText_RegisterMonAtTradingBoard).cast());
+    Table::of(&crate::data::union_room::sText_RegisterMonAtTradingBoard);
 static sText_RegistrationCanceled: Table<CArray<u8, 33>> =
-    Table((&raw const crate::data::union_room::sText_RegistrationCanceled).cast());
+    Table::of(&crate::data::union_room::sText_RegistrationCanceled);
 static sText_RegistrationCanceled2: Table<CArray<u8, 37>> =
-    Table((&raw const crate::data::union_room::sText_RegistrationCanceled2).cast());
+    Table::of(&crate::data::union_room::sText_RegistrationCanceled2);
 static sText_RegistrationCompleted: Table<CArray<u8, 34>> =
-    Table((&raw const crate::data::union_room::sText_RegistrationCompleted).cast());
+    Table::of(&crate::data::union_room::sText_RegistrationCompleted);
 static sText_SearchingForWirelessSystemWait: Table<CArray<u8, 55>> =
-    Table((&raw const crate::data::union_room::sText_SearchingForWirelessSystemWait).cast());
+    Table::of(&crate::data::union_room::sText_SearchingForWirelessSystemWait);
 static sText_ShowTrainerCard: Table<CArray<u8, 91>> =
-    Table((&raw const crate::data::union_room::sText_ShowTrainerCard).cast());
+    Table::of(&crate::data::union_room::sText_ShowTrainerCard);
 static sText_TradeCanceled: Table<CArray<u8, 30>> =
-    Table((&raw const crate::data::union_room::sText_TradeCanceled).cast());
+    Table::of(&crate::data::union_room::sText_TradeCanceled);
 static sText_TradeOfferRejected: Table<CArray<u8, 32>> =
-    Table((&raw const crate::data::union_room::sText_TradeOfferRejected).cast());
+    Table::of(&crate::data::union_room::sText_TradeOfferRejected);
 static sText_TradingBoardInfo: Table<CArray<u8, 313>> =
-    Table((&raw const crate::data::union_room::sText_TradingBoardInfo).cast());
+    Table::of(&crate::data::union_room::sText_TradingBoardInfo);
 static sText_TrainerAppearsBusy: Table<CArray<u8, 36>> =
-    Table((&raw const crate::data::union_room::sText_TrainerAppearsBusy).cast());
+    Table::of(&crate::data::union_room::sText_TrainerAppearsBusy);
 static sText_TrainerBattleBusy: Table<CArray<u8, 69>> =
-    Table((&raw const crate::data::union_room::sText_TrainerBattleBusy).cast());
+    Table::of(&crate::data::union_room::sText_TrainerBattleBusy);
 static sText_TrainerCardInfoPage1: Table<CArray<u8, 61>> =
-    Table((&raw const crate::data::union_room::sText_TrainerCardInfoPage1).cast());
+    Table::of(&crate::data::union_room::sText_TrainerCardInfoPage1);
 static sText_TrainerCardInfoPage2: Table<CArray<u8, 56>> =
-    Table((&raw const crate::data::union_room::sText_TrainerCardInfoPage2).cast());
+    Table::of(&crate::data::union_room::sText_TrainerCardInfoPage2);
 static sText_WaitOrShowCardTexts: Table<CArray<CArray<crate::global::Link<u8>, 4>, 2>> =
-    Table((&raw const crate::data::union_room::sText_WaitOrShowCardTexts).cast());
+    Table::of(&crate::data::union_room::sText_WaitOrShowCardTexts);
 static sText_WhichMonWillYouOffer: Table<CArray<u8, 54>> =
-    Table((&raw const crate::data::union_room::sText_WhichMonWillYouOffer).cast());
+    Table::of(&crate::data::union_room::sText_WhichMonWillYouOffer);
 static sText_WirelessLinkDropped: Table<CArray<u8, 57>> =
-    Table((&raw const crate::data::union_room::sText_WirelessLinkDropped).cast());
+    Table::of(&crate::data::union_room::sText_WirelessLinkDropped);
 static sText_WirelessLinkEstablished: Table<CArray<u8, 61>> =
-    Table((&raw const crate::data::union_room::sText_WirelessLinkEstablished).cast());
+    Table::of(&crate::data::union_room::sText_WirelessLinkEstablished);
 static sText_WirelessSearchCanceled: Table<CArray<u8, 60>> =
-    Table((&raw const crate::data::union_room::sText_WirelessSearchCanceled).cast());
+    Table::of(&crate::data::union_room::sText_WirelessSearchCanceled);
 static sText_XCheckedTradingBoard: Table<CArray<u8, 31>> =
-    Table((&raw const crate::data::union_room::sText_XCheckedTradingBoard).cast());
+    Table::of(&crate::data::union_room::sText_XCheckedTradingBoard);
 static sTradeBoardListMenuTemplate: Table<ListMenuTemplate> =
-    Table((&raw const crate::data::union_room::sTradeBoardListMenuTemplate).cast());
+    Table::of(&crate::data::union_room::sTradeBoardListMenuTemplate);
 static sTradeReactionTexts: Table<CArray<CArray<crate::global::Link<u8>, 4>, 2>> =
-    Table((&raw const crate::data::union_room::sTradeReactionTexts).cast());
+    Table::of(&crate::data::union_room::sTradeReactionTexts);
 static sTrainerCardReactionTexts: Table<CArray<CArray<crate::global::Link<u8>, 2>, 2>> =
-    Table((&raw const crate::data::union_room::sTrainerCardReactionTexts).cast());
+    Table::of(&crate::data::union_room::sTrainerCardReactionTexts);
 static sUnionRoomPlayer_DummyRfu: Table<RfuPlayerData> =
-    Table((&raw const crate::data::union_room::sUnionRoomPlayer_DummyRfu).cast());
+    Table::of(&crate::data::union_room::sUnionRoomPlayer_DummyRfu);
 static sWindowTemplate_5PlayerList: Table<WindowTemplate> =
-    Table((&raw const crate::data::union_room::sWindowTemplate_5PlayerList).cast());
+    Table::of(&crate::data::union_room::sWindowTemplate_5PlayerList);
 static sWindowTemplate_BButtonCancel: Table<WindowTemplate> =
-    Table((&raw const crate::data::union_room::sWindowTemplate_BButtonCancel).cast());
+    Table::of(&crate::data::union_room::sWindowTemplate_BButtonCancel);
 static sWindowTemplate_GroupList: Table<WindowTemplate> =
-    Table((&raw const crate::data::union_room::sWindowTemplate_GroupList).cast());
+    Table::of(&crate::data::union_room::sWindowTemplate_GroupList);
 static sWindowTemplate_InviteToActivity: Table<WindowTemplate> =
-    Table((&raw const crate::data::union_room::sWindowTemplate_InviteToActivity).cast());
+    Table::of(&crate::data::union_room::sWindowTemplate_InviteToActivity);
 static sWindowTemplate_NumPlayerMode: Table<WindowTemplate> =
-    Table((&raw const crate::data::union_room::sWindowTemplate_NumPlayerMode).cast());
+    Table::of(&crate::data::union_room::sWindowTemplate_NumPlayerMode);
 static sWindowTemplate_PlayerList: Table<WindowTemplate> =
-    Table((&raw const crate::data::union_room::sWindowTemplate_PlayerList).cast());
+    Table::of(&crate::data::union_room::sWindowTemplate_PlayerList);
 static sWindowTemplate_PlayerNameAndId: Table<WindowTemplate> =
-    Table((&raw const crate::data::union_room::sWindowTemplate_PlayerNameAndId).cast());
+    Table::of(&crate::data::union_room::sWindowTemplate_PlayerNameAndId);
 static sWindowTemplate_RegisterForTrade: Table<WindowTemplate> =
-    Table((&raw const crate::data::union_room::sWindowTemplate_RegisterForTrade).cast());
+    Table::of(&crate::data::union_room::sWindowTemplate_RegisterForTrade);
 static sWindowTemplate_TradingBoardHeader: Table<WindowTemplate> =
-    Table((&raw const crate::data::union_room::sWindowTemplate_TradingBoardHeader).cast());
+    Table::of(&crate::data::union_room::sWindowTemplate_TradingBoardHeader);
 static sWindowTemplate_TradingBoardMain: Table<WindowTemplate> =
-    Table((&raw const crate::data::union_room::sWindowTemplate_TradingBoardMain).cast());
+    Table::of(&crate::data::union_room::sWindowTemplate_TradingBoardMain);
 static sWindowTemplate_TradingBoardRequestType: Table<WindowTemplate> =
-    Table((&raw const crate::data::union_room::sWindowTemplate_TradingBoardRequestType).cast());
+    Table::of(&crate::data::union_room::sWindowTemplate_TradingBoardRequestType);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sUnionRoomPlayerName: crate::global::Global<Aligned<CArray<u8, 12>>> =
@@ -2213,10 +2209,9 @@ pub(crate) fn Task_ExchangeCards(taskId: u8) {
                 recvBuff = crate::global::Loan::to(crate::gl!(
                     &gBlockRecvBuffer[GetMultiplayerId() as i32 ^ 1][0]
                 ));
-                MysteryGift_TryEnableStatsByFlagId(unsafe {
-                    /* SAFETY: a pointer the game made itself, as in C. */
-                    (*(recvBuff.ptr() as *mut TrainerCard)).hasAllFrontierSymbols
-                });
+                MysteryGift_TryEnableStatsByFlagId(crate::gl!(
+                    (recvBuff.cast::<TrainerCard>().r()).hasAllFrontierSymbols
+                ));
             } else {
                 MysteryGift_DisableStats();
             }
@@ -4830,7 +4825,7 @@ pub(crate) fn Task_SearchForChildOrParent(taskId: u8) {
         if isParent == 0 {
             for j in 0..i {
                 if ArePlayersDifferent(
-                    crate::global::cell(&raw mut (*(*list.at(1))).players[j].rfu),
+                    crate::gl!(&((*list.at(1)).r()).players[j].rfu),
                     crate::global::lend(&mut rfu),
                 ) == 0
                 {
@@ -4839,7 +4834,7 @@ pub(crate) fn Task_SearchForChildOrParent(taskId: u8) {
             }
             (*(*list.at(1))).players[i].rfu = rfu;
             (*(*list.at(1))).players[i].set_active(ArePlayersDifferent(
-                crate::global::cell(&raw mut (*(*list.at(1))).players[i].rfu),
+                crate::gl!(&((*list.at(1)).r()).players[i].rfu),
                 crate::global::Rom::of(&*sUnionRoomPlayer_DummyRfu)
                     .link()
                     .r(),
@@ -4847,7 +4842,7 @@ pub(crate) fn Task_SearchForChildOrParent(taskId: u8) {
         } else {
             (*(*list)).players[i].rfu = rfu;
             let different = ArePlayersDifferent(
-                crate::global::cell(&raw mut (*(*list)).players[i].rfu),
+                crate::gl!(&((*list).r()).players[i].rfu),
                 crate::global::Rom::of(&*sUnionRoomPlayer_DummyRfu)
                     .link()
                     .r(),
@@ -4887,15 +4882,15 @@ pub(crate) fn Task_ListenForCompatiblePartners(taskId: u8) {
         }
         for j in 0..i {
             if ArePlayersDifferent(
-                crate::global::cell(&raw mut (*(*list)).players[j].rfu),
-                crate::global::cell(&raw mut (*(*list)).players[i].rfu),
+                crate::gl!(&((*list).r()).players[j].rfu),
+                crate::gl!(&((*list).r()).players[i].rfu),
             ) == 0
             {
                 (*(*list)).players[i].rfu = *sUnionRoomPlayer_DummyRfu;
             }
         }
         let different = ArePlayersDifferent(
-            crate::global::cell(&raw mut (*(*list)).players[i].rfu),
+            crate::gl!(&((*list).r()).players[i].rfu),
             crate::global::Rom::of(&*sUnionRoomPlayer_DummyRfu)
                 .link()
                 .r(),
@@ -4938,12 +4933,12 @@ pub(crate) fn Task_ListenForWonderDistributor(taskId: u8) {
         ) != 0
         {
             HasWonderCardOrNewsByLinkGroup(
-                crate::global::cell(&raw mut (*(*list)).players[i].rfu.data),
+                crate::gl!(&((*list).r()).players[i].rfu.data),
                 task_get(taskId, 2),
             );
         }
         let different = ArePlayersDifferent(
-            crate::global::cell(&raw mut (*(*list)).players[i].rfu),
+            crate::gl!(&((*list).r()).players[i].rfu),
             crate::global::Rom::of(&*sUnionRoomPlayer_DummyRfu)
                 .link()
                 .r(),

@@ -205,9 +205,9 @@ const NUM_PALETTE_STRUCTS: u8 = 16;
 const tPalettes: u8 = 5;
 
 static sDummyPaletteStructTemplate: Table<PaletteStructTemplate> =
-    Table((&raw const crate::data::palette::sDummyPaletteStructTemplate).cast());
+    Table::of(&crate::data::palette::sDummyPaletteStructTemplate);
 static sRoundedDownGrayscaleMap: Table<CArray<u8, 32>> =
-    Table((&raw const crate::data::palette::sRoundedDownGrayscaleMap).cast());
+    Table::of(&crate::data::palette::sRoundedDownGrayscaleMap);
 
 #[unsafe(no_mangle)]
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
@@ -715,11 +715,12 @@ pub fn TintPlttBuffer(mut selectedPalettes: u32, r: i8, g: i8, b: i8) {
     while selectedPalettes != 0 {
         if selectedPalettes & 1 != 0 {
             for i in 0..16u8 {
-                let data: &crate::global::Global<PlttData> = crate::global::cell({
+                let data: &crate::global::Global<PlttData> = {
                     let gl_i6 = paletteOffset as i32 + i as i32;
-                    crate::gl!(&raw gPlttBufferFaded[gl_i6])
-                }
-                    as *mut PlttData);
+                    crate::global::Loan::to(crate::gl!(&gPlttBufferFaded[gl_i6]))
+                        .cast::<PlttData>()
+                        .r()
+                };
                 crate::gl!(data.set_r(crate::gl!(data.r()) + r as u16));
                 crate::gl!(data.set_g(crate::gl!(data.g()) + g as u16));
                 crate::gl!(data.set_b(crate::gl!(data.b()) + b as u16));

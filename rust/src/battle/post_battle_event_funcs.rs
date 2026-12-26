@@ -70,8 +70,10 @@ fn give_champion_ribbons() -> Option<(usize, u8)> {
             continue;
         }
         // SAFETY: as above.
-        unsafe { set_box_mon_data(b, MON_DATA_CHAMPION_RIBBON, crate::global::Rom::new(&1u8)) };
-        let count = { GetRibbonCount(crate::global::cell(mon)) };
+        {
+            set_box_mon_data(b, MON_DATA_CHAMPION_RIBBON, crate::global::View::lent(&1u8))
+        };
+        let count = { GetRibbonCount(crate::global::lend(mon)) };
         if best.is_none_or(|(_, most)| count > most) {
             best = Some((i, count));
         }
@@ -82,10 +84,10 @@ fn give_champion_ribbons() -> Option<(usize, u8)> {
 /// Called when the player enters the Hall of Fame.
 pub fn game_clear() {
     // SAFETY: C's own steps, in C's order, with nothing borrowed.
-    unsafe {
+    {
         HealPlayerParty();
         let cleared_before = flag_get(FLAG_SYS_GAME_CLEAR);
-        *(gHasHallOfFameRecords.as_ptr()) = cleared_before.into();
+        gHasHallOfFameRecords.set(cleared_before.into());
         if !cleared_before {
             flag_set(FLAG_SYS_GAME_CLEAR);
         }
@@ -109,7 +111,7 @@ pub fn game_clear() {
         if ribbons > NUM_CUTIES_RIBBONS {
             // SAFETY: as above.
             if let Some(mon) = { player_party() }.0.get_mut(index) {
-                TryPutSpotTheCutiesOnAir(crate::global::cell(mon), MON_DATA_CHAMPION_RIBBON as u8);
+                TryPutSpotTheCutiesOnAir(crate::global::lend(mon), MON_DATA_CHAMPION_RIBBON as u8);
             }
         }
     }

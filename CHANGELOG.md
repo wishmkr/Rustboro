@@ -18,8 +18,11 @@
 
 **Less `unsafe`**
 
-- 5 functions are `unsafe` (18,040 before) and 975 `unsafe` blocks are left. The five are the pointer
-  primitives that the safe types are built on.
+- 1 function is `unsafe` (18,040 before) and 19 `unsafe` blocks are left. The function makes the pointer type the
+  rest of the game uses from a raw address.
+- About 1,790 `unsafe impl` and `unsafe extern` lines remain. Most of them say that a plain data type may be
+  shared or zeroed.
+- Addresses kept as numbers are checked against the console's memory map before they are used.
 - BIOS calls, the wireless library's helpers and most of the sound mixer's memory accesses are safe code now.
   The mixer's output in RAM was compared frame by frame with the previous version and is identical.
 

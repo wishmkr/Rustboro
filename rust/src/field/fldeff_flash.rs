@@ -83,17 +83,17 @@ const _: () = {
 };
 
 static sCaveTransitionPalette_Black: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::fldeff_flash::sCaveTransitionPalette_Black).cast());
+    Table::of(&crate::data::fldeff_flash::sCaveTransitionPalette_Black);
 static sCaveTransitionPalette_Enter: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::fldeff_flash::sCaveTransitionPalette_Enter).cast());
+    Table::of(&crate::data::fldeff_flash::sCaveTransitionPalette_Enter);
 static sCaveTransitionPalette_White: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::fldeff_flash::sCaveTransitionPalette_White).cast());
+    Table::of(&crate::data::fldeff_flash::sCaveTransitionPalette_White);
 static sCaveTransitionTilemap: Table<CArray<u32, 120>> =
-    Table((&raw const crate::data::fldeff_flash::sCaveTransitionTilemap).cast());
+    Table::of(&crate::data::fldeff_flash::sCaveTransitionTilemap);
 static sCaveTransitionTiles: Table<CArray<u32, 45>> =
-    Table((&raw const crate::data::fldeff_flash::sCaveTransitionTiles).cast());
+    Table::of(&crate::data::fldeff_flash::sCaveTransitionTiles);
 static sTransitionTypes: Table<CArray<FlashStruct, 17>> =
-    Table((&raw const crate::data::fldeff_flash::sTransitionTypes).cast());
+    Table::of(&crate::data::fldeff_flash::sTransitionTypes);
 
 /// `LZ77UnCompVram` with this module's view of its types.
 #[inline]
@@ -127,6 +127,7 @@ pub(crate) fn FieldCallback_Flash() {
         9,
         FldEff_UseFlash as *const () as usize as u32 as i16,
     );
+    crate::fldeff_rocksmash::FIELD_MOVE_FUNCS.set(taskId, Some(FldEff_UseFlash));
 }
 pub(crate) fn FldEff_UseFlash() {
     PlaySE(SE_M_REFLECT);

@@ -63,16 +63,15 @@ fn ScanlineEffect_SetParams(a0: ScanlineEffectParams) {
 // Data tables (translate with cdata.py): sAffineAnim_PsychUpSpiral sAffineAnims_PsychUpSpiral gPsychUpSpiralSpriteTemplate gLightScreenWallSpriteTemplate gReflectWallSpriteTemplate gMirrorCoatWallSpriteTemplate gBarrierWallSpriteTemplate gMagicCoatWallSpriteTemplate sAnim_ReflectSparkle sAnims_ReflectSparkle gReflectSparkleSpriteTemplate sAnim_SpecialScreenSparkle sAnims_SpecialScreenSparkle gSpecialScreenSparkleSpriteTemplate gGoldRingSpriteTemplate sAnim_BentSpoon_0 sAnim_BentSpoon_1 sAnims_BentSpoon gBentSpoonSpriteTemplate sAnim_QuestionMark sAnims_QuestionMark sAffineAnim_QuestionMark sAffineAnims_QuestionMark gQuestionMarkSpriteTemplate sAffineAnim_MeditateStretchAttacker sAffineAnim_Teleport gImprisonOrbSpriteTemplate gRedXSpriteTemplate sAffineAnim_SkillSwapOrb_0 sAffineAnim_SkillSwapOrb_1 sAffineAnim_SkillSwapOrb_2 sAffineAnim_SkillSwapOrb_3 sAffineAnims_SkillSwapOrb gSkillSwapOrbSpriteTemplate sAffineAnim_LusterPurgeCircle sAffineAnims_LusterPurgeCircle gLusterPurgeCircleSpriteTemplate sAffineAnim_PsychoBoostOrb_0 sAffineAnim_PsychoBoostOrb_1 sAffineAnims_PsychoBoostOrb gPsychoBoostOrbSpriteTemplate
 
 static gImprisonOrbSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::battle_anim_psychic::gImprisonOrbSpriteTemplate).cast());
+    Table::of(&crate::data::battle_anim_psychic::gImprisonOrbSpriteTemplate);
 static gSkillSwapOrbSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::battle_anim_psychic::gSkillSwapOrbSpriteTemplate).cast());
-static sAffineAnim_MeditateStretchAttacker: Table<CArray<AffineAnimCmd, 4>> = Table(
-    (&raw const crate::data::battle_anim_psychic::sAffineAnim_MeditateStretchAttacker).cast(),
-);
+    Table::of(&crate::data::battle_anim_psychic::gSkillSwapOrbSpriteTemplate);
+static sAffineAnim_MeditateStretchAttacker: Table<CArray<AffineAnimCmd, 4>> =
+    Table::of(&crate::data::battle_anim_psychic::sAffineAnim_MeditateStretchAttacker);
 static sAffineAnim_Teleport: Table<CArray<AffineAnimCmd, 3>> =
-    Table((&raw const crate::data::battle_anim_psychic::sAffineAnim_Teleport).cast());
+    Table::of(&crate::data::battle_anim_psychic::sAffineAnim_Teleport);
 static sAffineAnims_QuestionMark: Table<CArray<crate::global::Rom<AffineAnimCmd>, 1>> =
-    Table((&raw const crate::data::battle_anim_psychic::sAffineAnims_QuestionMark).cast());
+    Table::of(&crate::data::battle_anim_psychic::sAffineAnims_QuestionMark);
 
 pub(crate) fn AnimDefensiveWall(sprite: crate::global::Ref<Sprite>) {
     let isContest: u8 = IsContest();

@@ -141,17 +141,17 @@ const HAILSTRUCTTYPE_NEGATIVE_POS_MOD: i8 = 0;
 const HAILSTRUCTTYPE_POSITIVE_POS_MOD: i8 = 1;
 
 static gHailParticleSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::battle_anim_ice::gHailParticleSpriteTemplate).cast());
+    Table::of(&crate::data::battle_anim_ice::gHailParticleSpriteTemplate);
 static gIceCrystalHitLargeSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::battle_anim_ice::gIceCrystalHitLargeSpriteTemplate).cast());
+    Table::of(&crate::data::battle_anim_ice::gIceCrystalHitLargeSpriteTemplate);
 static sAffineAnims_HailParticle: Table<CArray<crate::global::Rom<AffineAnimCmd>, 3>> =
-    Table((&raw const crate::data::battle_anim_ice::sAffineAnims_HailParticle).cast());
+    Table::of(&crate::data::battle_anim_ice::sAffineAnims_HailParticle);
 static sHailCoordData: Table<CArray<HailStruct, 10>> =
-    Table((&raw const crate::data::battle_anim_ice::sHailCoordData).cast());
+    Table::of(&crate::data::battle_anim_ice::sHailCoordData);
 static sHazeBlendAmounts: Table<CArray<u8, 20>> =
-    Table((&raw const crate::data::battle_anim_ice::sHazeBlendAmounts).cast());
+    Table::of(&crate::data::battle_anim_ice::sHazeBlendAmounts);
 static sMistBlendAmounts: Table<CArray<u8, 20>> =
-    Table((&raw const crate::data::battle_anim_ice::sMistBlendAmounts).cast());
+    Table::of(&crate::data::battle_anim_ice::sMistBlendAmounts);
 
 pub(crate) fn AnimUnusedIceCrystalThrow(sprite: &crate::global::Global<Sprite>) {
     crate::gl!(sprite.oam.set_tileNum(crate::gl!(sprite.oam.tileNum()) + 7));

@@ -93,15 +93,15 @@ const WIN_HEADER: u8 = 0;
 const WIN_OPTIONS: u8 = 1;
 
 static sOptionMenuBgTemplates: Table<CArray<BgTemplate, 2>> =
-    Table((&raw const crate::data::option_menu::sOptionMenuBgTemplates).cast());
+    Table::of(&crate::data::option_menu::sOptionMenuBgTemplates);
 static sOptionMenuBg_Pal: Table<CArray<u16, 1>> =
-    Table((&raw const crate::data::option_menu::sOptionMenuBg_Pal).cast());
+    Table::of(&crate::data::option_menu::sOptionMenuBg_Pal);
 static sOptionMenuItemsNames: Table<CArray<crate::global::Link<u8>, 7>> =
-    Table((&raw const crate::data::option_menu::sOptionMenuItemsNames).cast());
+    Table::of(&crate::data::option_menu::sOptionMenuItemsNames);
 static sOptionMenuText_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::option_menu::sOptionMenuText_Pal).cast());
+    Table::of(&crate::data::option_menu::sOptionMenuText_Pal);
 static sOptionMenuWinTemplates: Table<CArray<WindowTemplate, 3>> =
-    Table((&raw const crate::data::option_menu::sOptionMenuWinTemplates).cast());
+    Table::of(&crate::data::option_menu::sOptionMenuWinTemplates);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sArrowPressed: crate::global::Global<u8> = crate::global::Global::new(0);

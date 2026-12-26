@@ -106,7 +106,7 @@ fn ScriptContext_SetupScript(a0: crate::global::Link<u8>) {
 #[inline]
 fn StringCopy<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringCopy(a0 as _, a1.rom().cast()).cast()
 }
@@ -125,17 +125,17 @@ const tBlendY: usize = 8;
 // Data tables (translate with cdata.py): sSecretPowerCave_Gfx sFiller sSecretPowerCave_Pal sSecretPowerShrub_Gfx sSecretPowerTree_Gfx sSecretPowerPlant_Pal sSandPillar0_Gfx sSandPillar1_Gfx sSandPillar2_Gfx sOam_SecretPower sAnim_SecretPowerCave sAnim_VineDropLeft sAnim_VineRiseLeft sAnim_VineDropRight sAnim_VineRiseRight sAnim_SecretPowerShrub sAnimTable_SecretPowerCave sAnimTable_SecretPowerTree sAnimTable_SecretPowerShrub sPicTable_SecretPowerCave sPicTable_SecretPowerTree sPicTable_SecretPowerShrub sSpriteTemplate_SecretPowerCave sSpriteTemplate_SecretPowerTree sSpriteTemplate_SecretPowerShrub gSpritePalette_SecretPower_Cave gSpritePalette_SecretPower_Plant sOam_SandPillar sAnim_SandPillar sAnimTable_SandPillar sPicTable_SandPillar sSpriteTemplate_SandPillar gSpritePalette_SandPillar sRecordMixLights_Gfx sRecordMixLights_Pal sPicTable_RecordMixLights sSpritePalette_RecordMixLights sAnim_RecordMixLights sAnimTable_RecordMixLights sSpriteTemplate_RecordMixLights
 
 static sSpritePalette_RecordMixLights: Table<SpritePalette> =
-    Table((&raw const crate::data::fldeff_misc::sSpritePalette_RecordMixLights).cast());
+    Table::of(&crate::data::fldeff_misc::sSpritePalette_RecordMixLights);
 static sSpriteTemplate_RecordMixLights: Table<SpriteTemplate> =
-    Table((&raw const crate::data::fldeff_misc::sSpriteTemplate_RecordMixLights).cast());
+    Table::of(&crate::data::fldeff_misc::sSpriteTemplate_RecordMixLights);
 static sSpriteTemplate_SandPillar: Table<SpriteTemplate> =
-    Table((&raw const crate::data::fldeff_misc::sSpriteTemplate_SandPillar).cast());
+    Table::of(&crate::data::fldeff_misc::sSpriteTemplate_SandPillar);
 static sSpriteTemplate_SecretPowerCave: Table<SpriteTemplate> =
-    Table((&raw const crate::data::fldeff_misc::sSpriteTemplate_SecretPowerCave).cast());
+    Table::of(&crate::data::fldeff_misc::sSpriteTemplate_SecretPowerCave);
 static sSpriteTemplate_SecretPowerShrub: Table<SpriteTemplate> =
-    Table((&raw const crate::data::fldeff_misc::sSpriteTemplate_SecretPowerShrub).cast());
+    Table::of(&crate::data::fldeff_misc::sSpriteTemplate_SecretPowerShrub);
 static sSpriteTemplate_SecretPowerTree: Table<SpriteTemplate> =
-    Table((&raw const crate::data::fldeff_misc::sSpriteTemplate_SecretPowerTree).cast());
+    Table::of(&crate::data::fldeff_misc::sSpriteTemplate_SecretPowerTree);
 
 #[unsafe(no_mangle)]
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
@@ -423,6 +423,7 @@ pub fn FldEff_UseSecretPowerCave() -> u8 {
         9,
         StartSecretBaseCaveFieldEffect as *const () as usize as u32 as i16,
     );
+    crate::fldeff_rocksmash::FIELD_MOVE_FUNCS.set(taskId, Some(StartSecretBaseCaveFieldEffect));
     FALSE
 }
 pub(crate) fn StartSecretBaseCaveFieldEffect() {
@@ -482,6 +483,7 @@ pub fn FldEff_UseSecretPowerTree() -> u8 {
         9,
         StartSecretBaseTreeFieldEffect as *const () as usize as u32 as i16,
     );
+    crate::fldeff_rocksmash::FIELD_MOVE_FUNCS.set(taskId, Some(StartSecretBaseTreeFieldEffect));
     FALSE
 }
 pub(crate) fn StartSecretBaseTreeFieldEffect() {
@@ -552,6 +554,7 @@ pub fn FldEff_UseSecretPowerShrub() -> u8 {
         9,
         StartSecretBaseShrubFieldEffect as *const () as usize as u32 as i16,
     );
+    crate::fldeff_rocksmash::FIELD_MOVE_FUNCS.set(taskId, Some(StartSecretBaseShrubFieldEffect));
     FALSE
 }
 pub(crate) fn StartSecretBaseShrubFieldEffect() {

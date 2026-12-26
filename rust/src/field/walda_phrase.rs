@@ -316,16 +316,12 @@ fn cb2_handle_given_walda_phrase() {
 #[unsafe(no_mangle)]
 pub fn TryGetWallpaperWithWaldaPhrase() -> u16 {
     let trainer_id = {
-        GetTrainerId(unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            crate::global::Rom::new(
-                (*(crate::load_save::gSaveBlock2Ptr.as_ptr().cast_const())
-                    .cast::<crate::global::Link<u8>>()
-                    .cast_mut())
+        GetTrainerId(
+            crate::save_blocks::save_block2()
+                .cast::<u8>()
                 .add(SAVE2_TRAINER_ID)
-                .ptr(),
-            )
-        })
+                .rom(),
+        )
     };
     let result = { try_calculate_wallpaper(trainer_id, GetWaldaPhrasePtr().rom()) };
 

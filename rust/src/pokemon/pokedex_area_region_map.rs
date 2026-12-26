@@ -80,8 +80,8 @@ pub fn LoadPokedexAreaMapGfx(template: crate::global::View<'_, u32>) {
     let (metric, gfx, tilemap, size, affine) = if mode == 0 {
         (
             0,
-            sPokedexAreaMap_Gfx.as_ptr(),
-            sPokedexAreaMap_Tilemap.as_ptr(),
+            sPokedexAreaMap_Gfx.rom(),
+            sPokedexAreaMap_Tilemap.rom(),
             32,
             0,
         )
@@ -89,8 +89,8 @@ pub fn LoadPokedexAreaMapGfx(template: crate::global::View<'_, u32>) {
         // Never reached: every caller passes mode 0.
         (
             2,
-            sPokedexAreaMapAffine_Gfx.as_ptr(),
-            sPokedexAreaMapAffine_Tilemap.as_ptr(),
+            sPokedexAreaMapAffine_Gfx.rom(),
+            sPokedexAreaMapAffine_Tilemap.rom(),
             64,
             1,
         )
@@ -105,29 +105,9 @@ pub fn LoadPokedexAreaMapGfx(template: crate::global::View<'_, u32>) {
         };
     }
     {
-        DecompressAndCopyTileDataToVram(
-            bg,
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(gfx.cast_mut().cast())
-            },
-            0,
-            u16::from(offset),
-            0,
-        )
+        DecompressAndCopyTileDataToVram(bg, gfx.link().cast(), 0, u16::from(offset), 0)
     };
-    let buffer = {
-        DecompressAndCopyTileDataToVram(
-            bg,
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(tilemap.cast_mut().cast())
-            },
-            0,
-            0,
-            1,
-        )
-    };
+    let buffer = { DecompressAndCopyTileDataToVram(bg, tilemap.link().cast(), 0, 0, 1) };
     {
         AddValToTilemapBuffer(buffer.cast(), i32::from(offset), size, size, affine)
     };

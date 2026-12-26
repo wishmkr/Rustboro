@@ -105,7 +105,7 @@ use core::ptr::null_mut;
 /// `gAbilityDescriptionPointers`: texts, whose addresses the data file keeps as plain pointers.
 pub(crate) static gAbilityDescriptionPointers: crate::c::Table<
     crate::c::CArray<crate::global::Link<u8>, 78>,
-> = crate::c::Table((&raw const crate::data::battle_main::gAbilityDescriptionPointers).cast());
+> = crate::c::Table::of(&crate::data::battle_main::gAbilityDescriptionPointers);
 /// `BlitBitmapToWindow` with this module's view of its types.
 #[inline]
 fn BlitBitmapToWindow(a0: u8, a1: crate::global::Loan<'_, u8>, a2: u16, a3: u16, a4: u16, a5: u16) {
@@ -267,15 +267,15 @@ fn SetTaskFuncWithFollowupFunc(a0: u8, a1: Option<fn(u8)>, a2: Option<fn(u8)>) {
 #[inline]
 fn StringAppend<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringAppend(a0 as _, a1.rom().cast()).cast()
 }
 /// `StringCompareWithoutExtCtrlCodes` with this module's view of its types.
 #[inline]
 fn StringCompareWithoutExtCtrlCodes(
-    a0: crate::global::Link<u8>,
-    a1: crate::global::Link<u8>,
+    a0: crate::global::Loan<'_, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> i32 {
     crate::string_util::StringCompareWithoutExtCtrlCodes(a0.rom().cast(), a1.rom().cast())
 }
@@ -283,7 +283,7 @@ fn StringCompareWithoutExtCtrlCodes(
 #[inline]
 fn StringCopy<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringCopy(a0 as _, a1.rom().cast()).cast()
 }
@@ -291,7 +291,7 @@ fn StringCopy<'a>(
 #[inline]
 fn StringExpandPlaceholders<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringExpandPlaceholders(a0 as _, a1.rom().cast()).cast()
 }
@@ -525,67 +525,67 @@ const TILE_FILLED_JAM_HEART: u16 = 4156;
 const TYPE_ICON_SPRITE_COUNT: i32 = 5;
 
 pub(crate) static gMoveDescriptionPointers: Table<CArray<crate::global::Link<u8>, 354>> =
-    Table((&raw const crate::data::pokemon_summary_screen::gMoveDescriptionPointers).cast());
+    Table::of(&crate::data::pokemon_summary_screen::gMoveDescriptionPointers);
 pub(crate) static gNatureNamePointers: Table<CArray<crate::global::Link<u8>, 25>> =
-    Table((&raw const crate::data::pokemon_summary_screen::gNatureNamePointers).cast());
+    Table::of(&crate::data::pokemon_summary_screen::gNatureNamePointers);
 static sAppealJamSlidingWindow: Table<SlidingWindow> =
-    Table((&raw const crate::data::pokemon_summary_screen::sAppealJamSlidingWindow).cast());
+    Table::of(&crate::data::pokemon_summary_screen::sAppealJamSlidingWindow);
 static sBgTemplates: Table<CArray<BgTemplate, 4>> =
-    Table((&raw const crate::data::pokemon_summary_screen::sBgTemplates).cast());
+    Table::of(&crate::data::pokemon_summary_screen::sBgTemplates);
 static sButtons_Gfx: Table<CArray<CArray<u8, 128>, 2>> =
-    Table((&raw const crate::data::pokemon_summary_screen::sButtons_Gfx).cast());
+    Table::of(&crate::data::pokemon_summary_screen::sButtons_Gfx);
 static sMarkings_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::pokemon_summary_screen::sMarkings_Pal).cast());
+    Table::of(&crate::data::pokemon_summary_screen::sMarkings_Pal);
 static sMemoMiscTextColor: Table<CArray<u8, 7>> =
-    Table((&raw const crate::data::pokemon_summary_screen::sMemoMiscTextColor).cast());
+    Table::of(&crate::data::pokemon_summary_screen::sMemoMiscTextColor);
 static sMemoNatureTextColor: Table<CArray<u8, 7>> =
-    Table((&raw const crate::data::pokemon_summary_screen::sMemoNatureTextColor).cast());
+    Table::of(&crate::data::pokemon_summary_screen::sMemoNatureTextColor);
 static sMoveSelectorSpritePal: Table<CompressedSpritePalette> =
-    Table((&raw const crate::data::pokemon_summary_screen::sMoveSelectorSpritePal).cast());
+    Table::of(&crate::data::pokemon_summary_screen::sMoveSelectorSpritePal);
 static sMoveSelectorSpriteSheet: Table<CompressedSpriteSheet> =
-    Table((&raw const crate::data::pokemon_summary_screen::sMoveSelectorSpriteSheet).cast());
+    Table::of(&crate::data::pokemon_summary_screen::sMoveSelectorSpriteSheet);
 static sMoveSelectorSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::pokemon_summary_screen::sMoveSelectorSpriteTemplate).cast());
+    Table::of(&crate::data::pokemon_summary_screen::sMoveSelectorSpriteTemplate);
 static sMoveTypeToOamPaletteNum: Table<CArray<u8, 23>> =
-    Table((&raw const crate::data::pokemon_summary_screen::sMoveTypeToOamPaletteNum).cast());
+    Table::of(&crate::data::pokemon_summary_screen::sMoveTypeToOamPaletteNum);
 static sMovesPPLayout: Table<CArray<u8, 8>> =
-    Table((&raw const crate::data::pokemon_summary_screen::sMovesPPLayout).cast());
+    Table::of(&crate::data::pokemon_summary_screen::sMovesPPLayout);
 static sMultiBattleOrder: Table<CArray<i8, 6>> =
-    Table((&raw const crate::data::pokemon_summary_screen::sMultiBattleOrder).cast());
+    Table::of(&crate::data::pokemon_summary_screen::sMultiBattleOrder);
 static sPageInfoTemplate: Table<CArray<WindowTemplate, 4>> =
-    Table((&raw const crate::data::pokemon_summary_screen::sPageInfoTemplate).cast());
+    Table::of(&crate::data::pokemon_summary_screen::sPageInfoTemplate);
 static sPageMovesTemplate: Table<CArray<WindowTemplate, 3>> =
-    Table((&raw const crate::data::pokemon_summary_screen::sPageMovesTemplate).cast());
+    Table::of(&crate::data::pokemon_summary_screen::sPageMovesTemplate);
 static sPageSkillsTemplate: Table<CArray<WindowTemplate, 5>> =
-    Table((&raw const crate::data::pokemon_summary_screen::sPageSkillsTemplate).cast());
+    Table::of(&crate::data::pokemon_summary_screen::sPageSkillsTemplate);
 static sPowerAccSlidingWindow: Table<SlidingWindow> =
-    Table((&raw const crate::data::pokemon_summary_screen::sPowerAccSlidingWindow).cast());
+    Table::of(&crate::data::pokemon_summary_screen::sPowerAccSlidingWindow);
 static sSpriteSheet_MoveTypes: Table<CompressedSpriteSheet> =
-    Table((&raw const crate::data::pokemon_summary_screen::sSpriteSheet_MoveTypes).cast());
+    Table::of(&crate::data::pokemon_summary_screen::sSpriteSheet_MoveTypes);
 static sSpriteTemplate_MoveTypes: Table<SpriteTemplate> =
-    Table((&raw const crate::data::pokemon_summary_screen::sSpriteTemplate_MoveTypes).cast());
+    Table::of(&crate::data::pokemon_summary_screen::sSpriteTemplate_MoveTypes);
 static sSpriteTemplate_StatusCondition: Table<SpriteTemplate> =
-    Table((&raw const crate::data::pokemon_summary_screen::sSpriteTemplate_StatusCondition).cast());
+    Table::of(&crate::data::pokemon_summary_screen::sSpriteTemplate_StatusCondition);
 static sStatsLeftColumnLayout: Table<CArray<u8, 12>> =
-    Table((&raw const crate::data::pokemon_summary_screen::sStatsLeftColumnLayout).cast());
+    Table::of(&crate::data::pokemon_summary_screen::sStatsLeftColumnLayout);
 static sStatsRightColumnLayout: Table<CArray<u8, 9>> =
-    Table((&raw const crate::data::pokemon_summary_screen::sStatsRightColumnLayout).cast());
+    Table::of(&crate::data::pokemon_summary_screen::sStatsRightColumnLayout);
 static sStatusIconsSpritePalette: Table<CompressedSpritePalette> =
-    Table((&raw const crate::data::pokemon_summary_screen::sStatusIconsSpritePalette).cast());
+    Table::of(&crate::data::pokemon_summary_screen::sStatusIconsSpritePalette);
 static sStatusIconsSpriteSheet: Table<CompressedSpriteSheet> =
-    Table((&raw const crate::data::pokemon_summary_screen::sStatusIconsSpriteSheet).cast());
+    Table::of(&crate::data::pokemon_summary_screen::sStatusIconsSpriteSheet);
 static sStatusSlidingWindow1: Table<SlidingWindow> =
-    Table((&raw const crate::data::pokemon_summary_screen::sStatusSlidingWindow1).cast());
+    Table::of(&crate::data::pokemon_summary_screen::sStatusSlidingWindow1);
 static sStatusSlidingWindow2: Table<SlidingWindow> =
-    Table((&raw const crate::data::pokemon_summary_screen::sStatusSlidingWindow2).cast());
+    Table::of(&crate::data::pokemon_summary_screen::sStatusSlidingWindow2);
 static sSummaryTemplate: Table<CArray<WindowTemplate, 21>> =
-    Table((&raw const crate::data::pokemon_summary_screen::sSummaryTemplate).cast());
+    Table::of(&crate::data::pokemon_summary_screen::sSummaryTemplate);
 static sTextColors: Table<CArray<CArray<u8, 3>, 13>> =
-    Table((&raw const crate::data::pokemon_summary_screen::sTextColors).cast());
+    Table::of(&crate::data::pokemon_summary_screen::sTextColors);
 static sTextPrinterFunctions: Table<CArray<Option<fn()>, 4>> =
-    Table((&raw const crate::data::pokemon_summary_screen::sTextPrinterFunctions).cast());
+    Table::of(&crate::data::pokemon_summary_screen::sTextPrinterFunctions);
 static sTextPrinterTasks: Table<CArray<Option<fn(u8)>, 4>> =
-    Table((&raw const crate::data::pokemon_summary_screen::sTextPrinterTasks).cast());
+    Table::of(&crate::data::pokemon_summary_screen::sTextPrinterTasks);
 
 pub(crate) static sMonSummaryScreen: crate::global::Slot<PokemonSummaryScreenData> =
     crate::global::Slot::new();

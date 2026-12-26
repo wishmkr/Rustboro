@@ -199,31 +199,31 @@ const TAG_AREA_MARKER: u16 = 2;
 const TAG_AREA_UNKNOWN: u16 = 3;
 
 static sAreaGlowTilemapMapping: Table<CArray<u8, 256>> =
-    Table((&raw const crate::data::pokedex_area_screen::sAreaGlowTilemapMapping).cast());
+    Table::of(&crate::data::pokedex_area_screen::sAreaGlowTilemapMapping);
 static sAreaGlow_Gfx: Table<CArray<u32, 77>> =
-    Table((&raw const crate::data::pokedex_area_screen::sAreaGlow_Gfx).cast());
+    Table::of(&crate::data::pokedex_area_screen::sAreaGlow_Gfx);
 static sAreaGlow_Pal: Table<CArray<u32, 8>> =
-    Table((&raw const crate::data::pokedex_area_screen::sAreaGlow_Pal).cast());
+    Table::of(&crate::data::pokedex_area_screen::sAreaGlow_Pal);
 static sAreaMarkerSpritePalette: Table<SpritePalette> =
-    Table((&raw const crate::data::pokedex_area_screen::sAreaMarkerSpritePalette).cast());
+    Table::of(&crate::data::pokedex_area_screen::sAreaMarkerSpritePalette);
 static sAreaMarkerSpriteSheet: Table<SpriteSheet> =
-    Table((&raw const crate::data::pokedex_area_screen::sAreaMarkerSpriteSheet).cast());
+    Table::of(&crate::data::pokedex_area_screen::sAreaMarkerSpriteSheet);
 static sAreaMarkerSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::pokedex_area_screen::sAreaMarkerSpriteTemplate).cast());
+    Table::of(&crate::data::pokedex_area_screen::sAreaMarkerSpriteTemplate);
 static sAreaUnknownSpritePalette: Table<SpritePalette> =
-    Table((&raw const crate::data::pokedex_area_screen::sAreaUnknownSpritePalette).cast());
+    Table::of(&crate::data::pokedex_area_screen::sAreaUnknownSpritePalette);
 static sAreaUnknownSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::pokedex_area_screen::sAreaUnknownSpriteTemplate).cast());
+    Table::of(&crate::data::pokedex_area_screen::sAreaUnknownSpriteTemplate);
 static sFeebasData: Table<CArray<CArray<u16, 3>, 2>> =
-    Table((&raw const crate::data::pokedex_area_screen::sFeebasData).cast());
+    Table::of(&crate::data::pokedex_area_screen::sFeebasData);
 static sLandmarkData: Table<CArray<CArray<u16, 2>, 7>> =
-    Table((&raw const crate::data::pokedex_area_screen::sLandmarkData).cast());
+    Table::of(&crate::data::pokedex_area_screen::sLandmarkData);
 static sMovingRegionMapSections: Table<CArray<u16, 3>> =
-    Table((&raw const crate::data::pokedex_area_screen::sMovingRegionMapSections).cast());
+    Table::of(&crate::data::pokedex_area_screen::sMovingRegionMapSections);
 static sPokedexAreaMapTemplate: Table<PokedexAreaMapTemplate> =
-    Table((&raw const crate::data::pokedex_area_screen::sPokedexAreaMapTemplate).cast());
+    Table::of(&crate::data::pokedex_area_screen::sPokedexAreaMapTemplate);
 static sSpeciesHiddenFromAreaScreen: Table<CArray<u16, 1>> =
-    Table((&raw const crate::data::pokedex_area_screen::sSpeciesHiddenFromAreaScreen).cast());
+    Table::of(&crate::data::pokedex_area_screen::sSpeciesHiddenFromAreaScreen);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sPokedexAreaScreen: crate::global::Slot<typeof___sPokedexAreaScreen_0_t> =

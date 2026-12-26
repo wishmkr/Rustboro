@@ -55,11 +55,10 @@ use core::ffi::c_void;
 use core::ptr::null_mut;
 // Data tables (translate with cdata.py): sAffineAnim_ConfuseRayBallBounce sAffineAnims_ConfuseRayBallBounce gConfuseRayBallBounceSpriteTemplate gConfuseRayBallSpiralSpriteTemplate sAffineAnim_ShadowBall sAffineAnims_ShadowBall gShadowBallSpriteTemplate sAnim_Lick sAnims_Lick gLickSpriteTemplate sAffineAnim_Unused sAffineAnims_Unused gDestinyBondWhiteShadowSpriteTemplate gCurseNailSpriteTemplate gCurseGhostSpriteTemplate gNightmareDevilSpriteTemplate sAnim_GrudgeFlame sAnims_GrudgeFlame gGrudgeFlameSpriteTemplate sMonMoveCircularSpriteTemplate
 
-static gDestinyBondWhiteShadowSpriteTemplate: Table<SpriteTemplate> = Table(
-    (&raw const crate::data::battle_anim_ghost::gDestinyBondWhiteShadowSpriteTemplate).cast(),
-);
+static gDestinyBondWhiteShadowSpriteTemplate: Table<SpriteTemplate> =
+    Table::of(&crate::data::battle_anim_ghost::gDestinyBondWhiteShadowSpriteTemplate);
 static gGrudgeFlameSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::battle_anim_ghost::gGrudgeFlameSpriteTemplate).cast());
+    Table::of(&crate::data::battle_anim_ghost::gGrudgeFlameSpriteTemplate);
 
 /// `CpuSet` with this module's view of its types.
 #[inline]
@@ -512,13 +511,14 @@ pub(crate) fn AnimTask_SpiteTargetShadow_Step1(taskId: u8) {
                     );
                     crate::gl!(gSprites[crate::gl!(task.data[0])].oam.set_objMode(0));
                     crate::gl!(gSprites[crate::gl!(task.data[0])].oam.set_priority(3));
-                    crate::gl!(gSprites[crate::gl!(task.data[0])].set_invisible(unsafe {
-                        /* SAFETY: a pointer the game made itself, as in C. */
-                        (*(*gBattleSpritesDataPtr.r().as_ptr())
-                            .battlerData
-                            .at(gBattleAnimTarget.get())
-                            .ptr())
-                        .invisible()
+                    crate::gl!(gSprites[crate::gl!(task.data[0])].set_invisible({
+                        crate::gl!(
+                            ((*gBattleSpritesDataPtr.link())
+                                .battlerData
+                                .at(gBattleAnimTarget.get())
+                                .r())
+                            .invisible()
+                        )
                     },));
                     crate::gl!(task.data[1] = 0);
                     crate::gl!(task.data[2] = 0);

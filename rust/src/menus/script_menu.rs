@@ -103,27 +103,27 @@ const _: () = {
 };
 
 static MultichoiceList_ForcedStartMenu: Table<CArray<MenuAction, 8>> =
-    Table((&raw const crate::data::script_menu::MultichoiceList_ForcedStartMenu).cast());
+    Table::of(&crate::data::script_menu::MultichoiceList_ForcedStartMenu);
 static sCableClubOptions_NoRecordMix: Table<CArray<crate::global::Link<u8>, 3>> =
-    Table((&raw const crate::data::script_menu::sCableClubOptions_NoRecordMix).cast());
+    Table::of(&crate::data::script_menu::sCableClubOptions_NoRecordMix);
 static sCableClubOptions_WithRecordMix: Table<CArray<crate::global::Link<u8>, 4>> =
-    Table((&raw const crate::data::script_menu::sCableClubOptions_WithRecordMix).cast());
+    Table::of(&crate::data::script_menu::sCableClubOptions_WithRecordMix);
 static sLilycoveSSTidalDestinations: Table<CArray<crate::global::Link<u8>, 7>> =
-    Table((&raw const crate::data::script_menu::sLilycoveSSTidalDestinations).cast());
+    Table::of(&crate::data::script_menu::sLilycoveSSTidalDestinations);
 static sLinkServicesMultichoiceIds: Table<CArray<u8, 6>> =
-    Table((&raw const crate::data::script_menu::sLinkServicesMultichoiceIds).cast());
+    Table::of(&crate::data::script_menu::sLinkServicesMultichoiceIds);
 static sMultichoiceLists: Table<CArray<MultichoiceListStruct, 114>> =
-    Table((&raw const crate::data::script_menu::sMultichoiceLists).cast());
+    Table::of(&crate::data::script_menu::sMultichoiceLists);
 static sPCNameStrings: Table<CArray<crate::global::Link<u8>, 4>> =
-    Table((&raw const crate::data::script_menu::sPCNameStrings).cast());
+    Table::of(&crate::data::script_menu::sPCNameStrings);
 static sWirelessOptionsNoBerryCrush: Table<CArray<crate::global::Link<u8>, 4>> =
-    Table((&raw const crate::data::script_menu::sWirelessOptionsNoBerryCrush).cast());
+    Table::of(&crate::data::script_menu::sWirelessOptionsNoBerryCrush);
 static sWirelessOptions_AllServices: Table<CArray<crate::global::Link<u8>, 5>> =
-    Table((&raw const crate::data::script_menu::sWirelessOptions_AllServices).cast());
+    Table::of(&crate::data::script_menu::sWirelessOptions_AllServices);
 static sWirelessOptions_NoRecordMix: Table<CArray<crate::global::Link<u8>, 4>> =
-    Table((&raw const crate::data::script_menu::sWirelessOptions_NoRecordMix).cast());
+    Table::of(&crate::data::script_menu::sWirelessOptions_NoRecordMix);
 static sWirelessOptions_NoRecordMixBerryCrush: Table<CArray<crate::global::Link<u8>, 3>> =
-    Table((&raw const crate::data::script_menu::sWirelessOptions_NoRecordMixBerryCrush).cast());
+    Table::of(&crate::data::script_menu::sWirelessOptions_NoRecordMixBerryCrush);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sProcessInputDelay: crate::global::Global<u8> = crate::global::Global::new(0);

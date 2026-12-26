@@ -85,18 +85,18 @@ mod tests {
 
     #[test]
     fn reset_and_set_preserve_the_pointer_table_contract() {
-        let text = [1_u8, 2, EOS];
-        unsafe {
+        static TEXT: [u8; 3] = [1, 2, EOS];
+        {
             DynamicPlaceholderTextUtil_Reset();
             assert!(DynamicPlaceholderTextUtil_GetPlaceholderPtr(3).is_null());
             DynamicPlaceholderTextUtil_SetPlaceholderPtr(3, {
-                crate::global::Rom::new(text.as_ptr())
+                crate::global::Rom::of(&TEXT).cast()
             });
             assert_eq!(DynamicPlaceholderTextUtil_GetPlaceholderPtr(3), {
-                crate::global::Rom::new(text.as_ptr())
+                crate::global::Rom::of(&TEXT).cast()
             });
             DynamicPlaceholderTextUtil_SetPlaceholderPtr(PLACEHOLDER_COUNT as u8, {
-                crate::global::Rom::new(text.as_ptr())
+                crate::global::Rom::of(&TEXT).cast()
             });
             assert!(DynamicPlaceholderTextUtil_GetPlaceholderPtr(0).is_null());
         }

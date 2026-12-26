@@ -254,11 +254,10 @@ const PLAYER_LINK_STATE_IDLE: u8 = 128;
 const PLAYER_LINK_STATE_READY: u8 = 130;
 
 static gDirectionToVectors: Table<CArray<UCoords32, 9>> =
-    Table((&raw const crate::data::overworld::gDirectionToVectors).cast());
-static sDummyWarpData: Table<WarpData> =
-    Table((&raw const crate::data::overworld::sDummyWarpData).cast());
+    Table::of(&crate::data::overworld::gDirectionToVectors);
+static sDummyWarpData: Table<WarpData> = Table::of(&crate::data::overworld::sDummyWarpData);
 static sFlashEffectParams: Table<ScanlineEffectParams> =
-    Table((&raw const crate::data::overworld::sFlashEffectParams).cast());
+    Table::of(&crate::data::overworld::sFlashEffectParams);
 static sLinkPlayerFacingHandlers: Table<
     CArray<
         Option<
@@ -270,7 +269,7 @@ static sLinkPlayerFacingHandlers: Table<
         >,
         11,
     >,
-> = Table((&raw const crate::data::overworld::sLinkPlayerFacingHandlers).cast());
+> = Table::of(&crate::data::overworld::sLinkPlayerFacingHandlers);
 static sLinkPlayerMovementModes: Table<
     CArray<
         Option<
@@ -282,15 +281,15 @@ static sLinkPlayerMovementModes: Table<
         >,
         3,
     >,
-> = Table((&raw const crate::data::overworld::sLinkPlayerMovementModes).cast());
+> = Table::of(&crate::data::overworld::sLinkPlayerMovementModes);
 static sMovementStatusHandler: Table<
     CArray<
         Option<fn(crate::global::Ref<LinkPlayerObjectEvent>, crate::global::Ref<ObjectEvent>)>,
         2,
     >,
-> = Table((&raw const crate::data::overworld::sMovementStatusHandler).cast());
+> = Table::of(&crate::data::overworld::sMovementStatusHandler);
 static sOverworldBgTemplates: Table<CArray<BgTemplate, 4>> =
-    Table((&raw const crate::data::overworld::sOverworldBgTemplates).cast());
+    Table::of(&crate::data::overworld::sOverworldBgTemplates);
 
 pub(crate) static sUnusedOverworldCallback: crate::global::Global<*mut c_void> =
     crate::global::Global::new(null_mut());

@@ -212,23 +212,19 @@ unsafe impl Sync for AnimCmd {}
 impl AnimCmd {
     #[inline(always)]
     pub fn r#type(&self) -> i16 {
-        // SAFETY: any bytes are a value of every member.
-        unsafe { self.r#type }
+        *crate::c::member::<i16, _>(self)
     }
     #[inline(always)]
     pub fn frame(&self) -> &AnimFrameCmd {
-        // SAFETY: any bytes are a value of every member.
-        unsafe { &self.frame }
+        crate::c::member::<AnimFrameCmd, _>(self)
     }
     #[inline(always)]
     pub fn r#loop(&self) -> &AnimLoopCmd {
-        // SAFETY: any bytes are a value of every member.
-        unsafe { &self.r#loop }
+        crate::c::member::<AnimLoopCmd, _>(self)
     }
     #[inline(always)]
     pub fn jump(&self) -> &AnimJumpCmd {
-        // SAFETY: any bytes are a value of every member.
-        unsafe { &self.jump }
+        crate::c::member::<AnimJumpCmd, _>(self)
     }
 }
 
@@ -725,3 +721,15 @@ const _: () = {
     assert!(offset_of!(OamMatrix, c) == 4);
     assert!(offset_of!(OamMatrix, d) == 6);
 };
+
+// SAFETY: a member, plain data.
+unsafe impl crate::c::Member<AnimFrameCmd> for AnimCmd {}
+
+// SAFETY: a member, plain data.
+unsafe impl crate::c::Member<AnimJumpCmd> for AnimCmd {}
+
+// SAFETY: a member, plain data.
+unsafe impl crate::c::Member<AnimLoopCmd> for AnimCmd {}
+
+// SAFETY: a member, plain data.
+unsafe impl crate::c::Member<i16> for AnimCmd {}

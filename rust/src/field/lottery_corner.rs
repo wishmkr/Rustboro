@@ -124,19 +124,12 @@ pub fn pick_lottery_corner_ticket() {
             storage.boxes[b][slot].nickname(&mut name);
         }
     }
-    // SAFETY: gStringVar1 is a 256-byte string buffer, used only here now.
-    unsafe {
-        let buffer = &mut (*(crate::gl!(&raw @at crate::string_util::gStringVar1;)))
-            .0
-            .0;
-        for (dst, src) in buffer.iter_mut().zip(name) {
-            *dst = src;
-        }
-        StringGet_Nickname({
-            /* SAFETY: a local, which `StringGet_Nickname` doesn't keep. */
-            crate::global::Link::new(buffer.as_mut_ptr())
-        });
+    let buffer =
+        crate::global::Loan::to(crate::gl!(&@at crate::string_util::gStringVar1;)).cast::<u8>();
+    for (i, byte) in name.into_iter().enumerate() {
+        *buffer.at(i) = byte;
     }
+    StringGet_Nickname(buffer);
 }
 
 /// `StringGet_Nickname` with this module's view of its types.

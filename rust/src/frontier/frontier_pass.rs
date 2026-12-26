@@ -321,45 +321,45 @@ const WINDOW_DESCRIPTION: u8 = 3;
 const WINDOW_EARNED_SYMBOLS: u8 = 0;
 
 static sBattleRecord_Tilemap: Table<CArray<u32, 14>> =
-    Table((&raw const crate::data::frontier_pass::sBattleRecord_Tilemap).cast());
+    Table::of(&crate::data::frontier_pass::sBattleRecord_Tilemap);
 static sBgAffineCoords: Table<CArray<CArray<i16, 2>, 2>> =
-    Table((&raw const crate::data::frontier_pass::sBgAffineCoords).cast());
+    Table::of(&crate::data::frontier_pass::sBgAffineCoords);
 static sCursorSpriteSheets: Table<CArray<CompressedSpriteSheet, 3>> =
-    Table((&raw const crate::data::frontier_pass::sCursorSpriteSheets).cast());
+    Table::of(&crate::data::frontier_pass::sCursorSpriteSheets);
 static sHeadsSpriteSheet: Table<CArray<CompressedSpriteSheet, 2>> =
-    Table((&raw const crate::data::frontier_pass::sHeadsSpriteSheet).cast());
+    Table::of(&crate::data::frontier_pass::sHeadsSpriteSheet);
 static sMapAndCard_ZoomedOut_Tilemap: Table<CArray<u32, 142>> =
-    Table((&raw const crate::data::frontier_pass::sMapAndCard_ZoomedOut_Tilemap).cast());
+    Table::of(&crate::data::frontier_pass::sMapAndCard_ZoomedOut_Tilemap);
 static sMapAndCard_Zooming_Tilemap: Table<CArray<u32, 58>> =
-    Table((&raw const crate::data::frontier_pass::sMapAndCard_Zooming_Tilemap).cast());
+    Table::of(&crate::data::frontier_pass::sMapAndCard_Zooming_Tilemap);
 static sMapBgTemplates: Table<CArray<BgTemplate, 3>> =
-    Table((&raw const crate::data::frontier_pass::sMapBgTemplates).cast());
+    Table::of(&crate::data::frontier_pass::sMapBgTemplates);
 static sMapLandmarks: Table<CArray<sMapLandmarks_0_t, 7>> =
-    Table((&raw const crate::data::frontier_pass::sMapLandmarks).cast());
+    Table::of(&crate::data::frontier_pass::sMapLandmarks);
 static sMapScreen_Gfx: Table<CArray<u32, 1019>> =
-    Table((&raw const crate::data::frontier_pass::sMapScreen_Gfx).cast());
+    Table::of(&crate::data::frontier_pass::sMapScreen_Gfx);
 static sMapScreen_Tilemap: Table<CArray<u32, 152>> =
-    Table((&raw const crate::data::frontier_pass::sMapScreen_Tilemap).cast());
+    Table::of(&crate::data::frontier_pass::sMapScreen_Tilemap);
 static sMapWindowTemplates: Table<CArray<WindowTemplate, 4>> =
-    Table((&raw const crate::data::frontier_pass::sMapWindowTemplates).cast());
+    Table::of(&crate::data::frontier_pass::sMapWindowTemplates);
 static sPassAreaDescriptions: Table<CArray<crate::global::Link<u8>, 15>> =
-    Table((&raw const crate::data::frontier_pass::sPassAreaDescriptions).cast());
+    Table::of(&crate::data::frontier_pass::sPassAreaDescriptions);
 static sPassAreasLayout: Table<CArray<sPassAreasLayout_0_t, 13>> =
-    Table((&raw const crate::data::frontier_pass::sPassAreasLayout).cast());
+    Table::of(&crate::data::frontier_pass::sPassAreasLayout);
 static sPassBgTemplates: Table<CArray<BgTemplate, 3>> =
-    Table((&raw const crate::data::frontier_pass::sPassBgTemplates).cast());
+    Table::of(&crate::data::frontier_pass::sPassBgTemplates);
 static sPassWindowTemplates: Table<CArray<WindowTemplate, 5>> =
-    Table((&raw const crate::data::frontier_pass::sPassWindowTemplates).cast());
+    Table::of(&crate::data::frontier_pass::sPassWindowTemplates);
 static sSpritePalettes: Table<CArray<SpritePalette, 7>> =
-    Table((&raw const crate::data::frontier_pass::sSpritePalettes).cast());
+    Table::of(&crate::data::frontier_pass::sSpritePalettes);
 static sSpriteTemplate_Medal: Table<SpriteTemplate> =
-    Table((&raw const crate::data::frontier_pass::sSpriteTemplate_Medal).cast());
+    Table::of(&crate::data::frontier_pass::sSpriteTemplate_Medal);
 static sSpriteTemplate_PlayerHead: Table<SpriteTemplate> =
-    Table((&raw const crate::data::frontier_pass::sSpriteTemplate_PlayerHead).cast());
+    Table::of(&crate::data::frontier_pass::sSpriteTemplate_PlayerHead);
 static sSpriteTemplates_Cursors: Table<CArray<SpriteTemplate, 2>> =
-    Table((&raw const crate::data::frontier_pass::sSpriteTemplates_Cursors).cast());
+    Table::of(&crate::data::frontier_pass::sSpriteTemplates_Cursors);
 static sTextColors: Table<CArray<CArray<u8, 3>, 3>> =
-    Table((&raw const crate::data::frontier_pass::sTextColors).cast());
+    Table::of(&crate::data::frontier_pass::sTextColors);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sPassData: crate::global::Slot<FrontierPassData> = crate::global::Slot::new();

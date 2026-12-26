@@ -120,25 +120,24 @@ const WIN_TITLE: u8 = 0;
 const WIN_TURN_OFF_TITLE: u8 = 3;
 
 static sBerryFixBgTemplates: Table<CArray<BgTemplate, 2>> =
-    Table((&raw const crate::data::berry_fix_program::sBerryFixBgTemplates).cast());
+    Table::of(&crate::data::berry_fix_program::sBerryFixBgTemplates);
 static sBerryFixGraphics: Table<CArray<sBerryFixGraphics_0_t, 6>> =
-    Table((&raw const crate::data::berry_fix_program::sBerryFixGraphics).cast());
+    Table::of(&crate::data::berry_fix_program::sBerryFixGraphics);
 static sBerryFixWindowTemplates: Table<CArray<WindowTemplate, 5>> =
-    Table((&raw const crate::data::berry_fix_program::sBerryFixWindowTemplates).cast());
+    Table::of(&crate::data::berry_fix_program::sBerryFixWindowTemplates);
 static sBerryProgramTextColors: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::berry_fix_program::sBerryProgramTextColors).cast());
+    Table::of(&crate::data::berry_fix_program::sBerryProgramTextColors);
 static sBerryProgramTexts: Table<CArray<crate::global::Link<u8>, 6>> =
-    Table((&raw const crate::data::berry_fix_program::sBerryProgramTexts).cast());
+    Table::of(&crate::data::berry_fix_program::sBerryProgramTexts);
 static sGameTitleTextColors: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::berry_fix_program::sGameTitleTextColors).cast());
+    Table::of(&crate::data::berry_fix_program::sGameTitleTextColors);
 static sText_BerryProgramUpdate: Table<CArray<u8, 21>> =
-    Table((&raw const crate::data::berry_fix_program::sText_BerryProgramUpdate).cast());
+    Table::of(&crate::data::berry_fix_program::sText_BerryProgramUpdate);
 static sText_Emerald: Table<CArray<u8, 8>> =
-    Table((&raw const crate::data::berry_fix_program::sText_Emerald).cast());
-static sText_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::berry_fix_program::sText_Pal).cast());
+    Table::of(&crate::data::berry_fix_program::sText_Emerald);
+static sText_Pal: Table<CArray<u16, 16>> = Table::of(&crate::data::berry_fix_program::sText_Pal);
 static sText_RubySapphire: Table<CArray<u8, 14>> =
-    Table((&raw const crate::data::berry_fix_program::sText_RubySapphire).cast());
+    Table::of(&crate::data::berry_fix_program::sText_RubySapphire);
 
 pub(crate) static sBerryFix: crate::global::Slot<typeof___sBerryFix_0_t> =
     crate::global::Slot::new();
@@ -192,15 +191,7 @@ pub(crate) fn BerryFix_Main() {
             if BerryFix_TrySetScene(SCENE_TURN_OFF_POWER) == SCENE_TURN_OFF_POWER {
                 crate::gl!(
                     (sBerryFix.r()).mb.masterp =
-                        unsafe {
-                            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                            crate::global::Link::new(
-                                (*crate::label!(gMultiBootProgram_BerryGlitchFix_Start)
-                                    .cast::<CArray<u8, 15348>>())
-                                .as_ptr()
-                                .cast_mut(),
-                            )
-                        }
+                        { crate::label!(gMultiBootProgram_BerryGlitchFix_Start).link() }
                 );
                 crate::gl!((sBerryFix.r()).mb.server_type = 0);
                 MultiBootInit(crate::gl!(&(sBerryFix.r()).mb));
@@ -223,31 +214,19 @@ pub(crate) fn BerryFix_Main() {
                 MultiBootStartMaster(
                     crate::gl!(&(sBerryFix.r()).mb),
                     {
-                        unsafe {
-                            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                            crate::global::Link::new(
-                                (*crate::label!(gMultiBootProgram_BerryGlitchFix_Start)
-                                    .cast::<CArray<u8, 15348>>())
-                                .as_ptr()
-                                .cast_mut()
-                                .at(192),
-                            )
-                        }
-                    },
-                    ((*crate::label!(gMultiBootProgram_BerryGlitchFix_End).cast::<CArray<u8, 0>>())
-                        .as_ptr()
-                        .cast_mut() as usize)
-                        .wrapping_sub(unsafe {
-                            /* SAFETY: a pointer the game made itself, as in C. */
-                            (*crate::asmdata::gMultiBootProgram_BerryGlitchFix_Start.cast::<CArray<
-                                u8,
-                                15348,
-                            >>(
-                            ))
-                            .as_ptr()
-                            .cast_mut()
+                        crate::label!(gMultiBootProgram_BerryGlitchFix_Start)
+                            .link()
                             .at(192)
-                        } as usize) as i32 as u32 as i32,
+                    },
+                    crate::label!(gMultiBootProgram_BerryGlitchFix_End)
+                        .link()
+                        .addr()
+                        .wrapping_sub(
+                            crate::label!(gMultiBootProgram_BerryGlitchFix_Start)
+                                .link()
+                                .at(192)
+                                .addr(),
+                        ) as i32,
                     4,
                     1,
                 );

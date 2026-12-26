@@ -377,20 +377,14 @@ fn STWI_set_timer_in_RAM(count: u8) {
 #[cfg_attr(target_arch = "arm", instruction_set(arm::a32))]
 fn STWI_stop_timer_in_RAM() {
     crate::gl!((gSTWIStatus.r()).timerState = 0);
-    unsafe {
-        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-        volatile_write(
-            (0x4000100 + crate::gl!((gSTWIStatus.r()).timerSelect) as i32 * 4) as usize as *mut u16,
-            0,
-        )
-    };
-    unsafe {
-        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-        volatile_write(
-            (67109122 + crate::gl!((gSTWIStatus.r()).timerSelect) as i32 * 4) as usize as *mut u16,
-            0,
-        )
-    };
+    crate::global::Link::<u16>::io(
+        (0x4000100 + crate::gl!((gSTWIStatus.r()).timerSelect) as i32 * 4) as usize,
+    )
+    .write_volatile(0);
+    crate::global::Link::<u16>::io(
+        (67109122 + crate::gl!((gSTWIStatus.r()).timerSelect) as i32 * 4) as usize,
+    )
+    .write_volatile(0);
 }
 #[cfg_attr(target_arch = "arm", instruction_set(arm::a32))]
 fn STWI_init_slave() {

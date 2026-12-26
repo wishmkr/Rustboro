@@ -8,33 +8,22 @@ use core::mem::{offset_of, size_of};
 /// `struct MenuAction`
 #[repr(C)]
 #[derive(Clone, Copy)]
-pub struct MenuAction {
+pub struct MenuAction<F = fn(u8)> {
     pub text: crate::global::Link<u8>,
-    pub func: MenuAction_func,
+    /// The table's type says what its functions take and return.
+    pub func: Option<F>,
 }
 
 // SAFETY: every field is `Zeroed`.
 unsafe impl crate::c::Zeroed for MenuAction {}
-
-unsafe impl Sync for MenuAction {}
-
-/// The anonymous type of `MenuAction::func`.
-#[repr(C)]
-#[derive(Clone, Copy)]
-pub union MenuAction_func {
-    pub void_u8: Option<fn(u8)>,
-    pub u8_void: Option<fn() -> u8>,
-}
-
 // SAFETY: every field is `Zeroed`.
-unsafe impl crate::c::Zeroed for MenuAction_func {}
+unsafe impl crate::c::Zeroed for MenuAction<fn() -> u8> {}
 
-unsafe impl Sync for MenuAction_func {}
+unsafe impl<F> Sync for MenuAction<F> {}
 
 #[cfg(target_arch = "arm")]
 const _: () = {
     assert!(size_of::<MenuAction>() == 8);
     assert!(offset_of!(MenuAction, text) == 0);
     assert!(offset_of!(MenuAction, func) == 4);
-    assert!(size_of::<MenuAction_func>() == 4);
 };

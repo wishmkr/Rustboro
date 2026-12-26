@@ -133,7 +133,7 @@ fn LoadCompressedSpriteSheet(a0: &crate::global::Global<CompressedSpriteSheet>) 
 #[inline]
 fn StringExpandPlaceholders<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringExpandPlaceholders(a0 as _, a1.rom().cast()).cast()
 }
@@ -238,35 +238,31 @@ const STATE_START_JUMP: i16 = 281;
 const STATE_START_THROW: i16 = 255;
 
 static sAffineAnims_Mon: Table<CArray<crate::global::Rom<AffineAnimCmd>, 21>> =
-    Table((&raw const crate::data::pokeblock_feed::sAffineAnims_Mon).cast());
+    Table::of(&crate::data::pokeblock_feed::sAffineAnims_Mon);
 static sAffineAnims_PokeblockCase_Still: Table<CArray<crate::global::Rom<AffineAnimCmd>, 1>> =
-    Table((&raw const crate::data::pokeblock_feed::sAffineAnims_PokeblockCase_Still).cast());
+    Table::of(&crate::data::pokeblock_feed::sAffineAnims_PokeblockCase_Still);
 static sAffineAnims_PokeblockCase_ThrowFromHorizontal: Table<
     CArray<crate::global::Rom<AffineAnimCmd>, 1>,
-> = Table(
-    (&raw const crate::data::pokeblock_feed::sAffineAnims_PokeblockCase_ThrowFromHorizontal).cast(),
-);
+> = Table::of(&crate::data::pokeblock_feed::sAffineAnims_PokeblockCase_ThrowFromHorizontal);
 static sAffineAnims_PokeblockCase_ThrowFromVertical: Table<
     CArray<crate::global::Rom<AffineAnimCmd>, 1>,
-> = Table(
-    (&raw const crate::data::pokeblock_feed::sAffineAnims_PokeblockCase_ThrowFromVertical).cast(),
-);
+> = Table::of(&crate::data::pokeblock_feed::sAffineAnims_PokeblockCase_ThrowFromVertical);
 static sBackgroundTemplates: Table<CArray<BgTemplate, 2>> =
-    Table((&raw const crate::data::pokeblock_feed::sBackgroundTemplates).cast());
+    Table::of(&crate::data::pokeblock_feed::sBackgroundTemplates);
 static sMonPokeblockAnims: Table<CArray<CArray<i16, 10>, 55>> =
-    Table((&raw const crate::data::pokeblock_feed::sMonPokeblockAnims).cast());
+    Table::of(&crate::data::pokeblock_feed::sMonPokeblockAnims);
 static sNatureToMonPokeblockAnim: Table<CArray<CArray<u8, 2>, 25>> =
-    Table((&raw const crate::data::pokeblock_feed::sNatureToMonPokeblockAnim).cast());
+    Table::of(&crate::data::pokeblock_feed::sNatureToMonPokeblockAnim);
 static sPokeblocksPals: Table<CArray<crate::global::Link<u32>, 14>> =
-    Table((&raw const crate::data::pokeblock_feed::sPokeblocksPals).cast());
+    Table::of(&crate::data::pokeblock_feed::sPokeblocksPals);
 static sSpriteAffineAnimTable_MonNoFlip: Table<CArray<crate::global::Rom<AffineAnimCmd>, 1>> =
-    Table((&raw const crate::data::pokeblock_feed::sSpriteAffineAnimTable_MonNoFlip).cast());
+    Table::of(&crate::data::pokeblock_feed::sSpriteAffineAnimTable_MonNoFlip);
 static sSpriteSheet_Pokeblock: Table<CompressedSpriteSheet> =
-    Table((&raw const crate::data::pokeblock_feed::sSpriteSheet_Pokeblock).cast());
+    Table::of(&crate::data::pokeblock_feed::sSpriteSheet_Pokeblock);
 static sSpriteTemplate_Pokeblock: Table<SpriteTemplate> =
-    Table((&raw const crate::data::pokeblock_feed::sSpriteTemplate_Pokeblock).cast());
+    Table::of(&crate::data::pokeblock_feed::sSpriteTemplate_Pokeblock);
 static sWindowTemplates: Table<CArray<WindowTemplate, 2>> =
-    Table((&raw const crate::data::pokeblock_feed::sWindowTemplates).cast());
+    Table::of(&crate::data::pokeblock_feed::sWindowTemplates);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sPokeblockFeed: crate::global::Slot<PokeblockFeed> = crate::global::Slot::new();

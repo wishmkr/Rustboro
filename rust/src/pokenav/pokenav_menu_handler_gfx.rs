@@ -195,44 +195,42 @@ const PALTAG_OPTIONS_PINK: u16 = 6;
 const PALTAG_OPTIONS_RED: u16 = 8;
 const PALTAG_OPTIONS_START: u16 = 4;
 
-static sMatchCallBlueLightSpriteTemplate: Table<SpriteTemplate> = Table(
-    (&raw const crate::data::pokenav_menu_handler_gfx::sMatchCallBlueLightSpriteTemplate).cast(),
-);
+static sMatchCallBlueLightSpriteTemplate: Table<SpriteTemplate> =
+    Table::of(&crate::data::pokenav_menu_handler_gfx::sMatchCallBlueLightSpriteTemplate);
 static sMenuHandlerLoopTaskFuncs: Table<CArray<Option<fn(i32) -> u32>, 9>> =
-    Table((&raw const crate::data::pokenav_menu_handler_gfx::sMenuHandlerLoopTaskFuncs).cast());
+    Table::of(&crate::data::pokenav_menu_handler_gfx::sMenuHandlerLoopTaskFuncs);
 static sMenuOptionSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::pokenav_menu_handler_gfx::sMenuOptionSpriteTemplate).cast());
+    Table::of(&crate::data::pokenav_menu_handler_gfx::sMenuOptionSpriteTemplate);
 static sOptionDescTextColors: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::pokenav_menu_handler_gfx::sOptionDescTextColors).cast());
+    Table::of(&crate::data::pokenav_menu_handler_gfx::sOptionDescTextColors);
 static sOptionDescTextColors2: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::pokenav_menu_handler_gfx::sOptionDescTextColors2).cast());
+    Table::of(&crate::data::pokenav_menu_handler_gfx::sOptionDescTextColors2);
 static sOptionDescWindowTemplate: Table<WindowTemplate> =
-    Table((&raw const crate::data::pokenav_menu_handler_gfx::sOptionDescWindowTemplate).cast());
+    Table::of(&crate::data::pokenav_menu_handler_gfx::sOptionDescWindowTemplate);
 static sPageDescriptions: Table<CArray<crate::global::Link<u8>, 14>> =
-    Table((&raw const crate::data::pokenav_menu_handler_gfx::sPageDescriptions).cast());
+    Table::of(&crate::data::pokenav_menu_handler_gfx::sPageDescriptions);
 static sPokenavBgDotsPal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::pokenav_menu_handler_gfx::sPokenavBgDotsPal).cast());
+    Table::of(&crate::data::pokenav_menu_handler_gfx::sPokenavBgDotsPal);
 static sPokenavBgDotsTilemap: Table<CArray<u32, 40>> =
-    Table((&raw const crate::data::pokenav_menu_handler_gfx::sPokenavBgDotsTilemap).cast());
+    Table::of(&crate::data::pokenav_menu_handler_gfx::sPokenavBgDotsTilemap);
 static sPokenavBgDotsTiles: Table<CArray<u32, 5>> =
-    Table((&raw const crate::data::pokenav_menu_handler_gfx::sPokenavBgDotsTiles).cast());
+    Table::of(&crate::data::pokenav_menu_handler_gfx::sPokenavBgDotsTiles);
 static sPokenavDeviceBgPal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::pokenav_menu_handler_gfx::sPokenavDeviceBgPal).cast());
+    Table::of(&crate::data::pokenav_menu_handler_gfx::sPokenavDeviceBgPal);
 static sPokenavDeviceBgTilemap: Table<CArray<u32, 68>> =
-    Table((&raw const crate::data::pokenav_menu_handler_gfx::sPokenavDeviceBgTilemap).cast());
+    Table::of(&crate::data::pokenav_menu_handler_gfx::sPokenavDeviceBgTilemap);
 static sPokenavDeviceBgTiles: Table<CArray<u32, 162>> =
-    Table((&raw const crate::data::pokenav_menu_handler_gfx::sPokenavDeviceBgTiles).cast());
+    Table::of(&crate::data::pokenav_menu_handler_gfx::sPokenavDeviceBgTiles);
 static sPokenavMainMenuBgTemplates: Table<CArray<BgTemplate, 3>> =
-    Table((&raw const crate::data::pokenav_menu_handler_gfx::sPokenavMainMenuBgTemplates).cast());
-static sPokenavMainMenuScanlineEffectParams: Table<ScanlineEffectParams> = Table(
-    (&raw const crate::data::pokenav_menu_handler_gfx::sPokenavMainMenuScanlineEffectParams).cast(),
-);
+    Table::of(&crate::data::pokenav_menu_handler_gfx::sPokenavMainMenuBgTemplates);
+static sPokenavMainMenuScanlineEffectParams: Table<ScanlineEffectParams> =
+    Table::of(&crate::data::pokenav_menu_handler_gfx::sPokenavMainMenuScanlineEffectParams);
 static sPokenavMenuOptionLabelGfx: Table<CArray<sPokenavMenuOptionLabelGfx_0_t, 5>> =
-    Table((&raw const crate::data::pokenav_menu_handler_gfx::sPokenavMenuOptionLabelGfx).cast());
+    Table::of(&crate::data::pokenav_menu_handler_gfx::sPokenavMenuOptionLabelGfx);
 static sPokenavOptionsSpritePalettes: Table<CArray<SpritePalette, 7>> =
-    Table((&raw const crate::data::pokenav_menu_handler_gfx::sPokenavOptionsSpritePalettes).cast());
+    Table::of(&crate::data::pokenav_menu_handler_gfx::sPokenavOptionsSpritePalettes);
 static sPokenavOptionsSpriteSheets: Table<CArray<CompressedSpriteSheet, 2>> =
-    Table((&raw const crate::data::pokenav_menu_handler_gfx::sPokenavOptionsSpriteSheets).cast());
+    Table::of(&crate::data::pokenav_menu_handler_gfx::sPokenavOptionsSpriteSheets);
 
 /// `CpuSet` with this module's view of its types.
 #[inline]
@@ -1084,13 +1082,8 @@ pub(crate) fn Task_OptionBlend(taskId: u8) {
                 );
                 *data.at(4) += 1;
                 if *data.at(4) == 12 {
-                    let p1 = &raw mut (*GetSubstructPtr(POKENAV_SUBSTRUCT_MENU_GFX)
-                        .cast::<Pokenav_MenuGfx>())
-                    .numIconsBlending;
-                    unsafe {
-                        /* SAFETY: a pointer the game made itself, as in C. */
-                        *p1 -= 1
-                    };
+                    (*GetSubstructPtr(POKENAV_SUBSTRUCT_MENU_GFX).cast::<Pokenav_MenuGfx>())
+                        .numIconsBlending -= 1;
                     SetGpuReg(REG_OFFSET_BLDALPHA, 4096);
                     DestroyTask(taskId);
                 }
@@ -1223,14 +1216,10 @@ pub(crate) fn Task_UpdateBgDotsPalette(taskId: u8) {
     let mut sp8: CArray<u16, 2> = zeroed();
     let mut data: crate::global::Loan<'_, i16> =
         crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
-    let pal1: crate::global::Loan<'_, u16> = unsafe {
-        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-        crate::global::Link::new(GetWordTaskArg(taskId, 1) as usize as *mut u16)
-    };
-    let pal2: crate::global::Loan<'_, u16> = unsafe {
-        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-        crate::global::Link::new(GetWordTaskArg(taskId, 3) as usize as *mut u16)
-    };
+    let pal1: crate::global::Loan<'_, u16> =
+        crate::global::Link::<u16>::mapped((GetWordTaskArg(taskId, 1)) as usize);
+    let pal2: crate::global::Loan<'_, u16> =
+        crate::global::Link::<u16>::mapped((GetWordTaskArg(taskId, 3)) as usize);
     PokenavCopyPalette(
         pal1,
         pal2,

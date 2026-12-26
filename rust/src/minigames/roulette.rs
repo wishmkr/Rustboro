@@ -143,7 +143,7 @@ fn LoadSpriteSheet(a0: crate::global::Loan<'_, SpriteSheet>) -> u16 {
 #[inline]
 fn StringExpandPlaceholders<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringExpandPlaceholders(a0 as _, a1.rom().cast()).cast()
 }
@@ -561,82 +561,77 @@ const SQU_GREEN_WYNAUT: i16 = 11;
 const SQU_ORANGE_MAKUHITA: i16 = 9;
 const SQU_ORANGE_WYNAUT: i16 = 6;
 
-static sBgTemplates: Table<CArray<BgTemplate, 3>> =
-    Table((&raw const crate::data::roulette::sBgTemplates).cast());
+static sBgTemplates: Table<CArray<BgTemplate, 3>> = Table::of(&crate::data::roulette::sBgTemplates);
 static sFlashData_Colors: Table<CArray<RouletteFlashSettings, 13>> =
-    Table((&raw const crate::data::roulette::sFlashData_Colors).cast());
+    Table::of(&crate::data::roulette::sFlashData_Colors);
 static sFlashData_PokeIcons: Table<CArray<RouletteFlashSettings, 3>> =
-    Table((&raw const crate::data::roulette::sFlashData_PokeIcons).cast());
+    Table::of(&crate::data::roulette::sFlashData_PokeIcons);
 static sGridSelections: Table<CArray<GridSelection, 20>> =
-    Table((&raw const crate::data::roulette::sGridSelections).cast());
-static sGrid_Tilemap: Table<CArray<u32, 105>> =
-    Table((&raw const crate::data::roulette::sGrid_Tilemap).cast());
+    Table::of(&crate::data::roulette::sGridSelections);
+static sGrid_Tilemap: Table<CArray<u32, 105>> = Table::of(&crate::data::roulette::sGrid_Tilemap);
 static sRouletteSlots: Table<CArray<RouletteSlot, 12>> =
-    Table((&raw const crate::data::roulette::sRouletteSlots).cast());
+    Table::of(&crate::data::roulette::sRouletteSlots);
 static sRouletteTables: Table<CArray<RouletteTable, 2>> =
-    Table((&raw const crate::data::roulette::sRouletteTables).cast());
+    Table::of(&crate::data::roulette::sRouletteTables);
 static sShroomishShadowAlphas: Table<CArray<u16, 10>> =
-    Table((&raw const crate::data::roulette::sShroomishShadowAlphas).cast());
+    Table::of(&crate::data::roulette::sShroomishShadowAlphas);
 static sSpritePalettes: Table<CArray<SpritePalette, 13>> =
-    Table((&raw const crate::data::roulette::sSpritePalettes).cast());
+    Table::of(&crate::data::roulette::sSpritePalettes);
 static sSpriteSheet_Ball: Table<CompressedSpriteSheet> =
-    Table((&raw const crate::data::roulette::sSpriteSheet_Ball).cast());
+    Table::of(&crate::data::roulette::sSpriteSheet_Ball);
 static sSpriteSheet_GridIcons: Table<CompressedSpriteSheet> =
-    Table((&raw const crate::data::roulette::sSpriteSheet_GridIcons).cast());
+    Table::of(&crate::data::roulette::sSpriteSheet_GridIcons);
 static sSpriteSheet_Headers: Table<CompressedSpriteSheet> =
-    Table((&raw const crate::data::roulette::sSpriteSheet_Headers).cast());
+    Table::of(&crate::data::roulette::sSpriteSheet_Headers);
 static sSpriteSheet_Shadow: Table<CompressedSpriteSheet> =
-    Table((&raw const crate::data::roulette::sSpriteSheet_Shadow).cast());
+    Table::of(&crate::data::roulette::sSpriteSheet_Shadow);
 static sSpriteSheet_ShroomishTaillow: Table<CompressedSpriteSheet> =
-    Table((&raw const crate::data::roulette::sSpriteSheet_ShroomishTaillow).cast());
+    Table::of(&crate::data::roulette::sSpriteSheet_ShroomishTaillow);
 static sSpriteSheet_WheelCenter: Table<CompressedSpriteSheet> =
-    Table((&raw const crate::data::roulette::sSpriteSheet_WheelCenter).cast());
+    Table::of(&crate::data::roulette::sSpriteSheet_WheelCenter);
 static sSpriteSheet_WheelIcons: Table<CompressedSpriteSheet> =
-    Table((&raw const crate::data::roulette::sSpriteSheet_WheelIcons).cast());
+    Table::of(&crate::data::roulette::sSpriteSheet_WheelIcons);
 static sSpriteSheets_Interface: Table<CArray<CompressedSpriteSheet, 6>> =
-    Table((&raw const crate::data::roulette::sSpriteSheets_Interface).cast());
+    Table::of(&crate::data::roulette::sSpriteSheets_Interface);
 static sSpriteTemplate_Ball: Table<SpriteTemplate> =
-    Table((&raw const crate::data::roulette::sSpriteTemplate_Ball).cast());
+    Table::of(&crate::data::roulette::sSpriteTemplate_Ball);
 static sSpriteTemplate_BallCounter: Table<SpriteTemplate> =
-    Table((&raw const crate::data::roulette::sSpriteTemplate_BallCounter).cast());
+    Table::of(&crate::data::roulette::sSpriteTemplate_BallCounter);
 static sSpriteTemplate_Credit: Table<SpriteTemplate> =
-    Table((&raw const crate::data::roulette::sSpriteTemplate_Credit).cast());
+    Table::of(&crate::data::roulette::sSpriteTemplate_Credit);
 static sSpriteTemplate_CreditDigit: Table<SpriteTemplate> =
-    Table((&raw const crate::data::roulette::sSpriteTemplate_CreditDigit).cast());
+    Table::of(&crate::data::roulette::sSpriteTemplate_CreditDigit);
 static sSpriteTemplate_Cursor: Table<SpriteTemplate> =
-    Table((&raw const crate::data::roulette::sSpriteTemplate_Cursor).cast());
+    Table::of(&crate::data::roulette::sSpriteTemplate_Cursor);
 static sSpriteTemplate_Multiplier: Table<SpriteTemplate> =
-    Table((&raw const crate::data::roulette::sSpriteTemplate_Multiplier).cast());
+    Table::of(&crate::data::roulette::sSpriteTemplate_Multiplier);
 static sSpriteTemplate_Shroomish: Table<SpriteTemplate> =
-    Table((&raw const crate::data::roulette::sSpriteTemplate_Shroomish).cast());
+    Table::of(&crate::data::roulette::sSpriteTemplate_Shroomish);
 static sSpriteTemplate_ShroomishShadow: Table<CArray<SpriteTemplate, 2>> =
-    Table((&raw const crate::data::roulette::sSpriteTemplate_ShroomishShadow).cast());
+    Table::of(&crate::data::roulette::sSpriteTemplate_ShroomishShadow);
 static sSpriteTemplate_Taillow: Table<SpriteTemplate> =
-    Table((&raw const crate::data::roulette::sSpriteTemplate_Taillow).cast());
+    Table::of(&crate::data::roulette::sSpriteTemplate_Taillow);
 static sSpriteTemplate_TaillowShadow: Table<SpriteTemplate> =
-    Table((&raw const crate::data::roulette::sSpriteTemplate_TaillowShadow).cast());
+    Table::of(&crate::data::roulette::sSpriteTemplate_TaillowShadow);
 static sSpriteTemplate_WheelCenter: Table<SpriteTemplate> =
-    Table((&raw const crate::data::roulette::sSpriteTemplate_WheelCenter).cast());
+    Table::of(&crate::data::roulette::sSpriteTemplate_WheelCenter);
 static sSpriteTemplates_ColorHeaders: Table<CArray<SpriteTemplate, 3>> =
-    Table((&raw const crate::data::roulette::sSpriteTemplates_ColorHeaders).cast());
+    Table::of(&crate::data::roulette::sSpriteTemplates_ColorHeaders);
 static sSpriteTemplates_GridIcons: Table<CArray<SpriteTemplate, 4>> =
-    Table((&raw const crate::data::roulette::sSpriteTemplates_GridIcons).cast());
+    Table::of(&crate::data::roulette::sSpriteTemplates_GridIcons);
 static sSpriteTemplates_PokeHeaders: Table<CArray<SpriteTemplate, 4>> =
-    Table((&raw const crate::data::roulette::sSpriteTemplates_PokeHeaders).cast());
+    Table::of(&crate::data::roulette::sSpriteTemplates_PokeHeaders);
 static sSpriteTemplates_WheelIcons: Table<CArray<SpriteTemplate, 12>> =
-    Table((&raw const crate::data::roulette::sSpriteTemplates_WheelIcons).cast());
-static sTableMinBets: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::roulette::sTableMinBets).cast());
-static sWheel_Pal: Table<CArray<u16, 256>> =
-    Table((&raw const crate::data::roulette::sWheel_Pal).cast());
-static sWheel_Tilemap: Table<CArray<u32, 104>> =
-    Table((&raw const crate::data::roulette::sWheel_Tilemap).cast());
+    Table::of(&crate::data::roulette::sSpriteTemplates_WheelIcons);
+static sTableMinBets: Table<CArray<u8, 4>> = Table::of(&crate::data::roulette::sTableMinBets);
+static sWheel_Pal: Table<CArray<u16, 256>> = Table::of(&crate::data::roulette::sWheel_Pal);
+static sWheel_Tilemap: Table<CArray<u32, 104>> = Table::of(&crate::data::roulette::sWheel_Tilemap);
 static sWindowTemplates: Table<CArray<WindowTemplate, 2>> =
-    Table((&raw const crate::data::roulette::sWindowTemplates).cast());
+    Table::of(&crate::data::roulette::sWindowTemplates);
 static sYesNoTable_AcceptMinBet: Table<YesNoFuncTable> =
-    Table((&raw const crate::data::roulette::sYesNoTable_AcceptMinBet).cast());
+    Table::of(&crate::data::roulette::sYesNoTable_AcceptMinBet);
 static sYesNoTable_KeepPlaying: Table<YesNoFuncTable> =
-    Table((&raw const crate::data::roulette::sYesNoTable_KeepPlaying).cast());
+    Table::of(&crate::data::roulette::sYesNoTable_KeepPlaying);
 
 pub(crate) static sRoulette: crate::global::Slot<Roulette> = crate::global::Slot::new();
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
@@ -2203,7 +2198,7 @@ fn FlashSelectionOnWheel(selectionId: u8) {
                         iconFlash[selectionId as i32 / 5 - 1].paletteOffset += palOffset;
                         RouletteFlash_Add(crate::gl!(&(sRoulette.r()).flashUtil), 13, {
                             /* SAFETY: a local, which `RouletteFlash_Add` doesn't keep. */
-                            crate::global::cell(&raw mut iconFlash[selectionId as i32 / 5 - 1])
+                            crate::global::lend(&mut iconFlash[selectionId as i32 / 5 - 1])
                         });
                     } else {
                         break 'l1;
@@ -2220,9 +2215,7 @@ fn FlashSelectionOnWheel(selectionId: u8) {
                                 i + NUM_ROULETTE_SLOTS + 1,
                                 {
                                     /* SAFETY: a local, which `RouletteFlash_Add` doesn't keep. */
-                                    crate::global::cell(
-                                        &raw mut iconFlash[columnSlotId as i32 / 5 - 1],
-                                    )
+                                    crate::global::lend(&mut iconFlash[columnSlotId as i32 / 5 - 1])
                                 },
                             );
                             if numSelected == 3 {

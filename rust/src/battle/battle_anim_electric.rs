@@ -48,24 +48,20 @@ use core::ffi::c_void;
 use core::ptr::null_mut;
 // Data tables (translate with cdata.py): sAnim_Lightning sAnims_Lightning gLightningSpriteTemplate sAffineAnim_UnusedSpinningFist sAffineAnims_UnusedSpinningFist sUnusedSpinningFistSpriteTemplate sAnim_UnusedCirclingShock sAnims_UnusedCirclingShock sUnusedCirclingShockSpriteTemplate gSparkElectricitySpriteTemplate gZapCannonBallSpriteTemplate sAffineAnim_FlashingSpark sAffineAnims_FlashingSpark gZapCannonSparkSpriteTemplate sAnim_ThunderboltOrb sAnims_ThunderboltOrb sAffineAnim_ThunderboltOrb sAffineAnims_ThunderboltOrb gThunderboltOrbSpriteTemplate gSparkElectricityFlashingSpriteTemplate gElectricitySpriteTemplate gElectricBoltSegmentSpriteTemplate gThunderWaveSpriteTemplate sElectricChargingParticleCoordOffsets sAnim_ElectricChargingParticles_0 sAnim_ElectricChargingParticles_1 sAnims_ElectricChargingParticles gElectricChargingParticlesSpriteTemplate sAffineAnim_GrowingElectricOrb_0 sAffineAnim_GrowingElectricOrb_1 sAffineAnim_GrowingElectricOrb_2 sAffineAnims_GrowingElectricOrb gGrowingChargeOrbSpriteTemplate sAnim_ElectricPuff sAnims_ElectricPuff gElectricPuffSpriteTemplate gVoltTackleOrbSlideSpriteTemplate sAnim_VoltTackleBolt_0 sAnim_VoltTackleBolt_1 sAnim_VoltTackleBolt_2 sAnim_VoltTackleBolt_3 sAnims_VoltTackleBolt sAffineAnim_VoltTackleBolt sAffineAnims_VoltTackleBolt gVoltTackleBoltSpriteTemplate gGrowingShockWaveOrbSpriteTemplate gShockWaveProgressingBoltSpriteTemplate
 
-static gElectricBoltSegmentSpriteTemplate: Table<SpriteTemplate> = Table(
-    (&raw const crate::data::battle_anim_electric::gElectricBoltSegmentSpriteTemplate).cast(),
-);
-static gElectricChargingParticlesSpriteTemplate: Table<SpriteTemplate> = Table(
-    (&raw const crate::data::battle_anim_electric::gElectricChargingParticlesSpriteTemplate).cast(),
-);
+static gElectricBoltSegmentSpriteTemplate: Table<SpriteTemplate> =
+    Table::of(&crate::data::battle_anim_electric::gElectricBoltSegmentSpriteTemplate);
+static gElectricChargingParticlesSpriteTemplate: Table<SpriteTemplate> =
+    Table::of(&crate::data::battle_anim_electric::gElectricChargingParticlesSpriteTemplate);
 static gLightningSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::battle_anim_electric::gLightningSpriteTemplate).cast());
-static gShockWaveProgressingBoltSpriteTemplate: Table<SpriteTemplate> = Table(
-    (&raw const crate::data::battle_anim_electric::gShockWaveProgressingBoltSpriteTemplate).cast(),
-);
+    Table::of(&crate::data::battle_anim_electric::gLightningSpriteTemplate);
+static gShockWaveProgressingBoltSpriteTemplate: Table<SpriteTemplate> =
+    Table::of(&crate::data::battle_anim_electric::gShockWaveProgressingBoltSpriteTemplate);
 static gThunderWaveSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::battle_anim_electric::gThunderWaveSpriteTemplate).cast());
+    Table::of(&crate::data::battle_anim_electric::gThunderWaveSpriteTemplate);
 static gVoltTackleBoltSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::battle_anim_electric::gVoltTackleBoltSpriteTemplate).cast());
-static sElectricChargingParticleCoordOffsets: Table<CArray<CArray<i8, 2>, 16>> = Table(
-    (&raw const crate::data::battle_anim_electric::sElectricChargingParticleCoordOffsets).cast(),
-);
+    Table::of(&crate::data::battle_anim_electric::gVoltTackleBoltSpriteTemplate);
+static sElectricChargingParticleCoordOffsets: Table<CArray<CArray<i8, 2>, 16>> =
+    Table::of(&crate::data::battle_anim_electric::sElectricChargingParticleCoordOffsets);
 
 pub(crate) fn AnimLightning(sprite: &crate::global::Global<Sprite>) {
     if GetBattlerSide(gBattleAnimAttacker.get()) != B_SIDE_PLAYER {

@@ -59,10 +59,10 @@ pub static gSineDegreeTable: [i16; 180] = build_sine_degree_table();
 /// the end; on the GBA they get what the ROM has there.
 #[cfg(target_os = "none")]
 fn sine(index: i16) -> i16 {
-    let p = (&raw const gSineTable).cast::<i16>();
+    let p = crate::global::View::items(&gSineTable);
     // SAFETY: an index is at most 64 KiB either way, which in this ROM is
     // still ROM.
-    unsafe { p.wrapping_offset(index as isize).read_volatile() }
+    p.at(index).read_volatile()
 }
 
 #[cfg(not(target_os = "none"))]

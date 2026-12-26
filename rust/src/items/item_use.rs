@@ -113,11 +113,11 @@ const tEnigmaBerryType: usize = 4;
 // Data tables (translate with cdata.py): sItemUseCallbacks sClockwiseDirections sUseTMHMYesNoFuncTable
 
 static sClockwiseDirections: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::item_use::sClockwiseDirections).cast());
+    Table::of(&crate::data::item_use::sClockwiseDirections);
 static sItemUseCallbacks: Table<CArray<Option<fn()>, 3>> =
-    Table((&raw const crate::data::item_use::sItemUseCallbacks).cast());
+    Table::of(&crate::data::item_use::sItemUseCallbacks);
 static sUseTMHMYesNoFuncTable: Table<YesNoFuncTable> =
-    Table((&raw const crate::data::item_use::sUseTMHMYesNoFuncTable).cast());
+    Table::of(&crate::data::item_use::sUseTMHMYesNoFuncTable);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sItemUseOnFieldCB: crate::global::Global<Option<fn(u8)>> =
@@ -224,14 +224,14 @@ pub fn CheckIfItemIsTMHMOrEvolutionStone(itemId: u16) -> u8 {
         0
     }
 }
+/// The mail shown from the Bag, with nothing written on it. (A local in the
+/// original, which the mail screen went on reading after it was gone.)
+#[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
+static BLANK_MAIL: crate::global::Global<Mail> = crate::global::Global::new(crate::c::zeroed());
 pub(crate) fn CB2_CheckMail() {
-    let mut mail: Mail = zeroed();
-    mail.itemId = gSpecialVar_ItemId.get();
-    ReadMail(
-        crate::global::cell(&raw mut mail),
-        Some(CB2_ReturnToBagMenuPocket),
-        FALSE,
-    );
+    crate::gl!(BLANK_MAIL = zeroed());
+    crate::gl!(BLANK_MAIL.itemId = gSpecialVar_ItemId.get());
+    ReadMail(&BLANK_MAIL, Some(CB2_ReturnToBagMenuPocket), FALSE);
 }
 pub fn ItemUseOutOfBattle_Mail(taskId: u8) {
     crate::gl!((gBagMenu.r()).newScreenCallback = Some(CB2_CheckMail));

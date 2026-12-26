@@ -20,8 +20,6 @@ const MPI_TEMPO_C: usize = 0x22;
 const MPI_TRACKS: usize = 0x2C;
 const MPI_TONE: usize = 0x30;
 const MPI_IDENT: usize = 0x34;
-const MPI_FUNC: usize = 0x38;
-const MPI_INTP: usize = 0x3C;
 
 // struct MusicPlayerTrack
 const T_FLAGS: usize = 0x00;
@@ -98,10 +96,6 @@ const SI_PCM_DMA_COUNTER: usize = 0x04;
 const SI_MAX_CHANS: usize = 0x06;
 const SI_PCM_DMA_PERIOD: usize = 0x0B;
 const SI_CGB_CHANS: usize = 0x1C;
-const SI_CGB_OSC_OFF: usize = 0x2C;
-const SI_MIDI_KEY_TO_CGB_FREQ: usize = 0x30;
-const SI_MPLAY_JUMP_TABLE: usize = 0x34;
-const SI_PLYNOTE: usize = 0x38;
 const SI_CHANS: usize = 0x50;
 
 const ID_NUMBER: u32 = 0x6873_6D53;
@@ -127,7 +121,7 @@ const MPT_FLG_EXIST: u8 = 0x80;
 
 // SAFETY: the word of work RAM the BIOS keeps free for this pointer.
 const SOUND_INFO_PTR: crate::global::Link<crate::global::Link<u8>> =
-    unsafe { crate::global::Link::new(0x0300_7FF0 as *mut crate::global::Link<u8>) };
+    crate::global::Link::<*mut u8>::mapped(0x0300_7FF0).cast();
 
 type Ptr = crate::global::Link<u8>;
 
@@ -255,16 +249,11 @@ pub fn ply_fine(_mplay: Ptr, track: Ptr) {
 #[unsafe(no_mangle)]
 pub fn MPlayJumpTableCopy(dest: crate::global::Loan<'_, u32>) {
     {
-        let src = (&raw const (*crate::c::view::<u8, _>(
-            &crate::data::m4a_tables::gMPlayJumpTableTemplate,
-        )))
-            .cast::<u32>();
+        let src =
+            crate::global::Link::<u32>::table(&crate::data::m4a_tables::gMPlayJumpTableTemplate);
         for i in 0..0x24 {
-            let addr = src.wrapping_add(i);
-            dest.add(i).write(checked(addr as usize, unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                addr.read()
-            }));
+            let entry = src.at(i);
+            dest.add(i).write(checked(entry.addr(), entry.read()));
         }
     }
 }
@@ -277,10 +266,11 @@ fn goto_target(track: Ptr) {
             | (u32::from(p.add(2).read()) << 16)
             | (u32::from(p.add(1).read()) << 8);
         let lo = checked(p.addr(), u32::from(p.read()));
-        wp(track, T_CMD_PTR, unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new((hi | lo) as usize as *mut u8)
-        });
+        wp(
+            track,
+            T_CMD_PTR,
+            crate::global::Link::<u8>::mapped((hi | lo) as usize),
+        );
     }
 }
 
@@ -451,14 +441,11 @@ pub fn ply_tune(_mplay: Ptr, track: Ptr) {
 pub fn ply_port(_mplay: Ptr, track: Ptr) {
     {
         let p = rp(track, T_CMD_PTR);
-        let reg = (0x0400_0060usize + usize::from(p.read())) as *mut u8;
+        let reg = crate::global::Link::<u8>::io(0x0400_0060usize + usize::from(p.read()));
         let vp = p.add(1);
         wp(track, T_CMD_PTR, p.add(2));
         let value = checked(vp.addr(), u32::from(vp.read())) as u8;
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            crate::c::volatile_write(reg, value)
-        };
+        crate::c::port(reg, value);
     }
 }
 
@@ -569,10 +556,9 @@ pub fn TrackStop(_mplay: Ptr, track: Ptr) {
             if sf != 0 {
                 let cgb = r8(chan, C_TYPE) & TONEDATA_TYPE_CGB;
                 if cgb != 0 {
-                    let osc_off: fn(u8) = unsafe {
-                        /* SAFETY: a pointer of the same size, stored as a number. */
-                        core::mem::transmute(rp(sound_info(), SI_CGB_OSC_OFF))
-                    };
+                    let osc_off =
+                        crate::gl!((sound_info().cast::<crate::types::SoundInfo>().r()).CgbOscOff)
+                            .unwrap_or_else(|| crate::c::missing());
                     osc_off(cgb);
                 }
                 w8(chan, C_STATUS, 0);
@@ -615,12 +601,8 @@ fn chn_vol_set(chan: Ptr, track: Ptr) {
 pub fn ply_note(length_index: u32, mplay: Ptr, track: Ptr) {
     {
         let si = sound_info();
-        let clock = (&raw const (*crate::c::view::<u8, _>(&crate::data::m4a_tables::gClockTable)))
-            .cast::<u8>();
-        w8(track, T_GATE_TIME, unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            clock.add(length_index as usize).read()
-        });
+        let clock = crate::global::Rom::<u8>::table(&crate::data::m4a_tables::gClockTable);
+        w8(track, T_GATE_TIME, clock.at(length_index as usize).read());
 
         // key [velocity [gate time extension]]
         let mut p = rp(track, T_CMD_PTR);
@@ -804,10 +786,8 @@ pub fn ply_note(length_index: u32, mplay: Ptr, track: Ptr) {
                     ps
                 },
             );
-            let to_freq: fn(u8, u8, u8) -> u32 = unsafe {
-                /* SAFETY: a pointer of the same size, stored as a number. */
-                core::mem::transmute(rp(si, SI_MIDI_KEY_TO_CGB_FREQ))
-            };
+            let to_freq = crate::gl!((si.cast::<crate::types::SoundInfo>().r()).MidiKeyToCgbFreq)
+                .unwrap_or_else(|| crate::c::missing());
             to_freq(cgb, k as u8, r8(track, T_PIT_M))
         } else {
             w32(chan, C_COUNT, r32(track, T_UNK_3C));
@@ -828,13 +808,9 @@ pub fn MPlayMain(mplay: Ptr) {
             return;
         }
         w32(mplay, MPI_IDENT, ID_NUMBER + 1);
-        let func = r32(mplay, MPI_FUNC);
-        if func != 0 {
-            let f: fn(u32) = unsafe {
-                /* SAFETY: a pointer of the same size, stored as a number. */
-                core::mem::transmute(func as usize)
-            };
-            f(r32(mplay, MPI_INTP));
+        let player = mplay.cast::<crate::types::MusicPlayerInfo>();
+        if let Some(next) = crate::gl!((player.r()).MPlayMainNext) {
+            next(crate::gl!((player.r()).musicPlayerNext).r());
         }
         run(mplay);
         w32(mplay, MPI_IDENT, ID_NUMBER);
@@ -910,10 +886,10 @@ fn run(mplay: Ptr) {
                                 k = 0;
                             }
                             if cgb != 0 {
-                                let to_freq: fn(u8, u8, u8) -> u32 = unsafe {
-                                    /* SAFETY: a pointer of the same size, stored as a number. */
-                                    core::mem::transmute(rp(si, SI_MIDI_KEY_TO_CGB_FREQ))
-                                };
+                                let to_freq = crate::gl!(
+                                    (si.cast::<crate::types::SoundInfo>().r()).MidiKeyToCgbFreq
+                                )
+                                .unwrap_or_else(|| crate::c::missing());
                                 w32(chan, C_FREQUENCY, to_freq(cgb, k as u8, r8(track, T_PIT_M)));
                                 or8(chan, CGB_MODIFY, CGB_MO_PIT);
                             } else {
@@ -983,31 +959,31 @@ fn tick_track(si: Ptr, mplay: Ptr, track: Ptr) {
                 }
             }
             if cmd >= 0xCF {
-                let note: fn(u32, Ptr, Ptr) = unsafe {
-                    /* SAFETY: a pointer of the same size, stored as a number. */
-                    core::mem::transmute(rp(si, SI_PLYNOTE))
-                };
-                note(u32::from(cmd - 0xCF), mplay, track);
+                let note = crate::gl!((si.cast::<crate::types::SoundInfo>().r()).plynote)
+                    .unwrap_or_else(|| crate::c::missing());
+                note(
+                    u32::from(cmd - 0xCF),
+                    mplay.cast::<crate::types::MusicPlayerInfo>().r(),
+                    track.cast::<crate::types::MusicPlayerTrack>().r(),
+                );
             } else if cmd > 0xB0 {
                 let n = cmd - 0xB1;
                 w8(mplay, MPI_CMD, n);
-                let table = rp(si, SI_MPLAY_JUMP_TABLE).cast::<u32>();
-                let handler: fn(Ptr, Ptr) = unsafe {
-                    /* SAFETY: a pointer of the same size, stored as a number. */
-                    core::mem::transmute(table.add(usize::from(n)).read() as usize)
-                };
-                handler(mplay, track);
+                let handler = crate::global::Loan::to(&crate::m4a::gMPlayJumpTable)
+                    .cast::<Option<crate::m4a::PlyFn>>()
+                    .at(n)
+                    .read()
+                    .unwrap_or_else(|| crate::c::missing());
+                handler(
+                    mplay.cast::<crate::types::MusicPlayerInfo>().r(),
+                    track.cast::<crate::types::MusicPlayerTrack>().r(),
+                );
                 if r8(track, T_FLAGS) == 0 {
                     return; // the track ended
                 }
             } else {
-                let clock =
-                    (&raw const (*crate::c::view::<u8, _>(&crate::data::m4a_tables::gClockTable)))
-                        .cast::<u8>();
-                w8(track, T_WAIT, unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    clock.add(usize::from(cmd - 0x80)).read()
-                });
+                let clock = crate::global::Rom::<u8>::table(&crate::data::m4a_tables::gClockTable);
+                w8(track, T_WAIT, clock.at(usize::from(cmd - 0x80)).read());
             }
         }
         w8(track, T_WAIT, r8(track, T_WAIT) - 1);

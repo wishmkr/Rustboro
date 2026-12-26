@@ -121,25 +121,25 @@ const NEEDLE_MOVE_INCREMENT: u8 = 5;
 const WAVEFORM_WINDOW_HEIGHT: i32 = 56;
 
 static sCryMeterNeedleSpritePalettes: Table<CArray<SpritePalette, 2>> =
-    Table((&raw const crate::data::pokedex_cry_screen::sCryMeterNeedleSpritePalettes).cast());
+    Table::of(&crate::data::pokedex_cry_screen::sCryMeterNeedleSpritePalettes);
 static sCryMeterNeedleSpriteSheets: Table<CArray<SpriteSheet, 2>> =
-    Table((&raw const crate::data::pokedex_cry_screen::sCryMeterNeedleSpriteSheets).cast());
+    Table::of(&crate::data::pokedex_cry_screen::sCryMeterNeedleSpriteSheets);
 static sCryMeterNeedleSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::pokedex_cry_screen::sCryMeterNeedleSpriteTemplate).cast());
+    Table::of(&crate::data::pokedex_cry_screen::sCryMeterNeedleSpriteTemplate);
 static sCryMeter_Gfx: Table<CArray<u8, 824>> =
-    Table((&raw const crate::data::pokedex_cry_screen::sCryMeter_Gfx).cast());
+    Table::of(&crate::data::pokedex_cry_screen::sCryMeter_Gfx);
 static sCryMeter_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::pokedex_cry_screen::sCryMeter_Pal).cast());
+    Table::of(&crate::data::pokedex_cry_screen::sCryMeter_Pal);
 static sCryScreenBg_Gfx: Table<CArray<u8, 32>> =
-    Table((&raw const crate::data::pokedex_cry_screen::sCryScreenBg_Gfx).cast());
+    Table::of(&crate::data::pokedex_cry_screen::sCryScreenBg_Gfx);
 static sCryScreenBg_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::pokedex_cry_screen::sCryScreenBg_Pal).cast());
+    Table::of(&crate::data::pokedex_cry_screen::sCryScreenBg_Pal);
 static sWaveformColor: Table<CArray<CArray<u8, 16>, 2>> =
-    Table((&raw const crate::data::pokedex_cry_screen::sWaveformColor).cast());
+    Table::of(&crate::data::pokedex_cry_screen::sWaveformColor);
 static sWaveformOffsets: Table<CArray<CArray<u16, 72>, 8>> =
-    Table((&raw const crate::data::pokedex_cry_screen::sWaveformOffsets).cast());
+    Table::of(&crate::data::pokedex_cry_screen::sWaveformOffsets);
 static sWaveformTileDataNybbleMasks: Table<CArray<u8, 2>> =
-    Table((&raw const crate::data::pokedex_cry_screen::sWaveformTileDataNybbleMasks).cast());
+    Table::of(&crate::data::pokedex_cry_screen::sWaveformTileDataNybbleMasks);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gDexCryScreenState: crate::global::Global<u8> = crate::global::Global::new(0);
@@ -176,12 +176,9 @@ pub fn LoadCryWaveformWindow(window: &crate::global::Global<CryScreenWindow>, wi
             if sDexCryScreen.link().is_null() {
                 sDexCryScreen.alloc_zeroed(28);
                 crate::gl!(
-                    sCryWaveformWindowTiledata = unsafe {
-                        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                        crate::global::Link::new(
-                            GetWindowAttribute(windowId, WINDOW_TILE_DATA) as usize as *mut u8
-                        )
-                    }
+                    sCryWaveformWindowTiledata = crate::global::Link::<u8>::mapped(
+                        (GetWindowAttribute(windowId, WINDOW_TILE_DATA)) as usize
+                    )
                 );
             }
             crate::gl!((sDexCryScreen.r()).unk = crate::gl!(window.unk0));
@@ -289,14 +286,14 @@ fn BufferCryWaveformSegment() {
     if gPcmDmaCounter.get() < 2 {
         baseBuffer = crate::global::Loan::to(crate::gl!(&gSoundInfo.pcmBuffer[0]));
     } else {
-        baseBuffer = crate::global::Loan::to(crate::global::cell(
-            crate::gl!(&gSoundInfo.pcmBuffer[0])
-                .as_ptr()
+        baseBuffer = crate::global::Loan::to(
+            crate::global::Loan::to(crate::gl!(&gSoundInfo.pcmBuffer[0]))
                 .at(
                     (crate::gl!(gSoundInfo.pcmDmaPeriod) as i32 + 1 - gPcmDmaCounter.get() as i32)
                         * crate::gl!(gSoundInfo.pcmSamplesPerVBlank),
-                ),
-        ));
+                )
+                .r(),
+        );
     }
     let buffer: crate::global::Loan<'_, i8> = baseBuffer.at(1584);
     for i in 0..16u8 {
@@ -424,11 +421,11 @@ pub fn FreeCryScreen() {
             .oam
             .paletteNum()
     ) as u8));
-    DestroySprite(crate::global::cell(
-        crate::gl!(&gSprites[0])
-            .as_ptr()
-            .at(crate::gl!((sCryMeterNeedle.r()).spriteId)),
-    ));
+    DestroySprite(
+        crate::global::Loan::to(crate::gl!(&gSprites[0]))
+            .at(crate::gl!((sCryMeterNeedle.r()).spriteId))
+            .r(),
+    );
     Free(sDexCryScreen.link().cast());
     sDexCryScreen.clear();
     Free(sCryMeterNeedle.link().cast());

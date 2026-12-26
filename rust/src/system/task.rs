@@ -210,6 +210,29 @@ fn first_active_task(tasks: &CArray<Task, NUM_TASKS>) -> u8 {
         .unwrap_or(NUM_TASKS) as u8
 }
 
+/// A function kept for each task. (C splits its address over two of the task's
+/// data slots; the slots are still written, for whoever looks at them.)
+pub struct TaskFns<F: Copy>(crate::global::Global<[Option<F>; NUM_TASKS]>);
+
+impl<F: Copy> TaskFns<F> {
+    pub const fn new() -> Self {
+        Self(crate::global::Global::new([None; NUM_TASKS]))
+    }
+
+    pub fn set(&self, id: u8, func: Option<F>) {
+        let at = usize::from(id) % NUM_TASKS;
+        crate::gl!((self.0)[at] = func);
+    }
+
+    pub fn get(&self, id: u8) -> Option<F> {
+        let at = usize::from(id) % NUM_TASKS;
+        crate::gl!((self.0)[at])
+    }
+}
+
+#[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
+static FOLLOWUP_FUNCS: TaskFns<TaskFunc> = TaskFns::new();
+
 /// Makes task `id` run `func`, and `followup` once it calls
 /// [`switch_task_to_followup_func`].
 pub fn set_task_func_with_followup_func(id: u8, func: TaskFunc, followup: TaskFunc) {
@@ -219,16 +242,13 @@ pub fn set_task_func_with_followup_func(id: u8, func: TaskFunc, followup: TaskFu
     task.data[FOLLOWUP_FUNC_INDEX] = address as i16;
     task.data[FOLLOWUP_FUNC_INDEX + 1] = (address >> 16) as i16;
     task.func = Some(func);
+    FOLLOWUP_FUNCS.set(id, Some(followup));
 }
 
 pub fn switch_task_to_followup_func(id: u8) {
     // SAFETY: the borrow ends here.
     let task = &mut { tasks() }[id];
-    let address = u32::from(task.data[FOLLOWUP_FUNC_INDEX] as u16)
-        | (task.data[FOLLOWUP_FUNC_INDEX + 1] as u32) << 16;
-    // SAFETY: the address is the one set_task_func_with_followup_func stored
-    // (or 0, None); fn pointers and addresses have the same size here.
-    task.func = unsafe { core::mem::transmute::<usize, Option<TaskFunc>>(address as usize) };
+    task.func = FOLLOWUP_FUNCS.get(id);
 }
 
 /// The id of an active task running `func`, if any.

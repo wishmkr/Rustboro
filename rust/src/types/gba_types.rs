@@ -442,3 +442,6 @@ const _: () = {
     assert!(offset_of!(SioMultiCnt, bits_1) == 1);
     assert!(offset_of!(SioMultiCnt, data) == 2);
 };
+
+// SAFETY: the bits of a register, any of which it can hold.
+unsafe impl crate::c::AnyBits for SioMultiCnt {}

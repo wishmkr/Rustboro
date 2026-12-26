@@ -99,27 +99,26 @@ const WIN_BUTTON_LABEL: u8 = 1;
 const WIN_MSG: u8 = 0;
 
 static sBgTemplates: Table<CArray<BgTemplate, 3>> =
-    Table((&raw const crate::data::wallclock::sBgTemplates).cast());
+    Table::of(&crate::data::wallclock::sBgTemplates);
 static sClockHandCoords: Table<CArray<CArray<i8, 2>, 360>> =
-    Table((&raw const crate::data::wallclock::sClockHandCoords).cast());
+    Table::of(&crate::data::wallclock::sClockHandCoords);
 static sSpritePalettes_Clock: Table<CArray<SpritePalette, 3>> =
-    Table((&raw const crate::data::wallclock::sSpritePalettes_Clock).cast());
+    Table::of(&crate::data::wallclock::sSpritePalettes_Clock);
 static sSpriteSheet_ClockHand: Table<CompressedSpriteSheet> =
-    Table((&raw const crate::data::wallclock::sSpriteSheet_ClockHand).cast());
+    Table::of(&crate::data::wallclock::sSpriteSheet_ClockHand);
 static sSpriteTemplate_AM: Table<SpriteTemplate> =
-    Table((&raw const crate::data::wallclock::sSpriteTemplate_AM).cast());
+    Table::of(&crate::data::wallclock::sSpriteTemplate_AM);
 static sSpriteTemplate_HourHand: Table<SpriteTemplate> =
-    Table((&raw const crate::data::wallclock::sSpriteTemplate_HourHand).cast());
+    Table::of(&crate::data::wallclock::sSpriteTemplate_HourHand);
 static sSpriteTemplate_MinuteHand: Table<SpriteTemplate> =
-    Table((&raw const crate::data::wallclock::sSpriteTemplate_MinuteHand).cast());
+    Table::of(&crate::data::wallclock::sSpriteTemplate_MinuteHand);
 static sSpriteTemplate_PM: Table<SpriteTemplate> =
-    Table((&raw const crate::data::wallclock::sSpriteTemplate_PM).cast());
-static sTextPrompt_Pal: Table<CArray<u16, 4>> =
-    Table((&raw const crate::data::wallclock::sTextPrompt_Pal).cast());
+    Table::of(&crate::data::wallclock::sSpriteTemplate_PM);
+static sTextPrompt_Pal: Table<CArray<u16, 4>> = Table::of(&crate::data::wallclock::sTextPrompt_Pal);
 static sWindowTemplate_ConfirmYesNo: Table<WindowTemplate> =
-    Table((&raw const crate::data::wallclock::sWindowTemplate_ConfirmYesNo).cast());
+    Table::of(&crate::data::wallclock::sWindowTemplate_ConfirmYesNo);
 static sWindowTemplates: Table<CArray<WindowTemplate, 3>> =
-    Table((&raw const crate::data::wallclock::sWindowTemplates).cast());
+    Table::of(&crate::data::wallclock::sWindowTemplates);
 
 /// `AddTextPrinterParameterized` with this module's view of its types.
 #[inline]

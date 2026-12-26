@@ -61,21 +61,21 @@ fn FuncIsActiveTask(a0: Option<fn(u8)>) -> u8 {
 const UR_SPRITE_START_ID: u8 = 56;
 
 static sMemberFacingDirections: Table<CArray<u8, 5>> =
-    Table((&raw const crate::data::union_room_player_avatar::sMemberFacingDirections).cast());
+    Table::of(&crate::data::union_room_player_avatar::sMemberFacingDirections);
 static sMovement_UnionPlayerEnter: Table<CArray<u8, 2>> =
-    Table((&raw const crate::data::union_room_player_avatar::sMovement_UnionPlayerEnter).cast());
+    Table::of(&crate::data::union_room_player_avatar::sMovement_UnionPlayerEnter);
 static sMovement_UnionPlayerExit: Table<CArray<u8, 2>> =
-    Table((&raw const crate::data::union_room_player_avatar::sMovement_UnionPlayerExit).cast());
+    Table::of(&crate::data::union_room_player_avatar::sMovement_UnionPlayerExit);
 static sOppositeFacingDirection: Table<CArray<u8, 5>> =
-    Table((&raw const crate::data::union_room_player_avatar::sOppositeFacingDirection).cast());
+    Table::of(&crate::data::union_room_player_avatar::sOppositeFacingDirection);
 static sUnionRoomGroupOffsets: Table<CArray<CArray<i8, 2>, 5>> =
-    Table((&raw const crate::data::union_room_player_avatar::sUnionRoomGroupOffsets).cast());
+    Table::of(&crate::data::union_room_player_avatar::sUnionRoomGroupOffsets);
 static sUnionRoomLocalIds: Table<CArray<u8, 8>> =
-    Table((&raw const crate::data::union_room_player_avatar::sUnionRoomLocalIds).cast());
+    Table::of(&crate::data::union_room_player_avatar::sUnionRoomLocalIds);
 static sUnionRoomObjGfxIds: Table<CArray<CArray<u8, 10>, 2>> =
-    Table((&raw const crate::data::union_room_player_avatar::sUnionRoomObjGfxIds).cast());
+    Table::of(&crate::data::union_room_player_avatar::sUnionRoomObjGfxIds);
 static sUnionRoomPlayerCoords: Table<CArray<CArray<i16, 2>, 8>> =
-    Table((&raw const crate::data::union_room_player_avatar::sUnionRoomPlayerCoords).cast());
+    Table::of(&crate::data::union_room_player_avatar::sUnionRoomPlayerCoords);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sUnionObjWork: crate::global::Slot<UnionRoomObject> = crate::global::Slot::new();

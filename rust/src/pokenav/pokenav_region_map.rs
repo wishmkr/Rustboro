@@ -109,7 +109,7 @@ fn LoadCompressedSpriteSheet(a0: &crate::global::Global<CompressedSpriteSheet>) 
 #[inline]
 fn StringCopyPadded<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
     a2: u8,
     a3: u16,
 ) -> crate::global::Loan<'a, u8> {
@@ -190,23 +190,23 @@ const NUM_CITY_MAPS: i32 = 22;
 const PALTAG_CITY_ZOOM: u16 = 11;
 
 static sCityZoomTextSpriteSheet: Table<CArray<CompressedSpriteSheet, 1>> =
-    Table((&raw const crate::data::pokenav_region_map::sCityZoomTextSpriteSheet).cast());
+    Table::of(&crate::data::pokenav_region_map::sCityZoomTextSpriteSheet);
 static sCityZoomTextSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::pokenav_region_map::sCityZoomTextSpriteTemplate).cast());
+    Table::of(&crate::data::pokenav_region_map::sCityZoomTextSpriteTemplate);
 static sCityZoomTilesSpritePalette: Table<CArray<SpritePalette, 2>> =
-    Table((&raw const crate::data::pokenav_region_map::sCityZoomTilesSpritePalette).cast());
+    Table::of(&crate::data::pokenav_region_map::sCityZoomTilesSpritePalette);
 static sMapSecInfoWindowTemplate: Table<WindowTemplate> =
-    Table((&raw const crate::data::pokenav_region_map::sMapSecInfoWindowTemplate).cast());
+    Table::of(&crate::data::pokenav_region_map::sMapSecInfoWindowTemplate);
 static sMapSecInfoWindow_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::pokenav_region_map::sMapSecInfoWindow_Pal).cast());
+    Table::of(&crate::data::pokenav_region_map::sMapSecInfoWindow_Pal);
 static sPokenavCityMaps: Table<CArray<CityMapEntry, 22>> =
-    Table((&raw const crate::data::pokenav_region_map::sPokenavCityMaps).cast());
+    Table::of(&crate::data::pokenav_region_map::sPokenavCityMaps);
 static sRegionMapBgTemplates: Table<CArray<BgTemplate, 3>> =
-    Table((&raw const crate::data::pokenav_region_map::sRegionMapBgTemplates).cast());
+    Table::of(&crate::data::pokenav_region_map::sRegionMapBgTemplates);
 static sRegionMapCityZoomTiles_Gfx: Table<CArray<u32, 125>> =
-    Table((&raw const crate::data::pokenav_region_map::sRegionMapCityZoomTiles_Gfx).cast());
+    Table::of(&crate::data::pokenav_region_map::sRegionMapCityZoomTiles_Gfx);
 static sRegionMapLoopTaskFuncs: Table<CArray<Option<fn(i32) -> u32>, 5>> =
-    Table((&raw const crate::data::pokenav_region_map::sRegionMapLoopTaskFuncs).cast());
+    Table::of(&crate::data::pokenav_region_map::sRegionMapLoopTaskFuncs);
 
 /// `AddTextPrinterParameterized` with this module's view of its types.
 #[inline]

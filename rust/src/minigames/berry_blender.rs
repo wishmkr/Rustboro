@@ -173,7 +173,7 @@ fn LoadSpriteSheet(a0: crate::global::Loan<'_, SpriteSheet>) -> u16 {
 #[inline]
 fn StringAppend<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringAppend(a0 as _, a1.rom().cast()).cast()
 }
@@ -186,7 +186,7 @@ fn StringCompare(a0: crate::global::Loan<'_, u8>, a1: crate::global::Loan<'_, u8
 #[inline]
 fn StringCopy<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringCopy(a0 as _, a1.rom().cast()).cast()
 }
@@ -431,113 +431,104 @@ const WIN_MSG: u8 = 4;
 const WIN_RESULTS: u8 = 5;
 
 static sArrowHitRangeStart: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::berry_blender::sArrowHitRangeStart).cast());
+    Table::of(&crate::data::berry_blender::sArrowHitRangeStart);
 static sArrowStartPos: Table<CArray<u16, 4>> =
-    Table((&raw const crate::data::berry_blender::sArrowStartPos).cast());
+    Table::of(&crate::data::berry_blender::sArrowStartPos);
 static sArrowStartPosIds: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::berry_blender::sArrowStartPosIds).cast());
+    Table::of(&crate::data::berry_blender::sArrowStartPosIds);
 static sBerryMasterBerries: Table<CArray<u8, 5>> =
-    Table((&raw const crate::data::berry_blender::sBerryMasterBerries).cast());
+    Table::of(&crate::data::berry_blender::sBerryMasterBerries);
 static sBerrySpriteData: Table<CArray<CArray<i16, 5>, 4>> =
-    Table((&raw const crate::data::berry_blender::sBerrySpriteData).cast());
+    Table::of(&crate::data::berry_blender::sBerrySpriteData);
 static sBgTemplates: Table<CArray<BgTemplate, 3>> =
-    Table((&raw const crate::data::berry_blender::sBgTemplates).cast());
+    Table::of(&crate::data::berry_blender::sBgTemplates);
 static sBlackPokeblockFlavorFlags: Table<CArray<u8, 10>> =
-    Table((&raw const crate::data::berry_blender::sBlackPokeblockFlavorFlags).cast());
+    Table::of(&crate::data::berry_blender::sBlackPokeblockFlavorFlags);
 static sBlenderCenter_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::berry_blender::sBlenderCenter_Pal).cast());
+    Table::of(&crate::data::berry_blender::sBlenderCenter_Pal);
 static sBlenderCenter_Tilemap: Table<CArray<u8, 1024>> =
-    Table((&raw const crate::data::berry_blender::sBlenderCenter_Tilemap).cast());
+    Table::of(&crate::data::berry_blender::sBlenderCenter_Tilemap);
 static sBlenderOpponentsNames: Table<CArray<crate::global::Link<u8>, 6>> =
-    Table((&raw const crate::data::berry_blender::sBlenderOpponentsNames).cast());
+    Table::of(&crate::data::berry_blender::sBlenderOpponentsNames);
 static sBlenderOuter_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::berry_blender::sBlenderOuter_Pal).cast());
+    Table::of(&crate::data::berry_blender::sBlenderOuter_Pal);
 static sBlenderRecordWindowTemplate: Table<WindowTemplate> =
-    Table((&raw const crate::data::berry_blender::sBlenderRecordWindowTemplate).cast());
+    Table::of(&crate::data::berry_blender::sBlenderRecordWindowTemplate);
 static sLocalOpponentTasks: Table<CArray<Option<fn(u8)>, 3>> =
-    Table((&raw const crate::data::berry_blender::sLocalOpponentTasks).cast());
+    Table::of(&crate::data::berry_blender::sLocalOpponentTasks);
 static sNumPlayersToSpeedDivisor: Table<CArray<u8, 5>> =
-    Table((&raw const crate::data::berry_blender::sNumPlayersToSpeedDivisor).cast());
+    Table::of(&crate::data::berry_blender::sNumPlayersToSpeedDivisor);
 static sOpponentBerrySets: Table<CArray<CArray<u8, 3>, 10>> =
-    Table((&raw const crate::data::berry_blender::sOpponentBerrySets).cast());
+    Table::of(&crate::data::berry_blender::sOpponentBerrySets);
 static sPlayerArrowPos: Table<CArray<CArray<u8, 2>, 4>> =
-    Table((&raw const crate::data::berry_blender::sPlayerArrowPos).cast());
+    Table::of(&crate::data::berry_blender::sPlayerArrowPos);
 static sPlayerArrowQuadrant: Table<CArray<CArray<i8, 2>, 4>> =
-    Table((&raw const crate::data::berry_blender::sPlayerArrowQuadrant).cast());
+    Table::of(&crate::data::berry_blender::sPlayerArrowQuadrant);
 static sPlayerIdMap: Table<CArray<CArray<u8, 4>, 3>> =
-    Table((&raw const crate::data::berry_blender::sPlayerIdMap).cast());
+    Table::of(&crate::data::berry_blender::sPlayerIdMap);
 static sSpritePal_BlenderMisc: Table<SpritePalette> =
-    Table((&raw const crate::data::berry_blender::sSpritePal_BlenderMisc).cast());
+    Table::of(&crate::data::berry_blender::sSpritePal_BlenderMisc);
 static sSpritePal_PlayerArrow: Table<SpritePalette> =
-    Table((&raw const crate::data::berry_blender::sSpritePal_PlayerArrow).cast());
+    Table::of(&crate::data::berry_blender::sSpritePal_PlayerArrow);
 static sSpriteSheet_CountdownNumbers: Table<SpriteSheet> =
-    Table((&raw const crate::data::berry_blender::sSpriteSheet_CountdownNumbers).cast());
+    Table::of(&crate::data::berry_blender::sSpriteSheet_CountdownNumbers);
 static sSpriteSheet_Particles: Table<SpriteSheet> =
-    Table((&raw const crate::data::berry_blender::sSpriteSheet_Particles).cast());
+    Table::of(&crate::data::berry_blender::sSpriteSheet_Particles);
 static sSpriteSheet_PlayerArrow: Table<SpriteSheet> =
-    Table((&raw const crate::data::berry_blender::sSpriteSheet_PlayerArrow).cast());
+    Table::of(&crate::data::berry_blender::sSpriteSheet_PlayerArrow);
 static sSpriteSheet_ScoreSymbols: Table<SpriteSheet> =
-    Table((&raw const crate::data::berry_blender::sSpriteSheet_ScoreSymbols).cast());
+    Table::of(&crate::data::berry_blender::sSpriteSheet_ScoreSymbols);
 static sSpriteSheet_Start: Table<SpriteSheet> =
-    Table((&raw const crate::data::berry_blender::sSpriteSheet_Start).cast());
+    Table::of(&crate::data::berry_blender::sSpriteSheet_Start);
 static sSpriteTemplate_CountdownNumbers: Table<SpriteTemplate> =
-    Table((&raw const crate::data::berry_blender::sSpriteTemplate_CountdownNumbers).cast());
+    Table::of(&crate::data::berry_blender::sSpriteTemplate_CountdownNumbers);
 static sSpriteTemplate_Particles: Table<SpriteTemplate> =
-    Table((&raw const crate::data::berry_blender::sSpriteTemplate_Particles).cast());
+    Table::of(&crate::data::berry_blender::sSpriteTemplate_Particles);
 static sSpriteTemplate_PlayerArrow: Table<SpriteTemplate> =
-    Table((&raw const crate::data::berry_blender::sSpriteTemplate_PlayerArrow).cast());
+    Table::of(&crate::data::berry_blender::sSpriteTemplate_PlayerArrow);
 static sSpriteTemplate_ScoreSymbols: Table<SpriteTemplate> =
-    Table((&raw const crate::data::berry_blender::sSpriteTemplate_ScoreSymbols).cast());
+    Table::of(&crate::data::berry_blender::sSpriteTemplate_ScoreSymbols);
 static sSpriteTemplate_Start: Table<SpriteTemplate> =
-    Table((&raw const crate::data::berry_blender::sSpriteTemplate_Start).cast());
+    Table::of(&crate::data::berry_blender::sSpriteTemplate_Start);
 static sText_ApostropheSPokeblockCaseIsFull: Table<CArray<u8, 24>> =
-    Table((&raw const crate::data::berry_blender::sText_ApostropheSPokeblockCaseIsFull).cast());
+    Table::of(&crate::data::berry_blender::sText_ApostropheSPokeblockCaseIsFull);
 static sText_BerryBlenderStart: Table<CArray<u8, 97>> =
-    Table((&raw const crate::data::berry_blender::sText_BerryBlenderStart).cast());
+    Table::of(&crate::data::berry_blender::sText_BerryBlenderStart);
 static sText_BlendingResults: Table<CArray<u8, 20>> =
-    Table((&raw const crate::data::berry_blender::sText_BlendingResults).cast());
+    Table::of(&crate::data::berry_blender::sText_BlendingResults);
 static sText_CommunicationStandby: Table<CArray<u8, 23>> =
-    Table((&raw const crate::data::berry_blender::sText_CommunicationStandby).cast());
-static sText_Dot: Table<CArray<u8, 2>> =
-    Table((&raw const crate::data::berry_blender::sText_Dot).cast());
-static sText_Dot2: Table<CArray<u8, 2>> =
-    Table((&raw const crate::data::berry_blender::sText_Dot2).cast());
+    Table::of(&crate::data::berry_blender::sText_CommunicationStandby);
+static sText_Dot: Table<CArray<u8, 2>> = Table::of(&crate::data::berry_blender::sText_Dot);
+static sText_Dot2: Table<CArray<u8, 2>> = Table::of(&crate::data::berry_blender::sText_Dot2);
 static sText_HasNoBerriesToPut: Table<CArray<u8, 45>> =
-    Table((&raw const crate::data::berry_blender::sText_HasNoBerriesToPut).cast());
+    Table::of(&crate::data::berry_blender::sText_HasNoBerriesToPut);
 static sText_MaximumSpeed: Table<CArray<u8, 14>> =
-    Table((&raw const crate::data::berry_blender::sText_MaximumSpeed).cast());
-static sText_Min: Table<CArray<u8, 7>> =
-    Table((&raw const crate::data::berry_blender::sText_Min).cast());
-static sText_NewLine: Table<CArray<u8, 2>> =
-    Table((&raw const crate::data::berry_blender::sText_NewLine).cast());
+    Table::of(&crate::data::berry_blender::sText_MaximumSpeed);
+static sText_Min: Table<CArray<u8, 7>> = Table::of(&crate::data::berry_blender::sText_Min);
+static sText_NewLine: Table<CArray<u8, 2>> = Table::of(&crate::data::berry_blender::sText_NewLine);
 static sText_NewParagraph: Table<CArray<u8, 2>> =
-    Table((&raw const crate::data::berry_blender::sText_NewParagraph).cast());
-static sText_RPM: Table<CArray<u8, 5>> =
-    Table((&raw const crate::data::berry_blender::sText_RPM).cast());
-static sText_Ranking: Table<CArray<u8, 8>> =
-    Table((&raw const crate::data::berry_blender::sText_Ranking).cast());
+    Table::of(&crate::data::berry_blender::sText_NewParagraph);
+static sText_RPM: Table<CArray<u8, 5>> = Table::of(&crate::data::berry_blender::sText_RPM);
+static sText_Ranking: Table<CArray<u8, 8>> = Table::of(&crate::data::berry_blender::sText_Ranking);
 static sText_RunOutOfBerriesForBlending: Table<CArray<u8, 62>> =
-    Table((&raw const crate::data::berry_blender::sText_RunOutOfBerriesForBlending).cast());
-static sText_Sec: Table<CArray<u8, 6>> =
-    Table((&raw const crate::data::berry_blender::sText_Sec).cast());
+    Table::of(&crate::data::berry_blender::sText_RunOutOfBerriesForBlending);
+static sText_Sec: Table<CArray<u8, 6>> = Table::of(&crate::data::berry_blender::sText_Sec);
 static sText_SpaceBerry: Table<CArray<u8, 7>> =
-    Table((&raw const crate::data::berry_blender::sText_SpaceBerry).cast());
+    Table::of(&crate::data::berry_blender::sText_SpaceBerry);
 static sText_TheFeelIs: Table<CArray<u8, 19>> =
-    Table((&raw const crate::data::berry_blender::sText_TheFeelIs).cast());
+    Table::of(&crate::data::berry_blender::sText_TheFeelIs);
 static sText_TheLevelIs: Table<CArray<u8, 14>> =
-    Table((&raw const crate::data::berry_blender::sText_TheLevelIs).cast());
-static sText_Time: Table<CArray<u8, 6>> =
-    Table((&raw const crate::data::berry_blender::sText_Time).cast());
-static sText_WasMade: Table<CArray<u8, 11>> =
-    Table((&raw const crate::data::berry_blender::sText_WasMade).cast());
+    Table::of(&crate::data::berry_blender::sText_TheLevelIs);
+static sText_Time: Table<CArray<u8, 6>> = Table::of(&crate::data::berry_blender::sText_Time);
+static sText_WasMade: Table<CArray<u8, 11>> = Table::of(&crate::data::berry_blender::sText_WasMade);
 static sText_WouldLikeToBlendAnotherBerry: Table<CArray<u8, 39>> =
-    Table((&raw const crate::data::berry_blender::sText_WouldLikeToBlendAnotherBerry).cast());
+    Table::of(&crate::data::berry_blender::sText_WouldLikeToBlendAnotherBerry);
 static sText_YourPokeblockCaseIsFull: Table<CArray<u8, 26>> =
-    Table((&raw const crate::data::berry_blender::sText_YourPokeblockCaseIsFull).cast());
+    Table::of(&crate::data::berry_blender::sText_YourPokeblockCaseIsFull);
 static sWindowTemplates: Table<CArray<WindowTemplate, 7>> =
-    Table((&raw const crate::data::berry_blender::sWindowTemplates).cast());
+    Table::of(&crate::data::berry_blender::sWindowTemplates);
 static sYesNoWindowTemplate_ContinuePlaying: Table<WindowTemplate> =
-    Table((&raw const crate::data::berry_blender::sYesNoWindowTemplate_ContinuePlaying).cast());
+    Table::of(&crate::data::berry_blender::sYesNoWindowTemplate_ContinuePlaying);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sBerryBlender: crate::global::Slot<BerryBlender> = crate::global::Slot::new();

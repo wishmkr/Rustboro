@@ -13,7 +13,7 @@
 //! names at the end are thin bridges for code that still calls them.
 
 // The safe API is ahead of its callers: most still use the C names.
-#![allow(dead_code)]
+#![allow(dead_code, dangerous_implicit_autorefs)]
 
 use crate::battle_pyramid::CurrentBattlePyramidLocation;
 use crate::battle_pyramid_bag::gPyramidBagMenuState;
@@ -24,6 +24,7 @@ use crate::consts::{
 };
 use crate::event_data::{flag_get, var_get, var_set};
 use crate::ffi::gSpecialVar_Result;
+use crate::global::List;
 use crate::item_menu::GetItemListPosition;
 use crate::save_blocks::{save_block1, save_block2};
 use crate::secret_base::CurMapIsSecretBase;
@@ -59,19 +60,19 @@ const VAR_SECRET_BASE_LOW_TV_FLAGS: u16 = 0x40ee;
 const SECRET_BASE_USED_BAG: u16 = 0x200;
 const CHAR_SPACE: u8 = 0;
 
-static ITEMS: Table<CArray<Item, { ITEMS_COUNT as usize }>> =
-    Table((&raw const crate::data::item::gItems).cast());
+static ITEMS: Table<CArray<Item, { ITEMS_COUNT as usize }>> = Table::of(&crate::data::item::gItems);
 
 /// The bag's pockets: pointers to their slots in the save, and how many
 /// slots each has. Set by [`set_bag_items_pointers`].
 #[unsafe(no_mangle)]
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub static mut gBagPockets: CArray<BagPocket, POCKETS_COUNT> = CArray(
-    [BagPocket {
-        itemSlots: crate::global::Link::NULL,
-        capacity: 0,
-    }; POCKETS_COUNT],
-);
+pub static gBagPockets: crate::global::Global<CArray<BagPocket, POCKETS_COUNT>> =
+    crate::global::Global::new(CArray(
+        [BagPocket {
+            itemSlots: crate::global::Link::NULL,
+            capacity: 0,
+        }; POCKETS_COUNT],
+    ));
 
 /// `ApplyNewEncryptionKeyToHword` with this module's view of its types.
 #[inline]
@@ -84,7 +85,7 @@ fn ApplyNewEncryptionKeyToHword(a0: crate::global::Loan<'_, u16>, a1: u32) {
 #[inline]
 fn StringCopy<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::View<'a, u8>,
+    a1: crate::global::View<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringCopy(a0 as _, a1 as _).cast()
 }
@@ -107,23 +108,19 @@ pub fn item_pocket(item: u16) -> u8 {
 /// One pocket of the bag.
 pub struct Pocket<'a> {
     index: usize,
-    slots: &'a mut [ItemSlot],
+    slots: List<'a, ItemSlot>,
     key: u16,
 }
 
 impl<'a> Pocket<'a> {
     /// Pocket `index` over `slots`, whose quantities are encrypted with `key`
     /// (only its low 16 bits matter).
-    pub fn new(index: usize, slots: &'a mut [ItemSlot], key: u32) -> Self {
+    pub fn new(index: usize, slots: List<'a, ItemSlot>, key: u32) -> Self {
         Self {
             index,
             slots,
             key: key as u16,
         }
-    }
-
-    pub fn slots(&self) -> &[ItemSlot] {
-        self.slots
     }
 
     /// The quantity in `slot` (0 past the end).
@@ -212,7 +209,7 @@ impl<'a> Pocket<'a> {
             return false;
         };
         for (dst, src) in copy.iter_mut().zip(self.slots.iter()) {
-            *dst = *src;
+            *dst = src;
         }
         let (cap, one_slot, key) = (self.slot_capacity(), self.one_slot_per_item(), self.key);
 
@@ -252,8 +249,8 @@ impl<'a> Pocket<'a> {
                 return false;
             }
         }
-        for (dst, src) in self.slots.iter_mut().zip(copy.iter()) {
-            *dst = *src;
+        for (i, slot) in copy.iter().enumerate() {
+            self.slots.set(i, *slot);
         }
         true
     }
@@ -284,19 +281,15 @@ impl<'a> Pocket<'a> {
         if self.count(item) < count {
             return false;
         }
-        let key = self.key;
-        if let Some(slot) = self.slots.get_mut(first) {
-            if slot.itemId == item {
-                count = Self::take_from(slot, key, item, count);
-                if count == 0 {
-                    return true;
-                }
-            }
-        }
-        for slot in self.slots.iter_mut() {
-            count = Self::take_from(slot, key, item, count);
+        // the cursor's slot, then all of them
+        for i in core::iter::once(first).chain(0..self.slots.len()) {
+            let Some(mut slot) = self.slots.get(i) else {
+                continue;
+            };
+            count = Self::take_from(&mut slot, self.key, item, count);
+            self.slots.set(i, slot);
             if count == 0 {
-                return true;
+                break;
             }
         }
         true
@@ -312,59 +305,40 @@ impl<'a> Pocket<'a> {
 
     /// Empties every slot.
     pub fn clear(&mut self) {
-        for slot in self.slots.iter_mut() {
-            *slot = ItemSlot {
-                itemId: ITEM_NONE,
-                quantity: self.key,
-            };
+        let empty = ItemSlot {
+            itemId: ITEM_NONE,
+            quantity: self.key,
+        };
+        for i in 0..self.slots.len() {
+            self.slots.set(i, empty);
         }
     }
 
     /// Moves the slots holding nothing to the end (C's exact swap order).
     pub fn compact(&mut self) {
         let key = self.key;
-        swap_pairs(self.slots, |a, _| a.quantity ^ key == 0);
+        self.slots.swap_pairs(|a, _| a.quantity ^ key == 0);
     }
 
     /// Sorts by item id, empty slots last (for berries and TMs/HMs).
     pub fn sort_by_item_id(&mut self) {
         let key = self.key;
-        swap_pairs(self.slots, |a, b| {
+        self.slots.swap_pairs(|a, b| {
             a.quantity ^ key == 0 || (b.quantity ^ key != 0 && a.itemId > b.itemId)
         });
     }
 }
 
-/// C's sorting loop: for every pair i < j in order, swap them when
-/// `should_swap(slots[i], slots[j])`.
-fn swap_pairs(slots: &mut [ItemSlot], should_swap: impl Fn(&ItemSlot, &ItemSlot) -> bool) {
-    let n = slots.len();
-    for i in 0..n.saturating_sub(1) {
-        for j in i + 1..n {
-            if let Ok([a, b]) = slots.get_disjoint_mut([i, j]) {
-                if should_swap(a, b) {
-                    core::mem::swap(a, b);
-                }
-            }
-        }
-    }
-}
-
 /// Moves the slot at `from` to `to` (as the bag menu's "move item" does:
 /// moving down lands just above `to`).
-pub fn move_item_slot(slots: &mut [ItemSlot], from: usize, to: usize) {
-    let swap_next = |slots: &mut [ItemSlot], i: usize| {
-        if let Ok([a, b]) = slots.get_disjoint_mut([i, i + 1]) {
-            core::mem::swap(a, b);
-        }
-    };
+pub fn move_item_slot(slots: List<'_, ItemSlot>, from: usize, to: usize) {
     if to > from {
         for i in from..to - 1 {
-            swap_next(slots, i);
+            slots.swap(i, i + 1);
         }
     } else {
         for i in (to..from).rev() {
-            swap_next(slots, i);
+            slots.swap(i, i + 1);
         }
     }
 }
@@ -377,52 +351,51 @@ pub fn move_item_slot(slots: &mut [ItemSlot], from: usize, to: usize) {
 /// `gBagPockets` must be set up ([`set_bag_items_pointers`]) and the pocket
 /// not in use elsewhere while the result lives.
 fn bag_pocket<'a>(index: usize) -> Pocket<'a> {
-    {
-        let pocket = unsafe {
-            /* SAFETY: the game is the only user, as in C. */
-            gBagPockets[index]
-        };
-        let slots = unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            core::slice::from_raw_parts_mut(pocket.itemSlots.ptr(), usize::from(pocket.capacity))
-        };
-        Pocket::new(index, slots, save_block2().encryptionKey)
-    }
+    slots_at(index, crate::gl!(gBagPockets[index]))
 }
 
 /// Points `gBagPockets` at the pockets in the save.
 pub fn set_bag_items_pointers() {
-    // SAFETY: the save blocks are set up at boot; gBagPockets is only
-    // pointed at them here.
-    unsafe {
-        let mut save = save_block1();
+    {
+        let save = save_block1();
         let pockets: [(crate::global::Link<ItemSlot>, usize); POCKETS_COUNT] = [
             (
-                crate::global::Link::new(save.bagPocket_Items.as_mut_ptr()),
+                crate::global::Loan::to(crate::gl!(
+                    &(crate::save_blocks::save1()).bagPocket_Items[0]
+                )),
                 save.bagPocket_Items.len(),
             ),
             (
-                crate::global::Link::new(save.bagPocket_PokeBalls.as_mut_ptr()),
+                crate::global::Loan::to(crate::gl!(
+                    &(crate::save_blocks::save1()).bagPocket_PokeBalls[0]
+                )),
                 save.bagPocket_PokeBalls.len(),
             ),
             (
-                crate::global::Link::new(save.bagPocket_TMHM.as_mut_ptr()),
+                crate::global::Loan::to(crate::gl!(
+                    &(crate::save_blocks::save1()).bagPocket_TMHM[0]
+                )),
                 save.bagPocket_TMHM.len(),
             ),
             (
-                crate::global::Link::new(save.bagPocket_Berries.as_mut_ptr()),
+                crate::global::Loan::to(crate::gl!(
+                    &(crate::save_blocks::save1()).bagPocket_Berries[0]
+                )),
                 save.bagPocket_Berries.len(),
             ),
             (
-                crate::global::Link::new(save.bagPocket_KeyItems.as_mut_ptr()),
+                crate::global::Loan::to(crate::gl!(
+                    &(crate::save_blocks::save1()).bagPocket_KeyItems[0]
+                )),
                 save.bagPocket_KeyItems.len(),
             ),
         ];
         for (i, (slots, capacity)) in pockets.into_iter().enumerate() {
-            gBagPockets[i] = BagPocket {
+            let pocket = BagPocket {
                 itemSlots: slots,
                 capacity: capacity as u8,
             };
+            crate::gl!(gBagPockets[i] = pocket);
         }
     }
 }
@@ -545,9 +518,8 @@ pub fn swap_registered_bike() {
 // ------------------------------------------------------------------ PC items
 
 /// The PC's items (quantities are not encrypted).
-fn pc_items() -> &'static mut CArray<ItemSlot, PC_ITEMS_COUNT> {
-    // SAFETY: the save blocks are set up at boot; callers keep the borrow short.
-    unsafe { &mut (*save_block1().ptr()).pcItems }
+fn pc_items() -> crate::global::Link<CArray<ItemSlot, PC_ITEMS_COUNT>> {
+    crate::global::Loan::to(crate::gl!(&(crate::save_blocks::save1()).pcItems))
 }
 
 pub fn count_used_pc_item_slots() -> u8 {
@@ -612,21 +584,25 @@ pub fn remove_pc_item(index: u8, count: u16) {
 
 /// Moves the empty PC slots to the end (C's exact swap order).
 pub fn compact_pc_items() {
-    swap_pairs(&mut pc_items().0, |a, _| a.itemId == ITEM_NONE);
+    List::of(&mut pc_items().0).swap_pairs(|a, _| a.itemId == ITEM_NONE);
 }
 
 // ------------------------------------------------------ Battle Pyramid bag
 
 /// The pyramid bag for the current level mode: item ids and quantities.
 fn pyramid_bag() -> (
-    &'static mut CArray<u16, PYRAMID_BAG_ITEMS_COUNT>,
-    &'static mut CArray<u8, PYRAMID_BAG_ITEMS_COUNT>,
+    crate::global::Link<CArray<u16, PYRAMID_BAG_ITEMS_COUNT>>,
+    crate::global::Link<CArray<u8, PYRAMID_BAG_ITEMS_COUNT>>,
 ) {
-    // SAFETY: the save blocks are set up at boot; callers keep the borrows short.
-    let frontier = unsafe { &mut (*save_block2().ptr()).frontier };
-    let mode = usize::from(frontier.lvlMode());
-    let bag = &mut frontier.pyramidBag;
-    (&mut bag.itemId[mode], &mut bag.quantity[mode])
+    let mode = usize::from(crate::gl!((crate::save_blocks::save2()).frontier.lvlMode()));
+    (
+        crate::global::Loan::to(crate::gl!(
+            &(crate::save_blocks::save2()).frontier.pyramidBag.itemId[mode]
+        )),
+        crate::global::Loan::to(crate::gl!(
+            &(crate::save_blocks::save2()).frontier.pyramidBag.quantity[mode]
+        )),
+    )
 }
 
 fn pyramid_bag_has_item(item: u16, mut count: u16) -> bool {
@@ -703,7 +679,7 @@ pub fn add_pyramid_bag_item(item: u16, mut count: u16) -> bool {
     if count != 0 {
         return false;
     }
-    let (items, quantities) = pyramid_bag();
+    let (mut items, mut quantities) = pyramid_bag();
     (*items, *quantities) = (new_items, new_quantities);
     true
 }
@@ -714,7 +690,7 @@ pub fn remove_pyramid_bag_item(item: u16, mut count: u16) -> bool {
         crate::gl!(gPyramidBagMenuState.cursorPosition)
             .wrapping_add(crate::gl!(gPyramidBagMenuState.scrollPosition))
     };
-    let (items, quantities) = pyramid_bag();
+    let (mut items, mut quantities) = pyramid_bag();
     let i = usize::from(cursor);
     if i < PYRAMID_BAG_ITEMS_COUNT && items[i] == item && u16::from(quantities[i]) >= count {
         quantities[i] = quantities[i].wrapping_sub(count as u8);
@@ -746,7 +722,7 @@ pub fn remove_pyramid_bag_item(item: u16, mut count: u16) -> bool {
     if count != 0 {
         return false;
     }
-    let (items, quantities) = pyramid_bag();
+    let (mut items, mut quantities) = pyramid_bag();
     (*items, *quantities) = (new_items, new_quantities);
     true
 }
@@ -758,10 +734,7 @@ pub fn ApplyNewEncryptionKeyToBagItems(new_key: u32) {
     for index in 0..POCKETS_COUNT {
         // SAFETY: gBagPockets points into the save.
         {
-            let pocket = unsafe {
-                /* SAFETY: the game is the only user, as in C. */
-                gBagPockets[index]
-            };
+            let pocket = crate::gl!(gBagPockets[index]);
             for slot in 0..usize::from(pocket.capacity) {
                 ApplyNewEncryptionKeyToHword(
                     crate::global::Loan::to(crate::gl!(&(pocket.itemSlots.add(slot).r()).quantity)),
@@ -884,14 +857,14 @@ pub fn GetPocketByItemId(item: u16) -> u8 {
 
 /// Empties `count` slots at `slots`.
 #[unsafe(no_mangle)]
-pub fn ClearItemSlots(slots: &crate::global::Global<ItemSlot>, count: u8) {
+pub fn ClearItemSlots(slots: crate::global::Ref<ItemSlot>, count: u8) {
     // SAFETY: the caller passes `count` slots; the key is the save's.
     {
-        let slots = unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            core::slice::from_raw_parts_mut(slots.as_ptr().cast(), usize::from(count))
+        let list = BagPocket {
+            itemSlots: crate::global::Loan::to(slots),
+            capacity: count,
         };
-        Pocket::new(ITEMS_POCKET, slots, save_block2().encryptionKey).clear();
+        slots_at(ITEMS_POCKET, list).clear();
     }
 }
 
@@ -928,10 +901,8 @@ pub fn SwapRegisteredBike() {
 #[unsafe(no_mangle)]
 pub fn BagGetItemIdByPocketPosition(pocket_number: u8, position: u16) -> u16 {
     {
-        unsafe {
-            /* SAFETY: the game is the only user, as in C. */
-            (*gBagPockets[usize::from(pocket_number) - 1]
-                .itemSlots
+        {
+            (*crate::gl!(gBagPockets[usize::from(pocket_number) - 1].itemSlots)
                 .add(usize::from(position)))
             .itemId
         }
@@ -954,29 +925,26 @@ pub fn SortBerriesOrTMHMs(bag_pocket: &crate::global::Global<BagPocket>) {
     { pocket_at(crate::global::Loan::to(bag_pocket)) }.sort_by_item_id();
 }
 
+/// `pocket`'s slots, as pocket `index`.
+fn slots_at<'a>(index: usize, pocket: BagPocket) -> Pocket<'a> {
+    let slots = List::new(pocket.itemSlots, usize::from(pocket.capacity));
+    Pocket::new(index, slots, save_block2().encryptionKey)
+}
+
 /// A pocket from a `BagPocket` pointer (always one of `gBagPockets`).
 fn pocket_at<'a>(bag_pocket: crate::global::Loan<'_, BagPocket>) -> Pocket<'a> {
-    {
-        let pocket = *bag_pocket;
-        let slots = unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            core::slice::from_raw_parts_mut(pocket.itemSlots.ptr(), usize::from(pocket.capacity))
-        };
-        Pocket::new(ITEMS_POCKET, slots, save_block2().encryptionKey)
-    }
+    slots_at(ITEMS_POCKET, *bag_pocket)
 }
 
 #[unsafe(no_mangle)]
-pub fn MoveItemSlotInList(slots: &crate::global::Global<ItemSlot>, from: u32, to: u32) {
-    let len = from.max(to) as usize + 1;
-    // SAFETY: both positions are within the list the caller passes.
+pub fn MoveItemSlotInList(slots: crate::global::Ref<ItemSlot>, from: u32, to: u32) {
+    // (a list in the save or its copy, up to the farther of the two)
+    let list = BagPocket {
+        itemSlots: crate::global::Loan::to(slots),
+        capacity: from.max(to) as u8 + 1,
+    };
     move_item_slot(
-        {
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                core::slice::from_raw_parts_mut(slots.as_ptr(), len)
-            }
-        },
+        slots_at(ITEMS_POCKET, list).slots,
         from as usize,
         to as usize,
     );
@@ -1089,37 +1057,43 @@ mod tests {
     #[test]
     fn adding_fills_existing_slots_then_empty_ones() {
         let mut s = slots([(5, 98), (0, 0), (0, 0)], 0x1234);
-        let mut pocket = Pocket::new(ITEMS_POCKET, &mut s, 0x1234);
+        let mut pocket = Pocket::new(ITEMS_POCKET, List::of(&mut s), 0x1234);
         assert!(pocket.add(5, 3));
-        assert_eq!((pocket.slots()[0].itemId, pocket.quantity(0)), (5, 99));
-        assert_eq!((pocket.slots()[1].itemId, pocket.quantity(1)), (5, 2));
+        assert_eq!(
+            (pocket.slots.get(0).unwrap().itemId, pocket.quantity(0)),
+            (5, 99)
+        );
+        assert_eq!(
+            (pocket.slots.get(1).unwrap().itemId, pocket.quantity(1)),
+            (5, 2)
+        );
     }
 
     #[test]
     fn a_failed_add_changes_nothing() {
         let mut s = slots([(5, 99), (7, 1)], 0);
-        let mut pocket = Pocket::new(ITEMS_POCKET, &mut s, 0);
+        let mut pocket = Pocket::new(ITEMS_POCKET, List::of(&mut s), 0);
         assert!(!pocket.has_space(5, 1));
         assert!(!pocket.add(5, 1));
         assert_eq!(pocket.quantity(0), 99);
-        assert_eq!(pocket.slots()[1].itemId, 7);
+        assert_eq!(pocket.slots.get(1).unwrap().itemId, 7);
     }
 
     #[test]
     fn tms_never_take_a_second_slot() {
         let mut s = slots([(300, 99), (0, 0)], 0);
-        let mut pocket = Pocket::new(TMHM_POCKET, &mut s, 0);
+        let mut pocket = Pocket::new(TMHM_POCKET, List::of(&mut s), 0);
         assert!(!pocket.add(300, 1));
-        assert_eq!(pocket.slots()[1].itemId, ITEM_NONE);
+        assert_eq!(pocket.slots.get(1).unwrap().itemId, ITEM_NONE);
     }
 
     #[test]
     fn removing_starts_at_the_cursor_and_frees_empty_slots() {
         let mut s = slots([(5, 2), (5, 3)], 0x55);
-        let mut pocket = Pocket::new(ITEMS_POCKET, &mut s, 0x55);
+        let mut pocket = Pocket::new(ITEMS_POCKET, List::of(&mut s), 0x55);
         assert!(!pocket.remove(5, 6, 1));
         assert!(pocket.remove(5, 4, 1));
-        assert_eq!(pocket.slots()[1].itemId, ITEM_NONE);
+        assert_eq!(pocket.slots.get(1).unwrap().itemId, ITEM_NONE);
         assert_eq!(pocket.quantity(0), 1);
         assert_eq!(pocket.count(5), 1);
     }
@@ -1127,18 +1101,18 @@ mod tests {
     #[test]
     fn sorting_puts_empty_slots_last() {
         let mut s = slots([(0, 0), (140, 1), (133, 5)], 0);
-        let mut pocket = Pocket::new(BERRIES_POCKET, &mut s, 0);
+        let mut pocket = Pocket::new(BERRIES_POCKET, List::of(&mut s), 0);
         pocket.sort_by_item_id();
-        let ids: [u16; 3] = core::array::from_fn(|i| pocket.slots()[i].itemId);
+        let ids: [u16; 3] = core::array::from_fn(|i| pocket.slots.get(i).unwrap().itemId);
         assert_eq!(ids, [133, 140, 0]);
     }
 
     #[test]
     fn moving_a_slot_matches_the_bag_menu() {
         let mut s = slots([(1, 1), (2, 1), (3, 1), (4, 1)], 0);
-        move_item_slot(&mut s, 0, 3);
+        move_item_slot(List::of(&mut s), 0, 3);
         assert_eq!(s.map(|x| x.itemId), [2, 3, 1, 4]);
-        move_item_slot(&mut s, 2, 0);
+        move_item_slot(List::of(&mut s), 2, 0);
         assert_eq!(s.map(|x| x.itemId), [1, 2, 3, 4]);
     }
 

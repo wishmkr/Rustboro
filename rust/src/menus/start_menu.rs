@@ -143,21 +143,21 @@ const SAVE_IN_PROGRESS: u8 = 0;
 const SAVE_SUCCESS: u8 = 1;
 
 static sBgTemplates_LinkBattleSave: Table<CArray<BgTemplate, 1>> =
-    Table((&raw const crate::data::start_menu::sBgTemplates_LinkBattleSave).cast());
+    Table::of(&crate::data::start_menu::sBgTemplates_LinkBattleSave);
 static sPyramidFloorNames: Table<CArray<crate::global::Link<u8>, 8>> =
-    Table((&raw const crate::data::start_menu::sPyramidFloorNames).cast());
+    Table::of(&crate::data::start_menu::sPyramidFloorNames);
 static sSaveInfoWindowTemplate: Table<WindowTemplate> =
-    Table((&raw const crate::data::start_menu::sSaveInfoWindowTemplate).cast());
-static sStartMenuItems: Table<CArray<MenuAction, 13>> =
-    Table((&raw const crate::data::start_menu::sStartMenuItems).cast());
+    Table::of(&crate::data::start_menu::sSaveInfoWindowTemplate);
+static sStartMenuItems: Table<CArray<MenuAction<fn() -> u8>, 13>> =
+    Table::of(&crate::data::start_menu::sStartMenuItems);
 static sWindowTemplate_PyramidFloor: Table<WindowTemplate> =
-    Table((&raw const crate::data::start_menu::sWindowTemplate_PyramidFloor).cast());
+    Table::of(&crate::data::start_menu::sWindowTemplate_PyramidFloor);
 static sWindowTemplate_PyramidPeak: Table<WindowTemplate> =
-    Table((&raw const crate::data::start_menu::sWindowTemplate_PyramidPeak).cast());
+    Table::of(&crate::data::start_menu::sWindowTemplate_PyramidPeak);
 static sWindowTemplate_SafariBalls: Table<WindowTemplate> =
-    Table((&raw const crate::data::start_menu::sWindowTemplate_SafariBalls).cast());
+    Table::of(&crate::data::start_menu::sWindowTemplate_SafariBalls);
 static sWindowTemplates_LinkBattleSave: Table<CArray<WindowTemplate, 2>> =
-    Table((&raw const crate::data::start_menu::sWindowTemplates_LinkBattleSave).cast());
+    Table::of(&crate::data::start_menu::sWindowTemplates_LinkBattleSave);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gMenuCallback: crate::global::Global<Option<fn() -> u8>> =
@@ -368,12 +368,8 @@ fn RemoveExtraStartMenuWindows() {
 fn PrintStartMenuActions(mut pIndex: crate::global::Loan<'_, i8>, mut count: u32) -> u32 {
     let mut index: i8 = *pIndex;
     loop {
-        if unsafe {
-            /* SAFETY: the game is the only user, as in C. */
-            sStartMenuItems[crate::gl!(sCurrentStartMenuActions[index])]
-                .func
-                .u8_void
-        } == Some(StartMenuPlayerNameCallback as fn() -> u8)
+        if { sStartMenuItems[crate::gl!(sCurrentStartMenuActions[index])].func }
+            == Some(StartMenuPlayerNameCallback as fn() -> u8)
         {
             PrintPlayerNameOnWindow(
                 GetStartMenuWindowId(),
@@ -526,28 +522,24 @@ pub(crate) fn HandleStartMenuInput() -> u8 {
     }
     if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0 {
         PlaySE(SE_SELECT);
-        if unsafe {
-            /* SAFETY: the game is the only user, as in C. */
+        if {
             sStartMenuItems[{
                 let gl_i0 = sStartMenuCursorPos.get();
                 crate::gl!(sCurrentStartMenuActions[gl_i0])
             }]
             .func
-            .u8_void
         } == Some(StartMenuPokedexCallback as fn() -> u8)
             && GetNationalPokedexCount(FLAG_GET_SEEN) == 0
         {
             return FALSE;
         }
         crate::gl!(
-            gMenuCallback = unsafe {
-                /* SAFETY: the game is the only user, as in C. */
+            gMenuCallback = {
                 sStartMenuItems[{
                     let gl_i1 = sStartMenuCursorPos.get();
                     crate::gl!(sCurrentStartMenuActions[gl_i1])
                 }]
                 .func
-                .u8_void
             }
         );
         if crate::gl!(gMenuCallback) != Some(StartMenuSaveCallback as fn() -> u8)

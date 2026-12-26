@@ -7,7 +7,7 @@ use crate::ffi::{RomBytes, RomPtr};
 pub(crate) static sScriptConditionTable: RomBytes<18> = RomBytes([1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 1, 0, 0, 1, 1, 1, 0, 1]);
 
 pub(crate) static sScriptStringVars: [RomPtr<u8>; 3] = [
-    RomPtr((crate::gl!(&raw @at crate::string_util::gStringVar1;)).cast::<u8>()),
+    RomPtr(crate::string_util::gStringVar1.as_ptr().cast::<u8>()),
     RomPtr((&raw const crate::string_util::gStringVar2).cast::<u8>()),
     RomPtr((&raw const crate::string_util::gStringVar3).cast::<u8>()),
 ];

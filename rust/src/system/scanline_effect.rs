@@ -111,55 +111,36 @@ fn buffer(index: usize) -> crate::global::Link<u16> {
 
 /// `DmaStop(0)`
 fn dma0_stop() {
-    let control = (REG_ADDR_DMA0 + 10) as *mut u16;
+    let control = crate::global::Link::<u16>::io(REG_ADDR_DMA0 + 10);
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+        {
             control.write_volatile(
                 control.read_volatile() & !(DMA_START_MASK | DMA_DREQ_ON | DMA_REPEAT),
             )
         }
     };
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            control.write_volatile(control.read_volatile() & !DMA_ENABLE)
-        }
+        control.write_volatile(control.read_volatile() & !DMA_ENABLE)
     };
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            control.read_volatile()
-        }
+        control.read_volatile()
     };
 }
 
 /// `DmaSet(0, src, dest, control)`
 fn dma0_set(src: crate::global::View<'_, u8>, dest: crate::global::Loan<'_, u8>, control: u32) {
-    let regs = REG_ADDR_DMA0 as *mut u32;
+    let regs = crate::global::Link::<u32>::io(REG_ADDR_DMA0);
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            regs.write_volatile(src.as_ptr() as usize as u32)
-        }
+        regs.write_volatile(src.as_ptr() as usize as u32)
     };
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            regs.add(1).write_volatile(dest.ptr() as usize as u32)
-        }
+        regs.add(1).write_volatile(dest.ptr() as usize as u32)
     };
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            regs.add(2).write_volatile(control)
-        }
+        regs.add(2).write_volatile(control)
     };
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            regs.add(2).read_volatile()
-        }
+        regs.add(2).read_volatile()
     };
 }
 
@@ -186,10 +167,7 @@ pub fn ScanlineEffect_Stop() {
 #[unsafe(no_mangle)]
 pub fn ScanlineEffect_Clear() {
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            buffer(0).ptr().write_bytes(0, 2 * LINES)
-        }
+        buffer(0).write_bytes(0, 2 * LINES)
     };
     let mut e = effect();
     (*e).dma_src_buffers = [core::ptr::null_mut(); 2];
@@ -247,10 +225,7 @@ pub fn ScanlineEffect_InitHBlankDmaTransfer() {
             let src = { (*e).dma_src_buffers[usize::from((*e).src_buffer & 1)] };
             {
                 dma0_set(
-                    unsafe {
-                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                        crate::global::Rom::new(src)
-                    },
+                    crate::global::Link::<u8>::mapped(src as usize).rom(),
                     (*e).dma_dest,
                     (*e).dma_control,
                 )
@@ -310,23 +285,18 @@ fn task_update_wave_per_frame(task_id: u8) {
     let mut value = 0i32;
     if data(T_APPLY_BATTLE_BG_OFFSETS) != 0 {
         let register = match data(T_REG_OFFSET) as u8 {
-            REG_BG0HOFS => Some(gBattle_BG0_X.as_ptr().cast_const()),
-            REG_BG0VOFS => Some(gBattle_BG0_Y.as_ptr().cast_const()),
-            REG_BG1HOFS => Some(gBattle_BG1_X.as_ptr().cast_const()),
-            REG_BG1VOFS => Some(gBattle_BG1_Y.as_ptr().cast_const()),
-            REG_BG2HOFS => Some(gBattle_BG2_X.as_ptr().cast_const()),
-            REG_BG2VOFS => Some(gBattle_BG2_Y.as_ptr().cast_const()),
-            REG_BG3HOFS => Some(gBattle_BG3_X.as_ptr().cast_const()),
-            REG_BG3VOFS => Some(gBattle_BG3_Y.as_ptr().cast_const()),
+            REG_BG0HOFS => Some(&gBattle_BG0_X),
+            REG_BG0VOFS => Some(&gBattle_BG0_Y),
+            REG_BG1HOFS => Some(&gBattle_BG1_X),
+            REG_BG1VOFS => Some(&gBattle_BG1_Y),
+            REG_BG2HOFS => Some(&gBattle_BG2_X),
+            REG_BG2VOFS => Some(&gBattle_BG2_Y),
+            REG_BG3HOFS => Some(&gBattle_BG3_X),
+            REG_BG3VOFS => Some(&gBattle_BG3_Y),
             _ => None,
         };
         if let Some(register) = register {
-            value = i32::from({
-                unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    register.read()
-                }
-            });
+            value = i32::from(register.get());
         }
     }
 
@@ -345,12 +315,7 @@ fn task_update_wave_per_frame(task_id: u8) {
     let wave = buffer(0);
     let mut offset = i32::from(data(T_SRC_BUFFER_OFFSET)) + WAVE_OFFSET as i32;
     for line in i32::from(data(T_START_LINE))..i32::from(data(T_END_LINE)) {
-        let wave_value = i32::from({
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                wave.ptr().wrapping_offset(offset as isize).read()
-            }
-        });
+        let wave_value = i32::from(wave.at(offset).read());
         {
             *dest.at(line as isize) = (wave_value + value) as u16
         };
@@ -397,10 +362,7 @@ pub fn ScanlineEffect_InitWave(
     };
     {
         ScanlineEffect_SetParams(ScanlineEffectParams {
-            dma_dest: unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new((REG_ADDR_BG0HOFS + usize::from(reg_offset)) as *mut u8)
-            },
+            dma_dest: crate::global::Link::<u8>::io(REG_ADDR_BG0HOFS + usize::from(reg_offset)),
             dma_control: SCANLINE_EFFECT_DMACNT_16BIT,
             init_state: 1,
             unused9: 0,

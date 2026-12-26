@@ -49,7 +49,9 @@ pub fn give_gift_ribbon_to_party(index: u8, ribbon_id: u8) {
         let mon = &mut mon.r#box;
         if mon.species() != 0 && mon.isEgg() == 0 {
             // SAFETY: a ribbon field takes one byte.
-            unsafe { set_box_mon_data(mon, field, crate::global::Rom::new(&1u8)) };
+            {
+                set_box_mon_data(mon, field, crate::global::View::lent(&1u8))
+            };
             got_ribbon = true;
         }
     }

@@ -692,18 +692,15 @@ unsafe impl Sync for BgEvent_bgUnion {}
 impl BgEvent_bgUnion {
     #[inline(always)]
     pub fn script(&self) -> crate::global::Link<u8> {
-        // SAFETY: any bytes are a value of every member.
-        unsafe { self.script }
+        *crate::c::member::<crate::global::Link<u8>, _>(self)
     }
     #[inline(always)]
     pub fn hiddenItem(&self) -> &BgEvent_bgUnion_hiddenItem {
-        // SAFETY: any bytes are a value of every member.
-        unsafe { &self.hiddenItem }
+        crate::c::member::<BgEvent_bgUnion_hiddenItem, _>(self)
     }
     #[inline(always)]
     pub fn secretBaseId(&self) -> u32 {
-        // SAFETY: any bytes are a value of every member.
-        unsafe { self.secretBaseId }
+        *crate::c::member::<u32, _>(self)
     }
 }
 
@@ -908,3 +905,12 @@ const _: () = {
     assert!(offset_of!(BgEvent_bgUnion_hiddenItem, item) == 0);
     assert!(offset_of!(BgEvent_bgUnion_hiddenItem, hiddenItemId) == 2);
 };
+
+// SAFETY: a member, plain data.
+unsafe impl crate::c::Member<BgEvent_bgUnion_hiddenItem> for BgEvent_bgUnion {}
+
+// SAFETY: a member, plain data.
+unsafe impl crate::c::Member<crate::global::Link<u8>> for BgEvent_bgUnion {}
+
+// SAFETY: a member, plain data.
+unsafe impl crate::c::Member<u32> for BgEvent_bgUnion {}

@@ -31,7 +31,7 @@ const TILE_FLAG_HAS_ENCOUNTERS: i32 = 1;
 const TILE_FLAG_SURFABLE: i32 = 2;
 
 static sTileBitAttributes: Table<CArray<u8, 240>> =
-    Table((&raw const crate::data::metatile_behavior::sTileBitAttributes).cast());
+    Table::of(&crate::data::metatile_behavior::sTileBitAttributes);
 
 pub fn MetatileBehavior_IsATile(metatileBehavior: u8) -> u8 {
     TRUE

@@ -10,8 +10,7 @@ use crate::ffi::{
     SpriteTemplate, StringExpandPlaceholders, StringLength, WindowTemplate,
     gDummySpriteAffineAnimTable, gSpecialVar_0x8005, gStringVar1, gStringVar4,
 };
-use crate::save_blocks::{save_block1, save_block2};
-use crate::types::{SaveBlock1, SaveBlock2};
+use crate::save_blocks::save_block2;
 use core::ffi::c_int;
 
 const MAX_MONEY: u32 = 999_999;
@@ -52,32 +51,26 @@ static SPRITE_TEMPLATE_MONEY_LABEL: SpriteTemplate = SpriteTemplate {
 };
 
 static SPRITE_SHEET_MONEY_LABEL: CompressedSpriteSheet = CompressedSpriteSheet {
-    data: (&raw const (*crate::c::view::<u32, _>(&crate::data::graphics::gShopMenuMoney_Gfx)))
-        .cast(),
+    data: crate::global::Link::<u32>::table(&crate::data::graphics::gShopMenuMoney_Gfx).rom(),
     size: 256,
     tag: MONEY_LABEL_TAG,
 };
 
 static SPRITE_PALETTE_MONEY_LABEL: CompressedSpritePalette = CompressedSpritePalette {
-    data: (&raw const (*crate::c::view::<u32, _>(&crate::data::graphics::gShopMenu_Pal))).cast(),
+    data: crate::global::Link::<u32>::table(&crate::data::graphics::gShopMenu_Pal).rom(),
     tag: MONEY_LABEL_TAG,
 };
 
 /// The player's money as the save stores it: XORed with the save's
 /// encryption key.
 pub struct Money<'a> {
-    stored: &'a mut u32,
+    stored: crate::global::Loan<'a, u32>,
     key: u32,
 }
 
 impl<'a> Money<'a> {
-    /// The player's money.
-    pub fn player(save1: &'a mut SaveBlock1, save2: &SaveBlock2) -> Self {
-        Self::from_parts(&mut save1.money, save2.encryptionKey)
-    }
-
     /// Money stored in `stored`, encrypted with `key`.
-    pub fn from_parts(stored: &'a mut u32, key: u32) -> Self {
+    pub fn from_parts(stored: crate::global::Loan<'a, u32>, key: u32) -> Self {
         Self { stored, key }
     }
 
@@ -116,30 +109,16 @@ impl<'a> Money<'a> {
 /// Relies on:
 /// `money_ptr` must point to encrypted money (in practice a save field) and
 /// the save blocks must be set up; nothing else may use them meanwhile.
-fn money_at(money_ptr: crate::global::Loan<'_, u32>) -> Money<'static> {
-    {
-        Money::from_parts(
-            unsafe {
-                /* SAFETY: a pointer the game made itself, as in C. */
-                &mut *money_ptr.ptr()
-            },
-            save_block2().encryptionKey,
-        )
-    }
+fn money_at(money_ptr: crate::global::Loan<'_, u32>) -> Money<'_> {
+    Money::from_parts(money_ptr, save_block2().encryptionKey)
 }
 
 /// The player's money (see [`money_at`]).
 fn player_money() -> Money<'static> {
     {
-        Money::player(
-            unsafe {
-                /* SAFETY: a pointer the game made itself, as in C. */
-                &mut *save_block1().ptr()
-            },
-            unsafe {
-                /* SAFETY: a pointer the game made itself, as in C. */
-                &*save_block2().ptr()
-            },
+        Money::from_parts(
+            crate::global::Loan::to(crate::gl!(&(crate::save_blocks::save1()).money)),
+            save_block2().encryptionKey,
         )
     }
 }
@@ -345,8 +324,8 @@ mod tests {
 
     #[test]
     fn money_is_stored_encrypted() {
-        let mut stored = 0;
-        let mut money = Money::from_parts(&mut stored, 0xdead_beef);
+        let mut stored = 0u32;
+        let mut money = Money::from_parts(crate::global::Loan::of(&mut stored), 0xdead_beef);
         money.set(12_345);
         assert_eq!(money.get(), 12_345);
         assert_eq!(stored, 12_345 ^ 0xdead_beef);
@@ -354,8 +333,8 @@ mod tests {
 
     #[test]
     fn money_is_capped_and_never_wraps() {
-        let mut stored = 0;
-        let mut money = Money::from_parts(&mut stored, 0x5555_aaaa);
+        let mut stored = 0u32;
+        let mut money = Money::from_parts(crate::global::Loan::of(&mut stored), 0x5555_aaaa);
         money.set(0);
         money.add(500);
         assert_eq!(money.get(), 500);
@@ -369,8 +348,8 @@ mod tests {
 
     #[test]
     fn spending_more_than_you_hold_empties_the_wallet() {
-        let mut stored = 0;
-        let mut money = Money::from_parts(&mut stored, 0);
+        let mut stored = 0u32;
+        let mut money = Money::from_parts(crate::global::Loan::of(&mut stored), 0);
         money.set(100);
         assert!(money.is_enough(100));
         assert!(!money.is_enough(101));

@@ -251,22 +251,20 @@ const T_MVSTATE_PRINT_YES_NO: i16 = 3;
 const T_MVSTATE_RETRY_AFTER_HM: i16 = 11;
 const T_MVSTATE_SHOW_MOVE_SELECT: i16 = 5;
 
-static sBgAnim_Gfx: Table<CArray<u32, 446>> =
-    Table((&raw const crate::data::evolution_scene::sBgAnim_Gfx).cast());
+static sBgAnim_Gfx: Table<CArray<u32, 446>> = Table::of(&crate::data::evolution_scene::sBgAnim_Gfx);
 static sBgAnim_Inner_Tilemap: Table<CArray<u32, 313>> =
-    Table((&raw const crate::data::evolution_scene::sBgAnim_Inner_Tilemap).cast());
+    Table::of(&crate::data::evolution_scene::sBgAnim_Inner_Tilemap);
 static sBgAnim_Intro_Pal: Table<CArray<u16, 256>> =
-    Table((&raw const crate::data::evolution_scene::sBgAnim_Intro_Pal).cast());
+    Table::of(&crate::data::evolution_scene::sBgAnim_Intro_Pal);
 static sBgAnim_Outer_Tilemap: Table<CArray<u32, 309>> =
-    Table((&raw const crate::data::evolution_scene::sBgAnim_Outer_Tilemap).cast());
-static sBgAnim_Pal: Table<CArray<u16, 32>> =
-    Table((&raw const crate::data::evolution_scene::sBgAnim_Pal).cast());
+    Table::of(&crate::data::evolution_scene::sBgAnim_Outer_Tilemap);
+static sBgAnim_Pal: Table<CArray<u16, 32>> = Table::of(&crate::data::evolution_scene::sBgAnim_Pal);
 static sBgAnim_PalIndexes: Table<CArray<CArray<u8, 16>, 50>> =
-    Table((&raw const crate::data::evolution_scene::sBgAnim_PalIndexes).cast());
+    Table::of(&crate::data::evolution_scene::sBgAnim_PalIndexes);
 static sBgAnim_PaletteControl: Table<CArray<CArray<u8, 4>, 4>> =
-    Table((&raw const crate::data::evolution_scene::sBgAnim_PaletteControl).cast());
+    Table::of(&crate::data::evolution_scene::sBgAnim_PaletteControl);
 static sText_ShedinjaJapaneseName: Table<CArray<u8, 5>> =
-    Table((&raw const crate::data::evolution_scene::sText_ShedinjaJapaneseName).cast());
+    Table::of(&crate::data::evolution_scene::sText_ShedinjaJapaneseName);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sEvoStructPtr: crate::global::Slot<EvoInfo> = crate::global::Slot::new();

@@ -475,7 +475,7 @@ pub(crate) static CSWTCH_804: RomBytes<29> = RomBytes([1, 5, 9, 13, 17, 0, 0, 0,
 
 #[unsafe(no_mangle)]
 pub static gTVStringVarPtrs: [RomPtr<u8>; 3] = [
-    RomPtr((crate::gl!(&raw @at crate::string_util::gStringVar1;)).cast::<u8>()),
+    RomPtr(crate::string_util::gStringVar1.as_ptr().cast::<u8>()),
     RomPtr((&raw const crate::string_util::gStringVar2).cast::<u8>()),
     RomPtr((&raw const crate::string_util::gStringVar3).cast::<u8>()),
 ];

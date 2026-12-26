@@ -136,7 +136,11 @@ pub fn save1() -> crate::global::Ref<SaveBlock1> {
     let offset = SAVE_BLOCK_OFFSET.get() as usize;
     // SAFETY: the offset is word aligned and leaves room for the block
     // (checked above); a save block is plain data, valid whatever its bytes.
-    unsafe { &*gSaveblock1.as_ptr().byte_add(offset).cast() }
+    crate::global::Loan::to(&gSaveblock1)
+        .cast::<u8>()
+        .add(offset)
+        .cast::<SaveBlock1>()
+        .r()
 }
 
 /// The second save block, where it is now.
@@ -144,7 +148,11 @@ pub fn save1() -> crate::global::Ref<SaveBlock1> {
 pub fn save2() -> crate::global::Ref<SaveBlock2> {
     let offset = SAVE_BLOCK_OFFSET.get() as usize;
     // SAFETY: as in `save1`.
-    unsafe { &*gSaveblock2.as_ptr().byte_add(offset).cast() }
+    crate::global::Loan::to(&gSaveblock2)
+        .cast::<u8>()
+        .add(offset)
+        .cast::<SaveBlock2>()
+        .r()
 }
 
 #[inline]
@@ -178,10 +186,7 @@ fn cpu_fill16_zero(dest: crate::global::Loan<'_, u8>, size: usize) {
 #[inline]
 fn copy(src: crate::global::View<'_, u8>, dest: crate::global::Loan<'_, u8>, size: usize) {
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            core::ptr::copy_nonoverlapping(src.as_ptr(), dest.ptr(), size)
-        }
+        dest.copy_from(src.link().rom(), size)
     };
 }
 
@@ -497,14 +502,11 @@ pub fn LoadPlayerBag() {
 
 #[unsafe(no_mangle)]
 pub fn SavePlayerBag() {
-    let loaded = (crate::gl!(&raw gLoadedSaveData).cast_const()).cast::<u8>();
+    let loaded = crate::global::Loan::to(crate::gl!(&gLoadedSaveData)).cast::<u8>();
     for (save_offset, loaded_offset, count) in POCKETS {
         {
             copy(
-                unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    crate::global::Rom::new(loaded.add(loaded_offset))
-                },
+                loaded.add(loaded_offset).rom(),
                 save1_bytes().add(save_offset),
                 count * ITEM_SLOT_SIZE,
             )
@@ -512,10 +514,7 @@ pub fn SavePlayerBag() {
     }
     {
         copy(
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                crate::global::Rom::new(loaded.add(LOADED_MAIL))
-            },
+            loaded.add(LOADED_MAIL).rom(),
             save1_bytes().add(SAVE1_MAIL),
             MAIL_SIZE * MAIL_COUNT,
         )

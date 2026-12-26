@@ -23,7 +23,7 @@ fn SetMainCallback2(a0: fn()) {
 
 fn palette_fade_active() -> bool {
     // SAFETY: a plain read of the fade state.
-    unsafe { (*(crate::gl!(&raw gPaletteFade).cast_const())).active() != 0 }
+    (*crate::global::Loan::to(crate::gl!(&gPaletteFade))).active() != 0
 }
 
 fn task_wait_for_palette_fade(task_id: u8) {

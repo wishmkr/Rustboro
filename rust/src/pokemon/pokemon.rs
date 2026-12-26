@@ -145,8 +145,10 @@ unsafe impl Sync for gTMHMLearnsets_0_t {}
 impl gTMHMLearnsets_0_t {
     #[inline(always)]
     pub fn as_u32s(&self) -> &CArray<u32, 2> {
-        // SAFETY: any bytes are a value of every member.
-        unsafe { &self.as_u32s }
+        // any bytes are a value of every member
+        crate::global::View::lent(self)
+            .cast::<CArray<u32, 2>>()
+            .whole()
     }
 }
 
@@ -680,70 +682,65 @@ const NIGHT_EVO_HOUR_END: i8 = 12;
 const NUM_SECRET_BASE_CLASSES: i32 = 5;
 
 static gBattleMoves: Table<CArray<BattleMove, 355>> =
-    Table((&raw const crate::data::pokemon::gBattleMoves).cast());
+    Table::of(&crate::data::pokemon::gBattleMoves);
 static gBattlerSpriteTemplates: Table<CArray<SpriteTemplate, 4>> =
-    Table((&raw const crate::data::pokemon::gBattlerSpriteTemplates).cast());
+    Table::of(&crate::data::pokemon::gBattlerSpriteTemplates);
 static gEvolutionTable: Table<CArray<CArray<Evolution, 5>, 412>> =
-    Table((&raw const crate::data::pokemon::gEvolutionTable).cast());
+    Table::of(&crate::data::pokemon::gEvolutionTable);
 static gExperienceTables: Table<CArray<CArray<u32, 101>, 8>> =
-    Table((&raw const crate::data::pokemon::gExperienceTables).cast());
+    Table::of(&crate::data::pokemon::gExperienceTables);
 static gFacilityClassToPicIndex: Table<CArray<u8, 82>> =
-    Table((&raw const crate::data::pokemon::gFacilityClassToPicIndex).cast());
+    Table::of(&crate::data::pokemon::gFacilityClassToPicIndex);
 static gFacilityClassToTrainerClass: Table<CArray<u8, 82>> =
-    Table((&raw const crate::data::pokemon::gFacilityClassToTrainerClass).cast());
+    Table::of(&crate::data::pokemon::gFacilityClassToTrainerClass);
 pub(crate) static gItemEffectTable: Table<CArray<crate::global::Link<u8>, 163>> =
-    Table((&raw const crate::data::pokemon::gItemEffectTable).cast());
+    Table::of(&crate::data::pokemon::gItemEffectTable);
 pub(crate) static gLevelUpLearnsets: Table<CArray<crate::global::Link<u16>, 412>> =
-    Table((&raw const crate::data::pokemon::gLevelUpLearnsets).cast());
+    Table::of(&crate::data::pokemon::gLevelUpLearnsets);
 static gNatureStatTable: Table<CArray<CArray<i8, 5>, 25>> =
-    Table((&raw const crate::data::pokemon::gNatureStatTable).cast());
-static gPPUpAddValues: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::pokemon::gPPUpAddValues).cast());
-static gPPUpClearMask: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::pokemon::gPPUpClearMask).cast());
-static gPPUpGetMask: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::pokemon::gPPUpGetMask).cast());
+    Table::of(&crate::data::pokemon::gNatureStatTable);
+static gPPUpAddValues: Table<CArray<u8, 4>> = Table::of(&crate::data::pokemon::gPPUpAddValues);
+static gPPUpClearMask: Table<CArray<u8, 4>> = Table::of(&crate::data::pokemon::gPPUpClearMask);
+static gPPUpGetMask: Table<CArray<u8, 4>> = Table::of(&crate::data::pokemon::gPPUpGetMask);
 static gSpeciesIdToCryId: Table<CArray<u16, 135>> =
-    Table((&raw const crate::data::pokemon::gSpeciesIdToCryId).cast());
+    Table::of(&crate::data::pokemon::gSpeciesIdToCryId);
 static gSpeciesInfo: Table<CArray<SpeciesInfo, 412>> =
-    Table((&raw const crate::data::pokemon::gSpeciesInfo).cast());
+    Table::of(&crate::data::pokemon::gSpeciesInfo);
 static gSpindaSpotGraphics: Table<CArray<SpindaSpot, 4>> =
-    Table((&raw const crate::data::pokemon::gSpindaSpotGraphics).cast());
+    Table::of(&crate::data::pokemon::gSpindaSpotGraphics);
 static gStatStageRatios: Table<CArray<CArray<u8, 2>, 13>> =
-    Table((&raw const crate::data::pokemon::gStatStageRatios).cast());
+    Table::of(&crate::data::pokemon::gStatStageRatios);
 static gTMHMLearnsets: Table<CArray<gTMHMLearnsets_0_t, 412>> =
-    Table((&raw const crate::data::pokemon::gTMHMLearnsets).cast());
+    Table::of(&crate::data::pokemon::gTMHMLearnsets);
 static gUnionRoomFacilityClasses: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::pokemon::gUnionRoomFacilityClasses).cast());
+    Table::of(&crate::data::pokemon::gUnionRoomFacilityClasses);
 static sAlteringCaveWildMonHeldItems: Table<CArray<SpeciesItem, 9>> =
-    Table((&raw const crate::data::pokemon::sAlteringCaveWildMonHeldItems).cast());
-static sDeoxysBaseStats: Table<CArray<u16, 6>> =
-    Table((&raw const crate::data::pokemon::sDeoxysBaseStats).cast());
+    Table::of(&crate::data::pokemon::sAlteringCaveWildMonHeldItems);
+static sDeoxysBaseStats: Table<CArray<u16, 6>> = Table::of(&crate::data::pokemon::sDeoxysBaseStats);
 static sFriendshipEventModifiers: Table<CArray<CArray<i8, 3>, 9>> =
-    Table((&raw const crate::data::pokemon::sFriendshipEventModifiers).cast());
+    Table::of(&crate::data::pokemon::sFriendshipEventModifiers);
 static sGetMonDataEVConstants: Table<CArray<u8, 6>> =
-    Table((&raw const crate::data::pokemon::sGetMonDataEVConstants).cast());
-static sHMMoves: Table<CArray<u16, 9>> = Table((&raw const crate::data::pokemon::sHMMoves).cast());
+    Table::of(&crate::data::pokemon::sGetMonDataEVConstants);
+static sHMMoves: Table<CArray<u16, 9>> = Table::of(&crate::data::pokemon::sHMMoves);
 static sHoennToNationalOrder: Table<CArray<u16, 411>> =
-    Table((&raw const crate::data::pokemon::sHoennToNationalOrder).cast());
+    Table::of(&crate::data::pokemon::sHoennToNationalOrder);
 static sHoldEffectToType: Table<CArray<CArray<u8, 2>, 17>> =
-    Table((&raw const crate::data::pokemon::sHoldEffectToType).cast());
+    Table::of(&crate::data::pokemon::sHoldEffectToType);
 static sMonAnimationDelayTable: Table<CArray<u8, 411>> =
-    Table((&raw const crate::data::pokemon::sMonAnimationDelayTable).cast());
+    Table::of(&crate::data::pokemon::sMonAnimationDelayTable);
 static sMonFrontAnimIdsTable: Table<CArray<u8, 411>> =
-    Table((&raw const crate::data::pokemon::sMonFrontAnimIdsTable).cast());
+    Table::of(&crate::data::pokemon::sMonFrontAnimIdsTable);
 static sSecretBaseFacilityClasses: Table<CArray<CArray<u8, 5>, 2>> =
-    Table((&raw const crate::data::pokemon::sSecretBaseFacilityClasses).cast());
+    Table::of(&crate::data::pokemon::sSecretBaseFacilityClasses);
 static sSpeciesToHoennPokedexNum: Table<CArray<u16, 411>> =
-    Table((&raw const crate::data::pokemon::sSpeciesToHoennPokedexNum).cast());
+    Table::of(&crate::data::pokemon::sSpeciesToHoennPokedexNum);
 static sSpeciesToNationalPokedexNum: Table<CArray<u16, 411>> =
-    Table((&raw const crate::data::pokemon::sSpeciesToNationalPokedexNum).cast());
+    Table::of(&crate::data::pokemon::sSpeciesToNationalPokedexNum);
 static sSpriteTemplate_64x64: Table<SpriteTemplate> =
-    Table((&raw const crate::data::pokemon::sSpriteTemplate_64x64).cast());
-static sStatsToRaise: Table<CArray<u8, 6>> =
-    Table((&raw const crate::data::pokemon::sStatsToRaise).cast());
+    Table::of(&crate::data::pokemon::sSpriteTemplate_64x64);
+static sStatsToRaise: Table<CArray<u8, 6>> = Table::of(&crate::data::pokemon::sStatsToRaise);
 static sTrainerBackSpriteTemplates: Table<CArray<SpriteTemplate, 8>> =
-    Table((&raw const crate::data::pokemon::sTrainerBackSpriteTemplates).cast());
+    Table::of(&crate::data::pokemon::sTrainerBackSpriteTemplates);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sLearningMoveTableID: crate::global::Global<u8> = crate::global::Global::new(0);
@@ -1817,30 +1814,18 @@ fn CalculateBoxMonChecksum(boxMon: &crate::global::Global<BoxPokemon>) -> u16 {
     let substruct3: crate::global::Loan<'_, PokemonSubstruct> =
         GetSubstruct(boxMon, crate::gl!(boxMon.personality), 3);
     for i in 0..6i32 {
-        checksum += unsafe {
-            /* SAFETY: the game is the only user, as in C. */
-            (*substruct0).raw[i]
-        };
+        checksum += crate::gl!((substruct0.r()).raw[i]);
     }
     let mut i: i32 = 0;
     while i < 6 {
-        checksum += unsafe {
-            /* SAFETY: the game is the only user, as in C. */
-            (*substruct1).raw[i]
-        };
+        checksum += crate::gl!((substruct1.r()).raw[i]);
         i += 1;
     }
     for i in 0..6i32 {
-        checksum += unsafe {
-            /* SAFETY: the game is the only user, as in C. */
-            (*substruct2).raw[i]
-        };
+        checksum += crate::gl!((substruct2.r()).raw[i]);
     }
     for i in 0..6i32 {
-        checksum += unsafe {
-            /* SAFETY: the game is the only user, as in C. */
-            (*substruct3).raw[i]
-        };
+        checksum += crate::gl!((substruct3.r()).raw[i]);
     }
     checksum
 }
@@ -2649,18 +2634,16 @@ pub fn SetMultiuseSpriteTemplateToPokemon(speciesTag: u16, battlerPosition: u8) 
         );
     } else if speciesTag > SPECIES_SHINY_TAG {
         crate::gl!(
-            gMultiuseSpriteTemplate.anims = unsafe {
-                /* SAFETY: a pointer the game made itself, as in C. */
-                (*(&raw const crate::data::data_tables::gMonFrontAnimsPtrTable)
+            gMultiuseSpriteTemplate.anims = {
+                (*crate::global::Rom::of(&crate::data::data_tables::gMonFrontAnimsPtrTable)
                     .cast::<CArray<crate::global::Rom<crate::global::Rom<AnimCmd>>, 0>>())
                     [speciesTag as i32 - SPECIES_SHINY_TAG as i32]
             }
         );
     } else {
         crate::gl!(
-            gMultiuseSpriteTemplate.anims = unsafe {
-                /* SAFETY: a pointer the game made itself, as in C. */
-                (*(&raw const crate::data::data_tables::gMonFrontAnimsPtrTable)
+            gMultiuseSpriteTemplate.anims = {
+                (*crate::global::Rom::of(&crate::data::data_tables::gMonFrontAnimsPtrTable)
                     .cast::<CArray<crate::global::Rom<crate::global::Rom<AnimCmd>>, 0>>())
                     [speciesTag]
             }
@@ -2673,13 +2656,11 @@ pub fn SetMultiuseSpriteTemplateToTrainerBack(trainerPicId: u16, battlerPosition
     if battlerPosition == B_POSITION_PLAYER_LEFT || battlerPosition == B_POSITION_PLAYER_RIGHT {
         crate::gl!(gMultiuseSpriteTemplate = sTrainerBackSpriteTemplates[trainerPicId]);
         crate::gl!(
-            gMultiuseSpriteTemplate.anims =
-                unsafe {
-                    /* SAFETY: a pointer the game made itself, as in C. */
-                    (*(&raw const crate::data::data_tables::gTrainerBackAnimsPtrTable)
-                        .cast::<CArray<crate::global::Rom<crate::global::Rom<AnimCmd>>, 0>>())
-                        [trainerPicId]
-                }
+            gMultiuseSpriteTemplate.anims = {
+                (*crate::global::Rom::of(&crate::data::data_tables::gTrainerBackAnimsPtrTable)
+                    .cast::<CArray<crate::global::Rom<crate::global::Rom<AnimCmd>>, 0>>())
+                    [trainerPicId]
+            }
         );
     } else {
         if !gMonSpritesGfxPtr.link().is_null() {
@@ -2691,13 +2672,11 @@ pub fn SetMultiuseSpriteTemplateToTrainerBack(trainerPicId: u16, battlerPosition
             crate::gl!(gMultiuseSpriteTemplate = gBattlerSpriteTemplates[battlerPosition]);
         }
         crate::gl!(
-            gMultiuseSpriteTemplate.anims =
-                unsafe {
-                    /* SAFETY: a pointer the game made itself, as in C. */
-                    (*(&raw const crate::data::data_tables::gTrainerFrontAnimsPtrTable)
-                        .cast::<CArray<crate::global::Rom<crate::global::Rom<AnimCmd>>, 0>>())
-                        [trainerPicId]
-                }
+            gMultiuseSpriteTemplate.anims = {
+                (*crate::global::Rom::of(&crate::data::data_tables::gTrainerFrontAnimsPtrTable)
+                    .cast::<CArray<crate::global::Rom<crate::global::Rom<AnimCmd>>, 0>>())
+                    [trainerPicId]
+            }
         );
     }
 }
@@ -7664,12 +7643,15 @@ pub(crate) fn Task_AnimateAfterDelay(taskId: u8) {
     }) == 0
     {
         LaunchAnimationTaskForFrontSprite(
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(
-                    (task_get(taskId, 0) as u16 as i32 | (task_get(taskId, 1) as u16 as i32) << 16)
-                        as usize as *mut c_void as *mut Sprite,
-                )
+            {
+                // the task holds the sprite's address: which of gSprites it is
+                let address = (task_get(taskId, 0) as u16 as i32
+                    | (task_get(taskId, 1) as u16 as i32) << 16)
+                    as usize;
+                let first =
+                    crate::global::Loan::to(crate::gl!(&@at crate::sprite::gSprites;[0])).addr();
+                let n = address.wrapping_sub(first) / core::mem::size_of::<Sprite>();
+                crate::global::Loan::to(crate::gl!(&@at crate::sprite::gSprites;[n]))
             },
             task_get(taskId, sAnimId) as u8,
         );
@@ -7683,10 +7665,12 @@ pub(crate) fn Task_PokemonSummaryAnimateAfterDelay(taskId: u8) {
     }) == 0
     {
         StartMonSummaryAnimation(
-            crate::global::cell(
+            crate::global::Link::<u8>::mapped(
                 (task_get(taskId, 0) as u16 as i32 | (task_get(taskId, 1) as u16 as i32) << 16)
-                    as usize as *mut c_void as *mut Sprite,
-            ),
+                    as usize,
+            )
+            .cast::<Sprite>()
+            .r(),
             task_get(taskId, sAnimId) as u8,
         );
         SummaryScreen_SetAnimDelayTaskId(TASK_NONE);
@@ -8024,9 +8008,8 @@ pub fn CreateMonSpritesGfxManager(
     } else {
         i = 0;
         while (i as u32) < (*gfx).numFrames() * (*gfx).numSprites() {
-            unsafe {
-                /* SAFETY: a pointer the game made itself, as in C. */
-                (*(*gfx).frameImages.at(i).ptr()).size = MON_PIC_SIZE
+            {
+                crate::gl!(((*gfx).frameImages.at(i).r()).size = MON_PIC_SIZE)
             };
             i += 1;
         }

@@ -177,17 +177,17 @@ const BG_ANIM_PAL_2: u8 = 9;
 const BG_ANIM_PAL_CONTEST: u8 = 14;
 
 static gCastformFrontSpriteCoords: Table<CArray<MonCoords, 4>> =
-    Table((&raw const crate::data::battle_anim_mons::gCastformFrontSpriteCoords).cast());
+    Table::of(&crate::data::battle_anim_mons::gCastformFrontSpriteCoords);
 static sBattlerCoords: Table<CArray<CArray<UCoords8, 4>, 2>> =
-    Table((&raw const crate::data::battle_anim_mons::sBattlerCoords).cast());
+    Table::of(&crate::data::battle_anim_mons::sBattlerCoords);
 static sCastformBackSpriteYCoords: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::battle_anim_mons::sCastformBackSpriteYCoords).cast());
+    Table::of(&crate::data::battle_anim_mons::sCastformBackSpriteYCoords);
 static sCastformElevations: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::battle_anim_mons::sCastformElevations).cast());
+    Table::of(&crate::data::battle_anim_mons::sCastformElevations);
 static sSpriteSheets_MoveEffectMons: Table<CArray<SpriteSheet, 2>> =
-    Table((&raw const crate::data::battle_anim_mons::sSpriteSheets_MoveEffectMons).cast());
+    Table::of(&crate::data::battle_anim_mons::sSpriteSheets_MoveEffectMons);
 static sSpriteTemplates_MoveEffectMons: Table<CArray<SpriteTemplate, 2>> =
-    Table((&raw const crate::data::battle_anim_mons::sSpriteTemplates_MoveEffectMons).cast());
+    Table::of(&crate::data::battle_anim_mons::sSpriteTemplates_MoveEffectMons);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sAnimTaskAffineAnim: crate::global::Slot<AffineAnimCmd> =
@@ -530,33 +530,27 @@ pub fn GetAnimBattlerSpriteId(animBattler: u8) -> u8 {
         0
     }
 }
+/// The callback each sprite goes back to. (C keeps only its address, in
+/// `data[6]` and `data[7]`, which are still written.)
+#[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
+static STORED_CALLBACKS: [crate::global::Global<Option<fn(crate::global::Ref<Sprite>)>>; 65] =
+    [const { crate::global::Global::new(None) }; 65];
+
+/// `sprite`'s place in `gSprites`.
+fn sprite_number(sprite: &crate::global::Global<Sprite>) -> usize {
+    let first = crate::global::Loan::to(crate::gl!(&gSprites[0])).ptr() as usize;
+    ((sprite.as_ptr() as usize).wrapping_sub(first) / core::mem::size_of::<Sprite>()).min(64)
+}
 pub fn StoreSpriteCallbackInData6(
     sprite: &crate::global::Global<Sprite>,
     callback: Option<fn(crate::global::Ref<Sprite>)>,
 ) {
-    crate::gl!(
-        sprite.data[6] = unsafe {
-            /* SAFETY: a pointer of the same size, stored as a number. */
-            core::mem::transmute::<_, usize>(callback)
-        } as u32 as i16
-    );
-    crate::gl!(
-        sprite.data[7] = (unsafe {
-            /* SAFETY: a pointer of the same size, stored as a number. */
-            core::mem::transmute::<_, usize>(callback)
-        } as u32
-            >> 16) as i16
-    );
+    STORED_CALLBACKS[sprite_number(sprite)].set(callback);
+    crate::gl!(sprite.data[6] = callback.map_or(0, |f| f as usize) as u32 as i16);
+    crate::gl!(sprite.data[7] = (callback.map_or(0, |f| f as usize) as u32 >> 16) as i16);
 }
 pub fn SetCallbackToStoredInData6(sprite: &crate::global::Global<Sprite>) {
-    let callback: u32 =
-        crate::gl!(sprite.data[6]) as u16 as u32 | (crate::gl!(sprite.data[7]) as u32) << 16;
-    crate::gl!(
-        sprite.callback = unsafe {
-            /* SAFETY: a pointer of the same size, stored as a number. */
-            core::mem::transmute::<usize, Option<fn(crate::global::Ref<Sprite>)>>(callback as usize)
-        }
-    );
+    crate::gl!(sprite.callback = STORED_CALLBACKS[sprite_number(sprite)].get());
 }
 pub fn TranslateSpriteInCircle(sprite: &crate::global::Global<Sprite>) {
     if crate::gl!(sprite.data[sDuration]) != 0 {
@@ -1392,7 +1386,7 @@ pub fn PrepareBattlerSpriteForRotScale(spriteId: u8, objMode: u8) {
     crate::gl!(gSprites[spriteId].set_affineAnimPaused(TRUE));
     if IsContest() == 0 && crate::gl!(gSprites[spriteId].oam.affineMode()) == 0 {
         crate::gl!(gSprites[spriteId].oam.set_matrixNum(
-            crate::gl!(((*gBattleSpritesDataPtr.r().as_ptr())
+            crate::gl!(((*gBattleSpritesDataPtr.link())
                     .healthBoxesData
                     .at(battler).r()).matrixNum) as u32,
         ));
@@ -2078,11 +2072,7 @@ pub fn StorePointerInVars(
     *hi = (ptr.addr() as i32 >> 16) as i16;
 }
 pub fn LoadPointerFromVars(lo: i16, hi: i16) -> crate::global::Link<u8> {
-    unsafe {
-        crate::global::Link::new(
-            ((lo as u16 as i32 | (hi as u16 as i32) << 16) as usize as *mut c_void).cast(),
-        )
-    }
+    crate::global::Link::mapped((lo as u16 as i32 | (hi as u16 as i32) << 16) as usize)
 }
 pub fn PrepareEruptAnimTaskData(
     task: &crate::global::Global<Task>,

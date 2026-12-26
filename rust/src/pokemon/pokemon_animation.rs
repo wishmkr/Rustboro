@@ -101,29 +101,28 @@ const SHAKEGLOW_GREEN: i16 = 1;
 const SHAKEGLOW_RED: i16 = 0;
 
 static sBackAnimNatureModTable: Table<CArray<u8, 25>> =
-    Table((&raw const crate::data::pokemon_animation::sBackAnimNatureModTable).cast());
+    Table::of(&crate::data::pokemon_animation::sBackAnimNatureModTable);
 static sBackAnimationIds: Table<CArray<u8, 75>> =
-    Table((&raw const crate::data::pokemon_animation::sBackAnimationIds).cast());
+    Table::of(&crate::data::pokemon_animation::sBackAnimationIds);
 static sBounceRotateToSidesData: Table<CArray<CArray<CArray<i8, 3>, 8>, 2>> =
-    Table((&raw const crate::data::pokemon_animation::sBounceRotateToSidesData).cast());
-static sColors_0: Table<CArray<u16, 4>> =
-    Table((&raw const crate::data::pokemon_animation::sColors_0).cast());
+    Table::of(&crate::data::pokemon_animation::sBounceRotateToSidesData);
+static sColors_0: Table<CArray<u16, 4>> = Table::of(&crate::data::pokemon_animation::sColors_0);
 static sMonAffineAnims: Table<CArray<crate::global::Rom<AffineAnimCmd>, 2>> =
-    Table((&raw const crate::data::pokemon_animation::sMonAffineAnims).cast());
+    Table::of(&crate::data::pokemon_animation::sMonAffineAnims);
 static sMonAnimFunctions: Table<CArray<Option<fn(crate::global::Ref<Sprite>)>, 151>> =
-    Table((&raw const crate::data::pokemon_animation::sMonAnimFunctions).cast());
+    Table::of(&crate::data::pokemon_animation::sMonAnimFunctions);
 static sShakeYellowFlashData: Table<CArray<crate::global::Link<YellowFlashData>, 3>> =
-    Table((&raw const crate::data::pokemon_animation::sShakeYellowFlashData).cast());
+    Table::of(&crate::data::pokemon_animation::sShakeYellowFlashData);
 static sSpeciesToBackAnimSet: Table<CArray<u8, 412>> =
-    Table((&raw const crate::data::pokemon_animation::sSpeciesToBackAnimSet).cast());
+    Table::of(&crate::data::pokemon_animation::sSpeciesToBackAnimSet);
 static sTriangleDownData: Table<CArray<CArray<i8, 3>, 4>> =
-    Table((&raw const crate::data::pokemon_animation::sTriangleDownData).cast());
+    Table::of(&crate::data::pokemon_animation::sTriangleDownData);
 static sVerticalShakeData: Table<CArray<CArray<u8, 2>, 4>> =
-    Table((&raw const crate::data::pokemon_animation::sVerticalShakeData).cast());
+    Table::of(&crate::data::pokemon_animation::sVerticalShakeData);
 static sYellowFlashData: Table<CArray<CArray<u8, 2>, 14>> =
-    Table((&raw const crate::data::pokemon_animation::sYellowFlashData).cast());
+    Table::of(&crate::data::pokemon_animation::sYellowFlashData);
 static sZigzagData: Table<CArray<CArray<i8, 3>, 10>> =
-    Table((&raw const crate::data::pokemon_animation::sZigzagData).cast());
+    Table::of(&crate::data::pokemon_animation::sZigzagData);
 
 pub(crate) static sAnims: crate::global::Global<CArray<PokemonAnimData, 4>> =
     crate::global::Global::new(zeroed());
@@ -169,10 +168,11 @@ pub fn GetSpeciesBackAnimSet(species: u16) -> u8 {
     }
 }
 pub(crate) fn Task_HandleMonAnimation(taskId: u8) {
-    let sprite: &crate::global::Global<Sprite> = crate::global::cell(
-        ((task_get(taskId, 1) as i32) << 16 | task_get(taskId, 2) as u16 as i32) as usize
-            as *mut Sprite,
-    );
+    let sprite: &crate::global::Global<Sprite> = crate::global::Link::<u8>::mapped(
+        ((task_get(taskId, 1) as i32) << 16 | task_get(taskId, 2) as u16 as i32) as usize,
+    )
+    .cast::<Sprite>()
+    .r();
     if task_get(taskId, 0) == 0 {
         task_set(taskId, tBattlerId, crate::gl!(sprite.data[0]));
         task_set(taskId, tSpeciesId, crate::gl!(sprite.data[2]));

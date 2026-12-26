@@ -168,7 +168,7 @@ fn ScanlineEffect_SetParams(a0: ScanlineEffectParams) {
 #[inline]
 fn StringCopy<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringCopy(a0 as _, a1.rom().cast()).cast()
 }
@@ -433,45 +433,45 @@ const WIN_SWAP_MENU: u8 = 3;
 const WIN_TEXT_ENTRY: u8 = 1;
 
 static sBgTemplates: Table<CArray<BgTemplate, 4>> =
-    Table((&raw const crate::data::union_room_chat::sBgTemplates).cast());
+    Table::of(&crate::data::union_room_chat::sBgTemplates);
 static sCaseToggleTable: Table<CArray<u8, 256>> =
-    Table((&raw const crate::data::union_room_chat::sCaseToggleTable).cast());
+    Table::of(&crate::data::union_room_chat::sCaseToggleTable);
 static sChatMainFunctions: Table<CArray<Option<fn()>, 10>> =
-    Table((&raw const crate::data::union_room_chat::sChatMainFunctions).cast());
+    Table::of(&crate::data::union_room_chat::sChatMainFunctions);
 static sChatMessagesWindow_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::union_room_chat::sChatMessagesWindow_Pal).cast());
+    Table::of(&crate::data::union_room_chat::sChatMessagesWindow_Pal);
 static sDisplayStdMessages: Table<CArray<MessageWindowInfo, 11>> =
-    Table((&raw const crate::data::union_room_chat::sDisplayStdMessages).cast());
+    Table::of(&crate::data::union_room_chat::sDisplayStdMessages);
 static sDisplaySubtasks: Table<CArray<SubtaskInfo, 21>> =
-    Table((&raw const crate::data::union_room_chat::sDisplaySubtasks).cast());
+    Table::of(&crate::data::union_room_chat::sDisplaySubtasks);
 static sKeyboardPageMaxRow: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::union_room_chat::sKeyboardPageMaxRow).cast());
+    Table::of(&crate::data::union_room_chat::sKeyboardPageMaxRow);
 static sKeyboardPageTitleTexts: Table<CArray<MenuAction, 5>> =
-    Table((&raw const crate::data::union_room_chat::sKeyboardPageTitleTexts).cast());
+    Table::of(&crate::data::union_room_chat::sKeyboardPageTitleTexts);
 static sSpritePalette: Table<SpritePalette> =
-    Table((&raw const crate::data::union_room_chat::sSpritePalette).cast());
+    Table::of(&crate::data::union_room_chat::sSpritePalette);
 static sSpriteSheets: Table<CArray<CompressedSpriteSheet, 5>> =
-    Table((&raw const crate::data::union_room_chat::sSpriteSheets).cast());
+    Table::of(&crate::data::union_room_chat::sSpriteSheets);
 static sSpriteTemplate_KeyboardCursor: Table<SpriteTemplate> =
-    Table((&raw const crate::data::union_room_chat::sSpriteTemplate_KeyboardCursor).cast());
+    Table::of(&crate::data::union_room_chat::sSpriteTemplate_KeyboardCursor);
 static sSpriteTemplate_RButtonIcon: Table<SpriteTemplate> =
-    Table((&raw const crate::data::union_room_chat::sSpriteTemplate_RButtonIcon).cast());
+    Table::of(&crate::data::union_room_chat::sSpriteTemplate_RButtonIcon);
 static sSpriteTemplate_RButtonLabels: Table<SpriteTemplate> =
-    Table((&raw const crate::data::union_room_chat::sSpriteTemplate_RButtonLabels).cast());
+    Table::of(&crate::data::union_room_chat::sSpriteTemplate_RButtonLabels);
 static sSpriteTemplate_TextEntryArrow: Table<SpriteTemplate> =
-    Table((&raw const crate::data::union_room_chat::sSpriteTemplate_TextEntryArrow).cast());
+    Table::of(&crate::data::union_room_chat::sSpriteTemplate_TextEntryArrow);
 static sSpriteTemplate_TextEntryCursor: Table<SpriteTemplate> =
-    Table((&raw const crate::data::union_room_chat::sSpriteTemplate_TextEntryCursor).cast());
+    Table::of(&crate::data::union_room_chat::sSpriteTemplate_TextEntryCursor);
 static sText_Ellipsis: Table<CArray<u8, 2>> =
-    Table((&raw const crate::data::union_room_chat::sText_Ellipsis).cast());
+    Table::of(&crate::data::union_room_chat::sText_Ellipsis);
 static sUnionRoomChatInterfacePal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::union_room_chat::sUnionRoomChatInterfacePal).cast());
+    Table::of(&crate::data::union_room_chat::sUnionRoomChatInterfacePal);
 static sUnionRoomKeyboardText: Table<CArray<CArray<crate::global::Link<u8>, 10>, 3>> =
-    Table((&raw const crate::data::union_room_chat::sUnionRoomKeyboardText).cast());
+    Table::of(&crate::data::union_room_chat::sUnionRoomKeyboardText);
 static sUnusedPalette: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::union_room_chat::sUnusedPalette).cast());
+    Table::of(&crate::data::union_room_chat::sUnusedPalette);
 static sWinTemplates: Table<CArray<WindowTemplate, 5>> =
-    Table((&raw const crate::data::union_room_chat::sWinTemplates).cast());
+    Table::of(&crate::data::union_room_chat::sWinTemplates);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sChat: crate::global::Slot<UnionRoomChat> = crate::global::Slot::new();
@@ -1270,14 +1270,8 @@ fn AppendTextToMessage() {
         );
         *tempStr = 0x00;
         *tempStr.at(1) = EOS;
-        charsStr = unsafe {
-            /* SAFETY: a local, used only in this function. */
-            crate::global::Link::new(buffer.as_mut_ptr())
-        };
-        strLength = StringLength_Multibyte(unsafe {
-            /* SAFETY: a local, which `StringLength_Multibyte` doesn't keep. */
-            crate::global::Link::new(buffer.as_mut_ptr())
-        }) as i32;
+        strLength = StringLength_Multibyte(crate::global::Loan::items(&mut buffer)) as i32;
+        charsStr = crate::global::Loan::items(&mut buffer);
     }
     crate::gl!((sChat.r()).lastBufferCursorPos = crate::gl!((sChat.r()).bufferCursorPos));
     if charsStr.is_null() {

@@ -108,9 +108,9 @@ const LONG_GRASS_FIELD: u8 = 1;
 const LONG_GRASS_NONE: u8 = 0;
 
 static sHyperCutStruct: Table<CArray<HyperCutterUnk, 16>> =
-    Table((&raw const crate::data::fldeff_cut::sHyperCutStruct).cast());
+    Table::of(&crate::data::fldeff_cut::sHyperCutStruct);
 static sSpriteTemplate_CutGrass: Table<SpriteTemplate> =
-    Table((&raw const crate::data::fldeff_cut::sSpriteTemplate_CutGrass).cast());
+    Table::of(&crate::data::fldeff_cut::sSpriteTemplate_CutGrass);
 
 pub(crate) static sCutSquareSide: crate::global::Global<u8> = crate::global::Global::new(0);
 pub(crate) static sTileCountFromPlayer_X: crate::global::Global<u8> = crate::global::Global::new(0);
@@ -267,6 +267,7 @@ pub fn FldEff_UseCutOnGrass() -> u8 {
         9,
         StartCutGrassFieldEffect as *const () as usize as u32 as i16,
     );
+    crate::fldeff_rocksmash::FIELD_MOVE_FUNCS.set(taskId, Some(StartCutGrassFieldEffect));
     IncrementGameStat(GAME_STAT_USED_CUT);
     FALSE
 }
@@ -287,6 +288,7 @@ pub fn FldEff_UseCutOnTree() -> u8 {
         9,
         StartCutTreeFieldEffect as *const () as usize as u32 as i16,
     );
+    crate::fldeff_rocksmash::FIELD_MOVE_FUNCS.set(taskId, Some(StartCutTreeFieldEffect));
     IncrementGameStat(GAME_STAT_USED_CUT);
     FALSE
 }

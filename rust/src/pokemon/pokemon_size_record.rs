@@ -102,7 +102,7 @@ fn ConvertIntToDecimalStringN<'a>(
 #[inline]
 fn StringAppend<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::View<'a, u8>,
+    a1: crate::global::View<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringAppend(a0 as _, a1 as _).cast()
 }
@@ -115,13 +115,9 @@ fn party_mon(index: usize) -> crate::global::Link<u8> {
 
 fn species_name(species: u16) -> crate::global::Rom<u8> {
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            crate::global::Rom::new(
-                (&raw const (*crate::c::view::<u8, _>(&crate::data::data_tables::gSpeciesNames)))
-                    .add(species as usize * POKEMON_NAME_BUFFER),
-            )
-        }
+        crate::global::Link::<u8>::table(&crate::data::data_tables::gSpeciesNames)
+            .add(species as usize * POKEMON_NAME_BUFFER)
+            .rom()
     }
 }
 
@@ -242,17 +238,7 @@ fn mon_size_record_info(species: u16, size_record: crate::global::Loan<'_, u16>)
     let name: crate::global::View<'_, u8> = if record == DEFAULT_MAX_SIZE {
         crate::global::Rom::of(crate::c::view::<u8, _>(&crate::data::strings::gText_Marco))
     } else {
-        {
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                crate::global::Rom::new(
-                    (*(crate::load_save::gSaveBlock2Ptr.as_ptr().cast_const())
-                        .cast::<crate::global::Link<u8>>()
-                        .cast_mut())
-                    .ptr(),
-                )
-            }
-        }
+        crate::save_blocks::save_block2().cast::<u8>().rom()
     };
     let _ = {
         StringCopy(

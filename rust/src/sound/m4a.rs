@@ -48,7 +48,7 @@ pub static gPokemonCryMusicPlayers: crate::global::Global<CArray<MusicPlayerInfo
 pub static gMPlayInfo_BGM: crate::global::Global<MusicPlayerInfo> =
     crate::global::Global::new(zeroed());
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
-pub static gMPlayJumpTable: crate::global::Global<CArray<Option<fn()>, 36>> =
+pub static gMPlayJumpTable: crate::global::Global<CArray<Option<PlyFn>, 36>> =
     crate::global::Global::new(zeroed());
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gCgbChans: crate::global::Global<CArray<CgbChannel, 4>> =
@@ -393,97 +393,15 @@ pub fn MPlayExtender(mut cgbChans: crate::global::Link<CgbChannel>) {
         return;
     }
     crate::gl!(soundInfo.ident += 1);
-    crate::gl!(
-        gMPlayJumpTable[8] = unsafe {
-            /* SAFETY: a pointer of the same size, stored as a number. */
-            core::mem::transmute::<
-                Option<
-                    fn(crate::global::Ref<MusicPlayerInfo>, crate::global::Ref<MusicPlayerTrack>),
-                >,
-                Option<fn()>,
-            >(Some(ply_memacc))
-        }
-    );
-    crate::gl!(
-        gMPlayJumpTable[17] = unsafe {
-            /* SAFETY: a pointer of the same size, stored as a number. */
-            core::mem::transmute::<
-                Option<
-                    fn(crate::global::Ref<MusicPlayerInfo>, crate::global::Ref<MusicPlayerTrack>),
-                >,
-                Option<fn()>,
-            >(Some(ply_lfos))
-        }
-    );
-    crate::gl!(
-        gMPlayJumpTable[19] = unsafe {
-            /* SAFETY: a pointer of the same size, stored as a number. */
-            core::mem::transmute::<
-                Option<
-                    fn(crate::global::Ref<MusicPlayerInfo>, crate::global::Ref<MusicPlayerTrack>),
-                >,
-                Option<fn()>,
-            >(Some(ply_mod))
-        }
-    );
-    crate::gl!(
-        gMPlayJumpTable[28] = unsafe {
-            /* SAFETY: a pointer of the same size, stored as a number. */
-            core::mem::transmute::<
-                Option<
-                    fn(crate::global::Ref<MusicPlayerInfo>, crate::global::Ref<MusicPlayerTrack>),
-                >,
-                Option<fn()>,
-            >(Some(ply_xcmd))
-        }
-    );
-    crate::gl!(
-        gMPlayJumpTable[29] = unsafe {
-            /* SAFETY: a pointer of the same size, stored as a number. */
-            core::mem::transmute::<
-                Option<
-                    fn(crate::global::Ref<MusicPlayerInfo>, crate::global::Ref<MusicPlayerTrack>),
-                >,
-                Option<fn()>,
-            >(Some(ply_endtie))
-        }
-    );
-    crate::gl!(
-        gMPlayJumpTable[30] = unsafe {
-            /* SAFETY: a pointer of the same size, stored as a number. */
-            core::mem::transmute::<Option<fn(u32)>, Option<fn()>>(Some(SampleFreqSet))
-        }
-    );
-    crate::gl!(
-        gMPlayJumpTable[31] = unsafe {
-            /* SAFETY: a pointer of the same size, stored as a number. */
-            core::mem::transmute::<
-                Option<
-                    fn(crate::global::Ref<MusicPlayerInfo>, crate::global::Ref<MusicPlayerTrack>),
-                >,
-                Option<fn()>,
-            >(Some(TrackStop))
-        }
-    );
-    crate::gl!(
-        gMPlayJumpTable[32] = unsafe {
-            /* SAFETY: a pointer of the same size, stored as a number. */
-            core::mem::transmute::<Option<fn(crate::global::Ref<MusicPlayerInfo>)>, Option<fn()>>(
-                Some(FadeOutBody),
-            )
-        }
-    );
-    crate::gl!(
-        gMPlayJumpTable[33] = unsafe {
-            /* SAFETY: a pointer of the same size, stored as a number. */
-            core::mem::transmute::<
-                Option<
-                    fn(crate::global::Ref<MusicPlayerInfo>, crate::global::Ref<MusicPlayerTrack>),
-                >,
-                Option<fn()>,
-            >(Some(TrkVolPitSet))
-        }
-    );
+    crate::gl!(gMPlayJumpTable[8] = Some(ply_memacc));
+    crate::gl!(gMPlayJumpTable[17] = Some(ply_lfos));
+    crate::gl!(gMPlayJumpTable[19] = Some(ply_mod));
+    crate::gl!(gMPlayJumpTable[28] = Some(ply_xcmd));
+    crate::gl!(gMPlayJumpTable[29] = Some(ply_endtie));
+    crate::gl!(gMPlayJumpTable[30] = Some(jump_sample_freq_set));
+    crate::gl!(gMPlayJumpTable[31] = Some(TrackStop));
+    crate::gl!(gMPlayJumpTable[32] = Some(jump_fade_out_body));
+    crate::gl!(gMPlayJumpTable[33] = Some(TrkVolPitSet));
     crate::gl!(soundInfo.cgbChans = cgbChans);
     crate::gl!(soundInfo.CgbSound = Some(CgbSound));
     crate::gl!(soundInfo.CgbOscOff = Some(CgbOscOff));
@@ -514,24 +432,16 @@ pub fn MPlayExtender(mut cgbChans: crate::global::Link<CgbChannel>) {
 /// `MusicPlayerJumpTableCopy`: the BIOS call `swi 0x2A` (unused by the game).
 fn MusicPlayerJumpTableCopy() {
     #[cfg(target_arch = "arm")]
-    unsafe {
-        core::arch::asm!("swi 0x2A", out("r0") _, out("r1") _, out("r2") _, out("r3") _, out("r12") _, out("lr") _)
-    };
+    crate::syscall::MusicPlayerJumpTableCopy();
 }
 
-pub fn ClearChain(x: crate::global::Loan<'_, u8>) {
-    let func: Option<fn()> = crate::gl!(gMPlayJumpTable[34]);
-    (unsafe {
-        /* SAFETY: a pointer of the same size, stored as a number. */
-        core::mem::transmute::<_, fn(*mut c_void)>(func.unwrap_or_else(|| crate::c::missing()))
-    })(x.ptr().cast());
+pub fn ClearChain(x: crate::global::Link<u8>) {
+    // slot 34 of the jump table, which nothing changes
+    crate::m4a_engine::RealClearChain(x);
 }
 pub fn Clear64byte(x: crate::global::Loan<'_, u8>) {
-    let func: Option<fn()> = crate::gl!(gMPlayJumpTable[35]);
-    (unsafe {
-        /* SAFETY: a pointer of the same size, stored as a number. */
-        core::mem::transmute::<_, fn(*mut c_void)>(func.unwrap_or_else(|| crate::c::missing()))
-    })(x.ptr().cast());
+    // slot 35 of the jump table, which nothing changes
+    crate::m4a_engine::SoundMainBTM(x.cast());
 }
 pub fn SoundInit(mut soundInfo: crate::global::Loan<'_, SoundInfo>) {
     (*soundInfo).ident = 0;
@@ -556,10 +466,7 @@ pub fn SoundInit(mut soundInfo: crate::global::Loan<'_, SoundInfo>) {
     );
     crate::global::Link::<u32>::io(67109068_)
         .write_volatile(67109028_usize as *mut u32 as usize as i32 as u32);
-    unsafe {
-        /* SAFETY: a pointer the game made itself, as in C. */
-        *(0x3007FF0_usize as *mut *mut SoundInfo) = soundInfo.ptr()
-    };
+    crate::global::Link::<*mut SoundInfo>::mapped(0x3007FF0_usize as usize).write(soundInfo.ptr());
     {
         {
             let mut tmp: u32 = 0;
@@ -575,14 +482,8 @@ pub fn SoundInit(mut soundInfo: crate::global::Loan<'_, SoundInfo>) {
     (*soundInfo).masterVolume = 15;
     (*soundInfo).plynote = Some(ply_note);
     (*soundInfo).CgbSound = Some(DummyFunc);
-    (*soundInfo).CgbOscOff = unsafe {
-        /* SAFETY: a pointer of the same size, stored as a number. */
-        core::mem::transmute::<Option<fn()>, Option<fn(u8)>>(Some(DummyFunc))
-    };
-    (*soundInfo).MidiKeyToCgbFreq = unsafe {
-        /* SAFETY: a pointer of the same size, stored as a number. */
-        core::mem::transmute::<Option<fn()>, Option<fn(u8, u8, u8) -> u32>>(Some(DummyFunc))
-    };
+    (*soundInfo).CgbOscOff = Some(|_: u8| DummyFunc());
+    (*soundInfo).MidiKeyToCgbFreq = Some(|_: u8, _: u8, _: u8| 0);
     (*soundInfo).ExtVolPit = Some(DummyFunc);
     crate::m4a_engine::MPlayJumpTableCopy(
         crate::global::Loan::to(crate::gl!(&gMPlayJumpTable)).cast(),
@@ -615,16 +516,8 @@ pub fn SampleFreqSet(mut freq: u32) {
         (div_i32(280896, crate::gl!(soundInfo.pcmSamplesPerVBlank)) as u16).wrapping_neg(),
     );
     m4aSoundVSyncOn();
-    while unsafe {
-        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-        (REG_ADDR_VCOUNT as usize as *mut u8).read_volatile()
-    } == 159
-    {}
-    while unsafe {
-        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-        (REG_ADDR_VCOUNT as usize as *mut u8).read_volatile()
-    } != 159
-    {}
+    while crate::global::Link::<u8>::io(REG_ADDR_VCOUNT as usize).read_volatile() == 159 {}
+    while crate::global::Link::<u8>::io(REG_ADDR_VCOUNT as usize).read_volatile() != 159 {}
     crate::global::Link::<u16>::io(67109122_).write_volatile(TIMER_ENABLE);
 }
 pub fn m4aSoundMode(mode: u32) {
@@ -679,14 +572,7 @@ pub fn SoundClear() {
     while i > 0 {
         (*chan.cast::<SoundChannel>()).statusFlags = 0;
         i -= 1;
-        chan = {
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(
-                    ((chan.addr() as i32 as u32 + 64) as usize as *mut c_void).cast(),
-                )
-            }
-        };
+        chan = crate::global::Link::mapped((chan.addr() as i32 as u32 + 64) as usize);
     }
     chan = crate::gl!(soundInfo.cgbChans).cast();
     if !chan.is_null() {
@@ -695,14 +581,7 @@ pub fn SoundClear() {
             crate::gl!(soundInfo.CgbOscOff).unwrap_or_else(|| crate::c::missing())(i as u8);
             (*chan.cast::<CgbChannel>()).statusFlags = 0;
             i += 1;
-            chan = {
-                unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new(
-                        ((chan.addr() as i32 as u32 + 64) as usize as *mut c_void).cast(),
-                    )
-                }
-            };
+            chan = crate::global::Link::mapped((chan.addr() as i32 as u32 + 64) as usize);
         }
     }
     crate::gl!(soundInfo.ident = ID_NUMBER);
@@ -1126,31 +1005,21 @@ pub fn CgbSound() {
     const REG_WAVE_RAM0: crate::global::Link<u32> = crate::global::Link::<u32>::io(0x0400_0090);
 
     {
-        let sound_info = unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            (0x0300_7FF0 as *const *mut u8).read()
-        };
+        let sound_info = crate::m4a_engine::sound_info();
         let c15 = sound_info.wrapping_add(0x0A);
-        if unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            c15.read()
-        } != 0
-        {
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+        if { c15.read() } != 0 {
+            {
                 c15.write(c15.read().wrapping_sub(1))
             };
         } else {
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            {
                 c15.write(14)
             };
         }
 
         let mut ch: i32 = 1;
         // soundInfo->cgbChans is a pointer (to gCgbChans), not the field.
-        let mut chan = unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+        let mut chan = {
             sound_info
                 .add(0x1C)
                 .cast::<crate::global::Link<u8>>()
@@ -1168,47 +1037,46 @@ pub fn CgbSound() {
             }
 
             // 1. hardware channel registers
-            let (nrx0, nrx1, nrx2, nrx3, nrx4): (*mut u8, *mut u8, *mut u8, *mut u8, *mut u8) =
-                match ch {
-                    1 => (
-                        0x0400_0060 as _,
-                        0x0400_0062 as _,
-                        0x0400_0063 as _,
-                        0x0400_0064 as _,
-                        0x0400_0065 as _,
-                    ),
-                    2 => (
-                        0x0400_0061 as _,
-                        0x0400_0068 as _,
-                        0x0400_0069 as _,
-                        0x0400_006C as _,
-                        0x0400_006D as _,
-                    ),
-                    3 => (
-                        0x0400_0070 as _,
-                        0x0400_0072 as _,
-                        0x0400_0073 as _,
-                        0x0400_0074 as _,
-                        0x0400_0075 as _,
-                    ),
-                    _ => (
-                        0x0400_0071 as _,
-                        0x0400_0078 as _,
-                        0x0400_0079 as _,
-                        0x0400_007C as _,
-                        0x0400_007D as _,
-                    ),
-                };
+            let (nrx0, nrx1, nrx2, nrx3, nrx4): (
+                crate::global::Link<u8>,
+                crate::global::Link<u8>,
+                crate::global::Link<u8>,
+                crate::global::Link<u8>,
+                crate::global::Link<u8>,
+            ) = match ch {
+                1 => (
+                    crate::global::Link::io(0x0400_0060),
+                    crate::global::Link::io(0x0400_0062),
+                    crate::global::Link::io(0x0400_0063),
+                    crate::global::Link::io(0x0400_0064),
+                    crate::global::Link::io(0x0400_0065),
+                ),
+                2 => (
+                    crate::global::Link::io(0x0400_0061),
+                    crate::global::Link::io(0x0400_0068),
+                    crate::global::Link::io(0x0400_0069),
+                    crate::global::Link::io(0x0400_006C),
+                    crate::global::Link::io(0x0400_006D),
+                ),
+                3 => (
+                    crate::global::Link::io(0x0400_0070),
+                    crate::global::Link::io(0x0400_0072),
+                    crate::global::Link::io(0x0400_0073),
+                    crate::global::Link::io(0x0400_0074),
+                    crate::global::Link::io(0x0400_0075),
+                ),
+                _ => (
+                    crate::global::Link::io(0x0400_0071),
+                    crate::global::Link::io(0x0400_0078),
+                    crate::global::Link::io(0x0400_0079),
+                    crate::global::Link::io(0x0400_007C),
+                    crate::global::Link::io(0x0400_007D),
+                ),
+            };
             let wr = |p: crate::global::Link<u8>, v: u8| p.write_volatile(v);
 
-            let mut prev_c15: i32 = i32::from(unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                c15.read()
-            });
-            let mut env: i32 = i32::from(unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                nrx2.read_volatile()
-            });
+            let mut prev_c15: i32 = i32::from(c15.read());
+            let mut env: i32 = i32::from(nrx2.read_volatile());
             let mut state = S::Entry;
 
             loop {
@@ -1227,19 +1095,10 @@ pub fn CgbSound() {
                                 let init_env = match ch {
                                     1 | 2 => {
                                         if ch == 1 {
-                                            wr(
-                                                unsafe {
-                                                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                                                    crate::global::Link::new(nrx0)
-                                                },
-                                                get(SWEEP),
-                                            );
+                                            wr(nrx0, get(SWEEP));
                                         }
                                         wr(
-                                            unsafe {
-                                                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                                                crate::global::Link::new(nrx1)
-                                            },
+                                            nrx1,
                                             ((wave.addr() as u32) << 6)
                                                 .wrapping_add(u32::from(get(LENGTH)))
                                                 as u8,
@@ -1252,13 +1111,7 @@ pub fn CgbSound() {
                                             .cast::<crate::global::Link<u32>>()
                                             .read();
                                         if wave != current {
-                                            wr(
-                                                unsafe {
-                                                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                                                    crate::global::Link::new(nrx0)
-                                                },
-                                                0x40,
-                                            );
+                                            wr(nrx0, 0x40);
                                             REG_WAVE_RAM0.write_volatile(wave.read());
                                             REG_WAVE_RAM0.add(1).write_volatile(wave.add(1).read());
                                             REG_WAVE_RAM0.add(2).write_volatile(wave.add(2).read());
@@ -1267,38 +1120,14 @@ pub fn CgbSound() {
                                                 .cast::<crate::global::Link<u32>>()
                                                 .write(wave);
                                         }
-                                        wr(
-                                            unsafe {
-                                                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                                                crate::global::Link::new(nrx0)
-                                            },
-                                            0,
-                                        );
-                                        wr(
-                                            unsafe {
-                                                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                                                crate::global::Link::new(nrx1)
-                                            },
-                                            get(LENGTH),
-                                        );
+                                        wr(nrx0, 0);
+                                        wr(nrx1, get(LENGTH));
                                         set(N4, if get(LENGTH) != 0 { 0xC0 } else { 0x80 });
                                         false
                                     }
                                     _ => {
-                                        wr(
-                                            unsafe {
-                                                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                                                crate::global::Link::new(nrx1)
-                                            },
-                                            get(LENGTH),
-                                        );
-                                        wr(
-                                            unsafe {
-                                                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                                                crate::global::Link::new(nrx3)
-                                            },
-                                            ((wave.addr() as u32) << 3) as u8,
-                                        );
+                                        wr(nrx1, get(LENGTH));
+                                        wr(nrx3, ((wave.addr() as u32) << 3) as u8);
                                         true
                                     }
                                 };
@@ -1455,104 +1284,39 @@ pub fn CgbSound() {
                                 }
                             }
                             if ch != 4 {
-                                wr(
-                                    unsafe {
-                                        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                                        crate::global::Link::new(nrx3)
-                                    },
-                                    freq.read() as u8,
-                                );
+                                wr(nrx3, freq.read() as u8);
                             } else {
-                                wr(
-                                    unsafe {
-                                        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                                        crate::global::Link::new(nrx3)
-                                    },
-                                    (unsafe {
-                                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                                        nrx3.read_volatile()
-                                    } & 0x08)
-                                        | freq.read() as u8,
-                                );
+                                wr(nrx3, ({ nrx3.read_volatile() } & 0x08) | freq.read() as u8);
                             }
                             set(
                                 N4,
                                 (get(N4) & 0xC0).wrapping_add(c.add(FREQUENCY + 1).read()),
                             );
-                            wr(
-                                unsafe {
-                                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                                    crate::global::Link::new(nrx4)
-                                },
-                                get(N4),
-                            );
+                            wr(nrx4, get(N4));
                         }
                         // 4. envelope and volume
                         if get(MODIFY) & MO_VOL != 0 {
                             let nr51 = REG_NR51.read_volatile();
                             wr(REG_NR51, (nr51 & !get(PAN_MASK)) | get(PAN));
                             if ch == 3 {
-                                let table = (&raw const (*crate::c::view::<CArray<u8, 0>, _>(
+                                let table = crate::global::Rom::<u8>::table(
                                     &crate::data::m4a_tables::gCgb3Vol,
-                                )))
-                                    .cast::<u8>();
-                                wr(
-                                    unsafe {
-                                        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                                        crate::global::Link::new(nrx2)
-                                    },
-                                    unsafe {
-                                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                                        table.add(usize::from(get(ENV_VOLUME))).read()
-                                    },
                                 );
+                                wr(nrx2, table.at(get(ENV_VOLUME)).read());
                                 if get(N4) & 0x80 != 0 {
-                                    wr(
-                                        unsafe {
-                                            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                                            crate::global::Link::new(nrx0)
-                                        },
-                                        0x80,
-                                    );
-                                    wr(
-                                        unsafe {
-                                            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                                            crate::global::Link::new(nrx4)
-                                        },
-                                        get(N4),
-                                    );
+                                    wr(nrx0, 0x80);
+                                    wr(nrx4, get(N4));
                                     set(N4, get(N4) & 0x7F);
                                 }
                             } else {
                                 let env_mask = 0xF;
                                 wr(
-                                    unsafe {
-                                        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                                        crate::global::Link::new(nrx2)
-                                    },
+                                    nrx2,
                                     ((env & env_mask) + (i32::from(get(ENV_VOLUME)) << 4)) as u8,
                                 );
-                                wr(
-                                    unsafe {
-                                        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                                        crate::global::Link::new(nrx4)
-                                    },
-                                    get(N4) | 0x80,
-                                );
-                                if ch == 1
-                                    && unsafe {
-                                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                                        nrx0.read_volatile()
-                                    } & 0x08
-                                        == 0
-                                {
-                                    wr(
-                                        unsafe {
-                                            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                                            crate::global::Link::new(nrx4)
-                                        },
-                                        get(N4) | 0x80,
-                                    );
+                                wr(nrx4, get(N4) | 0x80);
+                                if ch == 1 && { nrx0.read_volatile() } & 0x08 == 0 {
+                                    wr(nrx4, get(N4) | 0x80);
                                 }
                             }
                         }
@@ -1852,13 +1616,7 @@ pub fn ply_memacc(
                 }
             }
         }
-        (unsafe {
-            /* SAFETY: a pointer of the same size, stored as a number. */
-            core::mem::transmute::<
-                _,
-                fn(crate::global::Ref<MusicPlayerInfo>, crate::global::Ref<MusicPlayerTrack>),
-            >(crate::gl!(gMPlayJumpTable[1]).unwrap_or_else(|| crate::c::missing()))
-        })(mplayInfo, track);
+        (crate::gl!(gMPlayJumpTable[1]).unwrap_or_else(|| crate::c::missing()))(mplayInfo, track);
         return;
     }
     crate::gl!(track.cmdPtr = crate::gl!(track.cmdPtr).at(4));
@@ -1879,13 +1637,7 @@ pub fn ply_xxx(
     mplayInfo: crate::global::Ref<MusicPlayerInfo>,
     track: crate::global::Ref<MusicPlayerTrack>,
 ) {
-    (unsafe {
-        /* SAFETY: a pointer of the same size, stored as a number. */
-        core::mem::transmute::<
-            _,
-            fn(crate::global::Ref<MusicPlayerInfo>, crate::global::Ref<MusicPlayerTrack>),
-        >(crate::gl!(gMPlayJumpTable[0]).unwrap_or_else(|| crate::c::missing()))
-    })(mplayInfo, track);
+    (crate::gl!(gMPlayJumpTable[0]).unwrap_or_else(|| crate::c::missing()))(mplayInfo, track);
 }
 pub fn ply_xwave(
     mplayInfo: &crate::global::Global<MusicPlayerInfo>,
@@ -1916,12 +1668,7 @@ pub fn ply_xwave(
         wav &= 0xffffff;
         wav |= byte;
     }
-    crate::gl!(
-        track.tone.wav = unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(wav as usize as *mut WaveData)
-        }
-    );
+    crate::gl!(track.tone.wav = crate::global::Link::<u8>::mapped(wav as usize).cast());
     crate::gl!(track.cmdPtr = crate::gl!(track.cmdPtr).at(4));
 }
 pub fn ply_xtype(
@@ -2151,4 +1898,22 @@ pub fn SetPokemonCryStereo(val: u32) {
 }
 pub fn SetPokemonCryPriority(val: u8) {
     crate::gl!(gPokemonCrySong.priority = val);
+}
+
+/// A command of a song: every slot of the jump table is called with these two.
+pub type PlyFn = fn(crate::global::Ref<MusicPlayerInfo>, crate::global::Ref<MusicPlayerTrack>);
+
+/// `SampleFreqSet` in the jump table, where C put it without a cast to the
+/// table's type: the first register is the frequency.
+fn jump_sample_freq_set(
+    freq: crate::global::Ref<MusicPlayerInfo>,
+    _: crate::global::Ref<MusicPlayerTrack>,
+) {
+    SampleFreqSet(freq.as_ptr() as usize as u32);
+}
+fn jump_fade_out_body(
+    mplayInfo: crate::global::Ref<MusicPlayerInfo>,
+    _: crate::global::Ref<MusicPlayerTrack>,
+) {
+    FadeOutBody(mplayInfo);
 }

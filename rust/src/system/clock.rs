@@ -35,9 +35,9 @@ fn SetMainCallback2(a0: fn()) {
 /// The local time, freshly read from the clock.
 fn local_time() -> Time {
     // SAFETY: the RTC code is the only writer of gLocalTime.
-    unsafe {
+    {
         RtcCalcLocalTime();
-        *(crate::gl!(&raw gLocalTime).cast_const())
+        *crate::global::Loan::to(crate::gl!(&gLocalTime))
     }
 }
 
@@ -98,11 +98,11 @@ fn update_per_minute(now: &Time) {
         seconds: 0,
     };
     // SAFETY: three valid times.
-    unsafe {
+    {
         CalcTimeDifference(
-            crate::global::cell(&mut difference),
-            crate::global::Rom::new(&last_update),
-            crate::global::Rom::new(now),
+            crate::global::Loan::of(&mut difference).r(),
+            crate::global::View::lent(&last_update),
+            crate::global::View::lent(now),
         )
     };
     let minutes = total_minutes(&difference);

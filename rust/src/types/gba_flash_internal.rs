@@ -43,7 +43,7 @@ pub struct FlashSetupInfo {
     pub programFlashSector: Option<fn(u16, crate::global::Loan<'_, u8>) -> u16>,
     pub eraseFlashChip: Option<fn() -> u16>,
     pub eraseFlashSector: Option<fn(u16) -> u16>,
-    pub WaitForFlashWrite: Option<fn(u8, *mut u8, u8) -> u16>,
+    pub WaitForFlashWrite: Option<fn(u8, crate::global::Loan<'_, u8>, u8) -> u16>,
     pub maxTime: crate::global::Link<u16>,
     pub r#type: FlashType,
 }
@@ -104,3 +104,11 @@ const _: () = {
     assert!(offset_of!(FlashType_ids_separate, makerId) == 0);
     assert!(offset_of!(FlashType_ids_separate, deviceId) == 1);
 };
+
+impl FlashType_ids {
+    pub fn joined(&self) -> u16 {
+        *crate::c::member(self)
+    }
+}
+// SAFETY: a member, plain data.
+unsafe impl crate::c::Member<u16> for FlashType_ids {}

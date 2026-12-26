@@ -75,21 +75,20 @@ const SELECTION_CANCEL: i8 = 5;
 const SELECTION_OK: i8 = 4;
 
 static sAnims_MarkingCombo: Table<CArray<crate::global::Rom<AnimCmd>, 16>> =
-    Table((&raw const crate::data::mon_markings::sAnims_MarkingCombo).cast());
+    Table::of(&crate::data::mon_markings::sAnims_MarkingCombo);
 static sAnims_MenuSprite: Table<CArray<crate::global::Rom<AnimCmd>, 10>> =
-    Table((&raw const crate::data::mon_markings::sAnims_MenuSprite).cast());
+    Table::of(&crate::data::mon_markings::sAnims_MenuSprite);
 static sAnims_MenuWindow: Table<CArray<crate::global::Rom<AnimCmd>, 2>> =
-    Table((&raw const crate::data::mon_markings::sAnims_MenuWindow).cast());
+    Table::of(&crate::data::mon_markings::sAnims_MenuWindow);
 static sMonMarkings_Gfx: Table<CArray<u8, 2048>> =
-    Table((&raw const crate::data::mon_markings::sMonMarkings_Gfx).cast());
+    Table::of(&crate::data::mon_markings::sMonMarkings_Gfx);
 static sMonMarkings_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::mon_markings::sMonMarkings_Pal).cast());
-static sOamData_8x8: Table<OamData> =
-    Table((&raw const crate::data::mon_markings::sOamData_8x8).cast());
+    Table::of(&crate::data::mon_markings::sMonMarkings_Pal);
+static sOamData_8x8: Table<OamData> = Table::of(&crate::data::mon_markings::sOamData_8x8);
 static sOamData_MarkingCombo: Table<OamData> =
-    Table((&raw const crate::data::mon_markings::sOamData_MarkingCombo).cast());
+    Table::of(&crate::data::mon_markings::sOamData_MarkingCombo);
 static sOamData_MenuWindow: Table<OamData> =
-    Table((&raw const crate::data::mon_markings::sOamData_MenuWindow).cast());
+    Table::of(&crate::data::mon_markings::sOamData_MenuWindow);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sMenu: crate::global::Slot<MonMarkingsMenu> = crate::global::Slot::new();

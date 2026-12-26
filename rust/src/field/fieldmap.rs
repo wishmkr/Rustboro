@@ -100,7 +100,7 @@ const _: () = {
 };
 
 static sDummyConnectionFlags: Table<ConnectionFlags> =
-    Table((&raw const crate::data::fieldmap::sDummyConnectionFlags).cast());
+    Table::of(&crate::data::fieldmap::sDummyConnectionFlags);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sBackupMapData: crate::global::Global<Aligned<CArray<u16, 10240>>> =
@@ -1011,37 +1011,19 @@ fn CopyTilesetToVramUsingHeap(
 }
 fn ApplyGlobalTintToPaletteEntries(offset: u16, size: u16) {}
 fn ApplyGlobalTintToPaletteSlot(slot: u8, count: u8) {}
-fn LoadTilesetPalette(mut tileset: crate::global::Loan<'_, Tileset>, destOffset: u16, size: u16) {
+fn LoadTilesetPalette(tileset: crate::global::Loan<'_, Tileset>, destOffset: u16, size: u16) {
     let mut black: u16 = 0;
     if !tileset.is_null() {
         if (*tileset).isSecondary == FALSE {
             LoadPalette(crate::global::Loan::of(&mut black).cast(), destOffset, 2);
             LoadPalette(
-                {
-                    unsafe {
-                        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                        crate::global::Link::new(
-                            ((*(*tileset).palettes).as_mut_ptr().at(1) as *mut c_void).cast(),
-                        )
-                    }
-                },
+                (*tileset).palettes.cast::<u16>().at(1).cast(),
                 destOffset + 1,
                 size - 2,
             );
             ApplyGlobalTintToPaletteEntries(destOffset + 1, ((size as u32 - 2) >> 1) as u16);
         } else if (*tileset).isSecondary == TRUE {
-            LoadPalette(
-                {
-                    unsafe {
-                        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                        crate::global::Link::new(
-                            ((*(*tileset).palettes.at(6)).as_mut_ptr() as *mut c_void).cast(),
-                        )
-                    }
-                },
-                destOffset,
-                size,
-            );
+            LoadPalette((*tileset).palettes.at(6).cast(), destOffset, size);
             ApplyGlobalTintToPaletteEntries(destOffset, size >> 1);
         } else {
             LoadCompressedPalette((*tileset).palettes.cast(), destOffset, size);

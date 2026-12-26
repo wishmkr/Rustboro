@@ -304,35 +304,35 @@ const _: () = {
 };
 
 static sArrowCursor_Gfx: Table<CArray<u32, 17>> =
-    Table((&raw const crate::data::list_menu::sArrowCursor_Gfx).cast());
+    Table::of(&crate::data::list_menu::sArrowCursor_Gfx);
 static sOutlineCursor_Gfx: Table<CArray<u32, 16>> =
-    Table((&raw const crate::data::list_menu::sOutlineCursor_Gfx).cast());
+    Table::of(&crate::data::list_menu::sOutlineCursor_Gfx);
 static sRedInterface_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::list_menu::sRedInterface_Pal).cast());
+    Table::of(&crate::data::list_menu::sRedInterface_Pal);
 static sScrollIndicatorTemplates: Table<CArray<sScrollIndicatorTemplates_0_t, 4>> =
-    Table((&raw const crate::data::list_menu::sScrollIndicatorTemplates).cast());
+    Table::of(&crate::data::list_menu::sScrollIndicatorTemplates);
 static sScrollIndicator_Gfx: Table<CArray<u32, 28>> =
-    Table((&raw const crate::data::list_menu::sScrollIndicator_Gfx).cast());
+    Table::of(&crate::data::list_menu::sScrollIndicator_Gfx);
 static sSpriteTemplate_RedArrowCursor: Table<SpriteTemplate> =
-    Table((&raw const crate::data::list_menu::sSpriteTemplate_RedArrowCursor).cast());
+    Table::of(&crate::data::list_menu::sSpriteTemplate_RedArrowCursor);
 static sSpriteTemplate_ScrollArrowIndicator: Table<SpriteTemplate> =
-    Table((&raw const crate::data::list_menu::sSpriteTemplate_ScrollArrowIndicator).cast());
+    Table::of(&crate::data::list_menu::sSpriteTemplate_ScrollArrowIndicator);
 static sSubsprite_RedOutline1: Table<Subsprite> =
-    Table((&raw const crate::data::list_menu::sSubsprite_RedOutline1).cast());
+    Table::of(&crate::data::list_menu::sSubsprite_RedOutline1);
 static sSubsprite_RedOutline2: Table<Subsprite> =
-    Table((&raw const crate::data::list_menu::sSubsprite_RedOutline2).cast());
+    Table::of(&crate::data::list_menu::sSubsprite_RedOutline2);
 static sSubsprite_RedOutline3: Table<Subsprite> =
-    Table((&raw const crate::data::list_menu::sSubsprite_RedOutline3).cast());
+    Table::of(&crate::data::list_menu::sSubsprite_RedOutline3);
 static sSubsprite_RedOutline4: Table<Subsprite> =
-    Table((&raw const crate::data::list_menu::sSubsprite_RedOutline4).cast());
+    Table::of(&crate::data::list_menu::sSubsprite_RedOutline4);
 static sSubsprite_RedOutline5: Table<Subsprite> =
-    Table((&raw const crate::data::list_menu::sSubsprite_RedOutline5).cast());
+    Table::of(&crate::data::list_menu::sSubsprite_RedOutline5);
 static sSubsprite_RedOutline6: Table<Subsprite> =
-    Table((&raw const crate::data::list_menu::sSubsprite_RedOutline6).cast());
+    Table::of(&crate::data::list_menu::sSubsprite_RedOutline6);
 static sSubsprite_RedOutline7: Table<Subsprite> =
-    Table((&raw const crate::data::list_menu::sSubsprite_RedOutline7).cast());
+    Table::of(&crate::data::list_menu::sSubsprite_RedOutline7);
 static sSubsprite_RedOutline8: Table<Subsprite> =
-    Table((&raw const crate::data::list_menu::sSubsprite_RedOutline8).cast());
+    Table::of(&crate::data::list_menu::sSubsprite_RedOutline8);
 
 pub(crate) static sMysteryGiftLinkMenu: crate::global::Global<sMysteryGiftLinkMenu_t> =
     crate::global::Global::new(zeroed());
@@ -596,10 +596,10 @@ pub fn ListMenuTestInput(
     list.unk_1C = 0;
     list.unk_1D = 0;
     if keys == DPAD_UP as u16 {
-        ListMenuChangeSelection(crate::global::cell(&raw mut list), FALSE, 1, FALSE);
+        ListMenuChangeSelection(crate::global::lend(&mut list), FALSE, 1, FALSE);
     }
     if keys == DPAD_DOWN as u16 {
-        ListMenuChangeSelection(crate::global::cell(&raw mut list), FALSE, 1, 1);
+        ListMenuChangeSelection(crate::global::lend(&mut list), FALSE, 1, 1);
     }
     if !newScrollOffset.is_null() {
         *newScrollOffset = list.scrollOffset;
@@ -1001,7 +1001,7 @@ fn ListMenuScroll(list: &crate::global::Global<ListMenu>, count: u8, movingDown:
     }
 }
 fn ListMenuChangeSelection(
-    list: crate::global::Ref<ListMenu>,
+    list: &crate::global::Global<ListMenu>,
     updateCursorAndCallCallback: u8,
     count: u8,
     movingDown: u8,
@@ -1050,7 +1050,7 @@ fn ListMenuChangeSelection(
     }
     FALSE
 }
-fn ListMenuCallSelectionChangedCallback(list: crate::global::Ref<ListMenu>, onInit: u8) {
+fn ListMenuCallSelectionChangedCallback(list: &crate::global::Global<ListMenu>, onInit: u8) {
     if crate::gl!(list.template.moveCursorFunc).is_some() {
         crate::gl!(list.template.moveCursorFunc).unwrap_or_else(|| crate::c::missing())(
             crate::gl!(
@@ -1084,10 +1084,7 @@ pub fn ListMenuGetTemplateField(taskId: u8, field: u8) -> i32 {
         crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0])).seen();
     match field {
         LISTFIELD_MOVECURSORFUNC | LISTFIELD_MOVECURSORFUNC2 => {
-            return unsafe {
-                /* SAFETY: a pointer of the same size, stored as a number. */
-                core::mem::transmute::<_, usize>(crate::gl!(data.template.moveCursorFunc))
-            } as i32;
+            return crate::gl!(data.template.moveCursorFunc).map_or(0, |f| f as usize) as i32;
         }
         LISTFIELD_TOTALITEMS => {
             return crate::gl!(data.template.totalItems) as i32;
@@ -1147,16 +1144,8 @@ pub fn ListMenuSetTemplateField(taskId: u8, field: u8, value: i32) {
     let data: &crate::global::Global<ListMenu> =
         crate::global::Loan::to(crate::gl!(&gTasks[taskId].data)).seen();
     match field {
-        LISTFIELD_MOVECURSORFUNC | LISTFIELD_MOVECURSORFUNC2 => {
-            crate::gl!(
-                data.template.moveCursorFunc = unsafe {
-                    /* SAFETY: a pointer of the same size, stored as a number. */
-                    core::mem::transmute::<_, Option<fn(i32, u8, crate::global::Ref<ListMenu>)>>(
-                        value as usize as *mut c_void,
-                    )
-                }
-            );
-        }
+        // C takes a function here, as a number; nothing passes one.
+        LISTFIELD_MOVECURSORFUNC | LISTFIELD_MOVECURSORFUNC2 => {}
         LISTFIELD_TOTALITEMS => {
             crate::gl!(data.template.totalItems = value as u16);
         }

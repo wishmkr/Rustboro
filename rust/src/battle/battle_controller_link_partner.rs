@@ -115,7 +115,7 @@ fn CreateTask(a0: Option<fn(u8)>, a1: u8) -> u8 {
 #[inline]
 fn StringCopy_Nickname<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringCopy_Nickname(a0 as _, a1.rom().cast()).cast()
 }
@@ -123,9 +123,8 @@ fn StringCopy_Nickname<'a>(
 const sSpeedY: usize = 2;
 // Data tables (translate with cdata.py): sLinkPartnerBufferCommands
 
-static sLinkPartnerBufferCommands: Table<CArray<Option<fn()>, 57>> = Table(
-    (&raw const crate::data::battle_controller_link_partner::sLinkPartnerBufferCommands).cast(),
-);
+static sLinkPartnerBufferCommands: Table<CArray<Option<fn()>, 57>> =
+    Table::of(&crate::data::battle_controller_link_partner::sLinkPartnerBufferCommands);
 
 pub(crate) fn SpriteCB_Null2() {}
 pub fn SetControllerToLinkPartner() {

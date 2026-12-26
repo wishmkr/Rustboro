@@ -167,6 +167,13 @@ fn ScriptReadHalfword(a0: crate::global::Ref<ScriptContext>) -> u16 {
 fn ScriptReadWord(a0: crate::global::Ref<ScriptContext>) -> u32 {
     crate::script::ScriptReadWord(crate::global::Loan::to(a0).cast())
 }
+/// The command's next operand, the address of a function.
+#[inline]
+fn ScriptReadCode<F: Copy>(ctx: crate::global::Ref<ScriptContext>) -> F {
+    let script = crate::gl!(ctx.scriptPtr).rom().cast::<crate::global::Op>();
+    ScriptReadWord(ctx);
+    script.code(0)
+}
 /// The command's next operand, the address of what it works on.
 #[inline]
 fn ScriptReadLink<T: crate::c::AnyBits>(
@@ -174,7 +181,7 @@ fn ScriptReadLink<T: crate::c::AnyBits>(
 ) -> crate::global::Link<T> {
     // SAFETY: as for `Script`: where a command expects an address, the
     // game's scripts have one of a script, a text or a variable.
-    unsafe { crate::global::Link::new(ScriptReadWord(ctx) as usize as *mut T) }
+    crate::global::Link::<T>::mapped((ScriptReadWord(ctx)) as usize)
 }
 /// `ScriptReturn` with this module's view of its types.
 #[inline]
@@ -194,9 +201,9 @@ fn StopScript(a0: crate::global::Link<ScriptContext>) {
 // Data tables (translate with cdata.py): gNullScriptPtr sScriptConditionTable sScriptStringVars
 
 static sScriptConditionTable: Table<CArray<CArray<u8, 3>, 6>> =
-    Table((&raw const crate::data::scrcmd::sScriptConditionTable).cast());
+    Table::of(&crate::data::scrcmd::sScriptConditionTable);
 static sScriptStringVars: Table<CArray<crate::global::Link<u8>, 3>> =
-    Table((&raw const crate::data::scrcmd::sScriptStringVars).cast());
+    Table::of(&crate::data::scrcmd::sScriptStringVars);
 
 #[unsafe(no_mangle)]
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
@@ -226,7 +233,7 @@ use crate::string_util::gStringVar4;
 
 /// `gStdStrings`: texts, whose addresses the data file keeps as plain pointers.
 pub(crate) static gStdStrings: crate::c::Table<crate::c::CArray<crate::global::Link<u8>, 30>> =
-    crate::c::Table((&raw const crate::data::script_menu::gStdStrings).cast());
+    crate::c::Table::of(&crate::data::script_menu::gStdStrings);
 /// `AddTextPrinterParameterized` with this module's view of its types.
 #[inline]
 fn AddTextPrinterParameterized(
@@ -261,10 +268,7 @@ pub fn ScrCmd_end(ctx: crate::global::Ref<ScriptContext>) -> u8 {
 }
 #[unsafe(no_mangle)]
 pub fn ScrCmd_gotonative(ctx: crate::global::Ref<ScriptContext>) -> u8 {
-    let addr: Option<fn() -> u8> = unsafe {
-        /* SAFETY: a pointer of the same size, stored as a number. */
-        core::mem::transmute::<usize, Option<fn() -> u8>>(ScriptReadWord(ctx) as usize)
-    };
+    let addr: Option<fn() -> u8> = ScriptReadCode(ctx);
     SetupNativeScript(crate::global::Loan::to(ctx), addr);
     TRUE
 }
@@ -285,10 +289,7 @@ pub fn ScrCmd_specialvar(ctx: crate::global::Ref<ScriptContext>) -> u8 {
 }
 #[unsafe(no_mangle)]
 pub fn ScrCmd_callnative(ctx: crate::global::Ref<ScriptContext>) -> u8 {
-    let func: Option<fn()> = unsafe {
-        /* SAFETY: a pointer of the same size, stored as a number. */
-        core::mem::transmute::<usize, Option<fn()>>(ScriptReadWord(ctx) as usize)
-    };
+    let func: Option<fn()> = ScriptReadCode(ctx);
     func.unwrap_or_else(|| crate::c::missing())();
     FALSE
 }
@@ -350,19 +351,19 @@ pub fn ScrCmd_setvaddress(ctx: crate::global::Ref<ScriptContext>) -> u8 {
 #[unsafe(no_mangle)]
 pub fn ScrCmd_vgoto(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let addr: u32 = ScriptReadWord(ctx);
-    ScriptJump(ctx, unsafe {
-        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-        crate::global::Link::new((addr - sAddressOffset.get()) as usize as *mut u8)
-    });
+    ScriptJump(
+        ctx,
+        crate::global::Link::<u8>::mapped((addr - sAddressOffset.get()) as usize),
+    );
     FALSE
 }
 #[unsafe(no_mangle)]
 pub fn ScrCmd_vcall(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let addr: u32 = ScriptReadWord(ctx);
-    ScriptCall(ctx, unsafe {
-        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-        crate::global::Link::new((addr - sAddressOffset.get()) as usize as *mut u8)
-    });
+    ScriptCall(
+        ctx,
+        crate::global::Link::<u8>::mapped((addr - sAddressOffset.get()) as usize),
+    );
     FALSE
 }
 #[unsafe(no_mangle)]
@@ -372,10 +373,8 @@ pub fn ScrCmd_vgoto_if(ctx: crate::global::Ref<ScriptContext>) -> u8 {
         crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     }) as i32;
-    let ptr: crate::global::Loan<'_, u8> = unsafe {
-        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-        crate::global::Link::new((ScriptReadWord(ctx) - sAddressOffset.get()) as usize as *mut u8)
-    };
+    let ptr: crate::global::Loan<'_, u8> =
+        crate::global::Link::<u8>::mapped((ScriptReadWord(ctx) - sAddressOffset.get()) as usize);
     if sScriptConditionTable[condition][crate::gl!(ctx.comparisonResult)] == 1 {
         ScriptJump(ctx, ptr);
     }
@@ -388,10 +387,8 @@ pub fn ScrCmd_vcall_if(ctx: crate::global::Ref<ScriptContext>) -> u8 {
         crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     }) as i32;
-    let ptr: crate::global::Loan<'_, u8> = unsafe {
-        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-        crate::global::Link::new((ScriptReadWord(ctx) - sAddressOffset.get()) as usize as *mut u8)
-    };
+    let ptr: crate::global::Loan<'_, u8> =
+        crate::global::Link::<u8>::mapped((ScriptReadWord(ctx) - sAddressOffset.get()) as usize);
     if sScriptConditionTable[condition][crate::gl!(ctx.comparisonResult)] == 1 {
         ScriptCall(ctx, ptr);
     }
@@ -404,13 +401,10 @@ pub fn ScrCmd_gotostd(ctx: crate::global::Ref<ScriptContext>) -> u8 {
         crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
-    let ptr: crate::global::Loan<'_, crate::global::Link<u8>> = unsafe {
-        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-        crate::global::Link::<crate::global::Link<u8>>::new(
-            crate::asmdata::gStdScripts.cast_mut().cast(),
-        )
-        .at(index)
-    };
+    let ptr: crate::global::Loan<'_, crate::global::Link<u8>> = crate::label!(gStdScripts)
+        .link()
+        .cast::<crate::global::Link<u8>>()
+        .at(index);
     if ptr.ptr() < crate::asmdata::gStdScripts_End.cast_mut().cast() {
         ScriptJump(ctx, *ptr);
     }
@@ -423,13 +417,10 @@ pub fn ScrCmd_callstd(ctx: crate::global::Ref<ScriptContext>) -> u8 {
         crate::gl!(ctx.scriptPtr = crate::gl!(ctx.scriptPtr).at(1));
         t2
     });
-    let ptr: crate::global::Loan<'_, crate::global::Link<u8>> = unsafe {
-        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-        crate::global::Link::<crate::global::Link<u8>>::new(
-            crate::asmdata::gStdScripts.cast_mut().cast(),
-        )
-        .at(index)
-    };
+    let ptr: crate::global::Loan<'_, crate::global::Link<u8>> = crate::label!(gStdScripts)
+        .link()
+        .cast::<crate::global::Link<u8>>()
+        .at(index);
     if ptr.ptr() < crate::asmdata::gStdScripts_End.cast_mut().cast() {
         ScriptCall(ctx, *ptr);
     }
@@ -448,13 +439,10 @@ pub fn ScrCmd_gotostd_if(ctx: crate::global::Ref<ScriptContext>) -> u8 {
         t4
     });
     if sScriptConditionTable[condition][crate::gl!(ctx.comparisonResult)] == 1 {
-        let ptr: crate::global::Loan<'_, crate::global::Link<u8>> = unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::<crate::global::Link<u8>>::new(
-                crate::asmdata::gStdScripts.cast_mut().cast(),
-            )
-            .at(index)
-        };
+        let ptr: crate::global::Loan<'_, crate::global::Link<u8>> = crate::label!(gStdScripts)
+            .link()
+            .cast::<crate::global::Link<u8>>()
+            .at(index);
         if ptr.ptr() < crate::asmdata::gStdScripts_End.cast_mut().cast() {
             ScriptJump(ctx, *ptr);
         }
@@ -474,13 +462,10 @@ pub fn ScrCmd_callstd_if(ctx: crate::global::Ref<ScriptContext>) -> u8 {
         t4
     });
     if sScriptConditionTable[condition][crate::gl!(ctx.comparisonResult)] == 1 {
-        let ptr: crate::global::Loan<'_, crate::global::Link<u8>> = unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::<crate::global::Link<u8>>::new(
-                crate::asmdata::gStdScripts.cast_mut().cast(),
-            )
-            .at(index)
-        };
+        let ptr: crate::global::Loan<'_, crate::global::Link<u8>> = crate::label!(gStdScripts)
+            .link()
+            .cast::<crate::global::Link<u8>>()
+            .at(index);
         if ptr.ptr() < crate::asmdata::gStdScripts_End.cast_mut().cast() {
             ScriptCall(ctx, *ptr);
         }
@@ -1735,10 +1720,7 @@ pub fn ScrCmd_release(ctx: &crate::global::Global<ScriptContext>) -> u8 {
 pub fn ScrCmd_message(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let mut msg: crate::global::Loan<'_, u8> = ScriptReadLink::<u8>(ctx);
     if msg.is_null() {
-        msg = unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(crate::gl!(ctx.data[0]) as usize as *mut u8)
-        };
+        msg = crate::global::Link::<u8>::mapped((crate::gl!(ctx.data[0])) as usize);
     }
     ShowFieldMessage(msg.rom());
     FALSE
@@ -1747,10 +1729,7 @@ pub fn ScrCmd_message(ctx: crate::global::Ref<ScriptContext>) -> u8 {
 pub fn ScrCmd_pokenavcall(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let mut msg: crate::global::Loan<'_, u8> = ScriptReadLink::<u8>(ctx);
     if msg.is_null() {
-        msg = unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(crate::gl!(ctx.data[0]) as usize as *mut u8)
-        };
+        msg = crate::global::Link::<u8>::mapped((crate::gl!(ctx.data[0])) as usize);
     }
     ShowPokenavFieldMessage(msg.rom());
     FALSE
@@ -1759,10 +1738,7 @@ pub fn ScrCmd_pokenavcall(ctx: crate::global::Ref<ScriptContext>) -> u8 {
 pub fn ScrCmd_messageautoscroll(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let mut msg: crate::global::Loan<'_, u8> = ScriptReadLink::<u8>(ctx);
     if msg.is_null() {
-        msg = unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(crate::gl!(ctx.data[0]) as usize as *mut u8)
-        };
+        msg = crate::global::Link::<u8>::mapped((crate::gl!(ctx.data[0])) as usize);
     }
     (*crate::global::Loan::to(crate::gl!(&@at crate::text::gTextFlags;)).cast::<TextFlags>())
         .set_autoScroll(TRUE);
@@ -1775,10 +1751,7 @@ pub fn ScrCmd_messageautoscroll(ctx: crate::global::Ref<ScriptContext>) -> u8 {
 pub fn ScrCmd_messageinstant(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let mut msg: crate::global::Loan<'_, u8> = ScriptReadLink::<u8>(ctx);
     if msg.is_null() {
-        msg = unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(crate::gl!(ctx.data[0]) as usize as *mut u8)
-        };
+        msg = crate::global::Link::<u8>::mapped((crate::gl!(ctx.data[0])) as usize);
     }
     LoadMessageBoxAndBorderGfx();
     DrawDialogueFrame(0, TRUE);
@@ -2103,10 +2076,9 @@ pub fn ScrCmd_closebraillemessage(ctx: &crate::global::Global<ScriptContext>) ->
 #[unsafe(no_mangle)]
 pub fn ScrCmd_vmessage(ctx: crate::global::Ref<ScriptContext>) -> u8 {
     let msg: u32 = ScriptReadWord(ctx);
-    ShowFieldMessage(unsafe {
-        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-        crate::global::Rom::new((msg - sAddressOffset.get()) as usize as *mut u8)
-    });
+    ShowFieldMessage(
+        crate::global::Link::<u8>::mapped((msg - sAddressOffset.get()) as usize).rom(),
+    );
     FALSE
 }
 #[unsafe(no_mangle)]
@@ -2282,10 +2254,8 @@ pub fn ScrCmd_bufferstring(ctx: crate::global::Ref<ScriptContext>) -> u8 {
 }
 #[unsafe(no_mangle)]
 pub fn ScrCmd_vbuffermessage(ctx: crate::global::Ref<ScriptContext>) -> u8 {
-    let ptr: crate::global::Loan<'_, u8> = unsafe {
-        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-        crate::global::Link::new((ScriptReadWord(ctx) - sAddressOffset.get()) as usize as *mut u8)
-    };
+    let ptr: crate::global::Loan<'_, u8> =
+        crate::global::Link::<u8>::mapped((ScriptReadWord(ctx) - sAddressOffset.get()) as usize);
     StringExpandPlaceholders(
         crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
         ptr.rom(),
@@ -2300,10 +2270,8 @@ pub fn ScrCmd_vbufferstring(ctx: crate::global::Ref<ScriptContext>) -> u8 {
         t2
     });
     let addr: u32 = ScriptReadWord(ctx);
-    let src: crate::global::Loan<'_, u8> = unsafe {
-        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-        crate::global::Link::new((addr - sAddressOffset.get()) as usize as *mut u8)
-    };
+    let src: crate::global::Loan<'_, u8> =
+        crate::global::Link::<u8>::mapped((addr - sAddressOffset.get()) as usize);
     let dest: crate::global::Loan<'_, u8> = sScriptStringVars[stringVarIndex];
     StringCopy(dest, src.rom());
     FALSE

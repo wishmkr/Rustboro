@@ -150,41 +150,42 @@ const _: () = {
 const NUM_LAYOUT_OFFSETS: i32 = 8;
 
 static sBattlePyramidFunctions: Table<CArray<Option<fn()>, 18>> =
-    Table((&raw const crate::data::battle_pyramid::sBattlePyramidFunctions).cast());
+    Table::of(&crate::data::battle_pyramid::sBattlePyramidFunctions);
 static sBorderedSquareIds: Table<CArray<CArray<u8, 4>, 16>> =
-    Table((&raw const crate::data::battle_pyramid::sBorderedSquareIds).cast());
+    Table::of(&crate::data::battle_pyramid::sBorderedSquareIds);
 static sFloorTemplateOffsets: Table<CArray<u8, 7>> =
-    Table((&raw const crate::data::battle_pyramid::sFloorTemplateOffsets).cast());
+    Table::of(&crate::data::battle_pyramid::sFloorTemplateOffsets);
 static sHintTextTypes: Table<CArray<u8, 8>> =
-    Table((&raw const crate::data::battle_pyramid::sHintTextTypes).cast());
+    Table::of(&crate::data::battle_pyramid::sHintTextTypes);
 static sLevel50WildMonPointers: Table<CArray<crate::global::Link<PyramidWildMon>, 20>> =
-    Table((&raw const crate::data::battle_pyramid::sLevel50WildMonPointers).cast());
+    Table::of(&crate::data::battle_pyramid::sLevel50WildMonPointers);
 static sLongStreakRewardItems: Table<CArray<u16, 9>> =
-    Table((&raw const crate::data::battle_pyramid::sLongStreakRewardItems).cast());
+    Table::of(&crate::data::battle_pyramid::sLongStreakRewardItems);
 static sOpenLevelWildMonPointers: Table<CArray<crate::global::Link<PyramidWildMon>, 20>> =
-    Table((&raw const crate::data::battle_pyramid::sOpenLevelWildMonPointers).cast());
+    Table::of(&crate::data::battle_pyramid::sOpenLevelWildMonPointers);
 static sPickupItemOffsets: Table<CArray<u8, 7>> =
-    Table((&raw const crate::data::battle_pyramid::sPickupItemOffsets).cast());
+    Table::of(&crate::data::battle_pyramid::sPickupItemOffsets);
 static sPickupItemSlots: Table<CArray<CArray<u8, 2>, 63>> =
-    Table((&raw const crate::data::battle_pyramid::sPickupItemSlots).cast());
+    Table::of(&crate::data::battle_pyramid::sPickupItemSlots);
 static sPickupItemsLvl50: Table<CArray<CArray<u16, 10>, 20>> =
-    Table((&raw const crate::data::battle_pyramid::sPickupItemsLvl50).cast());
+    Table::of(&crate::data::battle_pyramid::sPickupItemsLvl50);
 static sPickupItemsLvlOpen: Table<CArray<CArray<u16, 10>, 20>> =
-    Table((&raw const crate::data::battle_pyramid::sPickupItemsLvlOpen).cast());
+    Table::of(&crate::data::battle_pyramid::sPickupItemsLvlOpen);
 static sPickupPercentages: Table<CArray<u8, 10>> =
-    Table((&raw const crate::data::battle_pyramid::sPickupPercentages).cast());
-static sPostBattleTexts: Table<CArray<*mut crate::global::Link<crate::global::Link<u8>>, 6>> =
-    Table((&raw const crate::data::battle_pyramid::sPostBattleTexts).cast());
+    Table::of(&crate::data::battle_pyramid::sPickupPercentages);
+static sPostBattleTexts: Table<
+    CArray<crate::global::Rom<crate::global::Rom<crate::global::Rom<u8>>>, 6>,
+> = Table::of(&crate::data::battle_pyramid::sPostBattleTexts);
 static sPyramidFloorTemplateOptions: Table<CArray<CArray<u8, 2>, 34>> =
-    Table((&raw const crate::data::battle_pyramid::sPyramidFloorTemplateOptions).cast());
+    Table::of(&crate::data::battle_pyramid::sPyramidFloorTemplateOptions);
 static sPyramidFloorTemplates: Table<CArray<PyramidFloorTemplate, 16>> =
-    Table((&raw const crate::data::battle_pyramid::sPyramidFloorTemplates).cast());
+    Table::of(&crate::data::battle_pyramid::sPyramidFloorTemplates);
 static sShortStreakRewardItems: Table<CArray<u16, 6>> =
-    Table((&raw const crate::data::battle_pyramid::sShortStreakRewardItems).cast());
+    Table::of(&crate::data::battle_pyramid::sShortStreakRewardItems);
 static sTrainerClassEncounterMusic: Table<CArray<PyramidTrainerEncounterMusic, 54>> =
-    Table((&raw const crate::data::battle_pyramid::sTrainerClassEncounterMusic).cast());
+    Table::of(&crate::data::battle_pyramid::sTrainerClassEncounterMusic);
 static sTrainerTextGroups: Table<CArray<CArray<u8, 2>, 50>> =
-    Table((&raw const crate::data::battle_pyramid::sTrainerTextGroups).cast());
+    Table::of(&crate::data::battle_pyramid::sTrainerTextGroups);
 
 /// `AllocZeroed` with this module's view of its types.
 #[inline]
@@ -539,10 +540,7 @@ pub(crate) fn ShowPostBattleHintText() {
             _ => {}
         }
     }
-    ShowFieldMessage(unsafe {
-        /* SAFETY: a pointer the game made itself, as in C. */
-        (*(*sPostBattleTexts[textGroup].at(hintType)).at(textIndex)).rom()
-    });
+    ShowFieldMessage(*(*sPostBattleTexts[textGroup].at(hintType)).at(textIndex));
 }
 pub(crate) fn UpdatePyramidWinStreak() {
     let lvlMode: u32 = crate::gl!((crate::save_blocks::save2()).frontier.lvlMode()) as u32;

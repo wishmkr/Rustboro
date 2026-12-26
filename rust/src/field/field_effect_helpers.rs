@@ -90,13 +90,13 @@ const sReadyToEnd: usize = 7;
 const OBJ_EVENT_PAL_TAG_NONE: u16 = 4607;
 
 static gAshFieldEffectFuncs: Table<CArray<Option<fn(crate::global::Ref<Sprite>)>, 3>> =
-    Table((&raw const crate::data::field_effect_helpers::gAshFieldEffectFuncs).cast());
+    Table::of(&crate::data::field_effect_helpers::gAshFieldEffectFuncs);
 static gFadeFootprintsTireTracksFuncs: Table<CArray<Option<fn(crate::global::Ref<Sprite>)>, 2>> =
-    Table((&raw const crate::data::field_effect_helpers::gFadeFootprintsTireTracksFuncs).cast());
+    Table::of(&crate::data::field_effect_helpers::gFadeFootprintsTireTracksFuncs);
 static gShadowVerticalOffsets: Table<CArray<u16, 4>> =
-    Table((&raw const crate::data::field_effect_helpers::gShadowVerticalOffsets).cast());
+    Table::of(&crate::data::field_effect_helpers::gShadowVerticalOffsets);
 static sShadowEffectTemplateIds: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::field_effect_helpers::sShadowEffectTemplateIds).cast());
+    Table::of(&crate::data::field_effect_helpers::sShadowEffectTemplateIds);
 
 pub fn SetUpReflection(
     objectEvent: &crate::global::Global<ObjectEvent>,
@@ -1449,14 +1449,10 @@ fn UpdateBobbingEffect(
 }
 pub fn StartUnderwaterSurfBlobBobbing(blobSpriteId: u8) -> u8 {
     let spriteId: u8 = CreateSpriteAtEnd(
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            crate::global::Rom::new(
-                (&raw const (*(&raw const crate::sprite::gDummySpriteTemplate)
-                    .cast::<SpriteTemplate>()))
-                    .cast_mut(),
-            )
-        },
+        crate::global::Rom::of(&crate::sprite::gDummySpriteTemplate)
+            .link()
+            .cast::<SpriteTemplate>()
+            .rom(),
         0,
         0,
         255,

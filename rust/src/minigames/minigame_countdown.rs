@@ -95,27 +95,26 @@ const STATE_RUN: i16 = 3;
 const STATE_START: i16 = 2;
 
 static s321Start_Gfx: Table<CArray<u32, 277>> =
-    Table((&raw const crate::data::minigame_countdown::s321Start_Gfx).cast());
+    Table::of(&crate::data::minigame_countdown::s321Start_Gfx);
 static s321Start_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::minigame_countdown::s321Start_Pal).cast());
+    Table::of(&crate::data::minigame_countdown::s321Start_Pal);
 static sAffineAnimTable_Numbers: Table<CArray<crate::global::Rom<AffineAnimCmd>, 4>> =
-    Table((&raw const crate::data::minigame_countdown::sAffineAnimTable_Numbers).cast());
+    Table::of(&crate::data::minigame_countdown::sAffineAnimTable_Numbers);
 static sAnimTable_Numbers: Table<CArray<crate::global::Rom<AnimCmd>, 3>> =
-    Table((&raw const crate::data::minigame_countdown::sAnimTable_Numbers).cast());
+    Table::of(&crate::data::minigame_countdown::sAnimTable_Numbers);
 static sAnimTable_Start: Table<CArray<crate::global::Rom<AnimCmd>, 2>> =
-    Table((&raw const crate::data::minigame_countdown::sAnimTable_Start).cast());
+    Table::of(&crate::data::minigame_countdown::sAnimTable_Start);
 static sOamData_Numbers: Table<OamData> =
-    Table((&raw const crate::data::minigame_countdown::sOamData_Numbers).cast());
-static sOamData_Start: Table<OamData> =
-    Table((&raw const crate::data::minigame_countdown::sOamData_Start).cast());
+    Table::of(&crate::data::minigame_countdown::sOamData_Numbers);
+static sOamData_Start: Table<OamData> = Table::of(&crate::data::minigame_countdown::sOamData_Start);
 static sSpritePalette_321Start_Static: Table<CArray<SpritePalette, 2>> =
-    Table((&raw const crate::data::minigame_countdown::sSpritePalette_321Start_Static).cast());
+    Table::of(&crate::data::minigame_countdown::sSpritePalette_321Start_Static);
 static sSpriteSheet_321Start_Static: Table<CArray<CompressedSpriteSheet, 2>> =
-    Table((&raw const crate::data::minigame_countdown::sSpriteSheet_321Start_Static).cast());
+    Table::of(&crate::data::minigame_countdown::sSpriteSheet_321Start_Static);
 static sSpriteTemplate_StaticCountdown: Table<CArray<SpriteTemplate, 1>> =
-    Table((&raw const crate::data::minigame_countdown::sSpriteTemplate_StaticCountdown).cast());
+    Table::of(&crate::data::minigame_countdown::sSpriteTemplate_StaticCountdown);
 static sStaticCountdownFuncs: Table<CArray<CArray<Option<fn(u8)>, 4>, 1>> =
-    Table((&raw const crate::data::minigame_countdown::sStaticCountdownFuncs).cast());
+    Table::of(&crate::data::minigame_countdown::sStaticCountdownFuncs);
 
 fn CreateStaticCountdownTask(funcSetId: u8, taskPriority: u8) -> u32 {
     let taskId: u8 = CreateTask(Some(Task_StaticCountdown), taskPriority);

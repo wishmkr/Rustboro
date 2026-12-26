@@ -64,9 +64,9 @@ const _: () = {
 };
 
 static sLastCursorPositions: Table<CArray<u8, 5>> =
-    Table((&raw const crate::data::pokenav_menu_handler::sLastCursorPositions).cast());
+    Table::of(&crate::data::pokenav_menu_handler::sLastCursorPositions);
 static sMenuItems: Table<CArray<CArray<u8, 6>, 5>> =
-    Table((&raw const crate::data::pokenav_menu_handler::sMenuItems).cast());
+    Table::of(&crate::data::pokenav_menu_handler::sMenuItems);
 
 fn GetPokenavMainMenuType() -> u8 {
     let mut menuType: u8 = POKENAV_MENU_TYPE_DEFAULT;

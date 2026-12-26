@@ -206,41 +206,40 @@ const NUM_STRVARS_IN_MSG: i32 = 3;
 const TILE_MC_WINDOW: u16 = 624;
 const TILE_POKENAV_ICON: u16 = 633;
 
-static sBadgeFlags: Table<CArray<u16, 8>> =
-    Table((&raw const crate::data::match_call::sBadgeFlags).cast());
+static sBadgeFlags: Table<CArray<u16, 8>> = Table::of(&crate::data::match_call::sBadgeFlags);
 static sBattleFrontierFacilityNames: Table<CArray<crate::global::Link<u8>, 7>> =
-    Table((&raw const crate::data::match_call::sBattleFrontierFacilityNames).cast());
+    Table::of(&crate::data::match_call::sBattleFrontierFacilityNames);
 static sBirchDexRatingTexts: Table<CArray<crate::global::Link<u8>, 21>> =
-    Table((&raw const crate::data::match_call::sBirchDexRatingTexts).cast());
+    Table::of(&crate::data::match_call::sBirchDexRatingTexts);
 static sMatchCallBattleRequestTopics: Table<CArray<crate::global::Link<MatchCallText>, 2>> =
-    Table((&raw const crate::data::match_call::sMatchCallBattleRequestTopics).cast());
+    Table::of(&crate::data::match_call::sMatchCallBattleRequestTopics);
 static sMatchCallBattleTopics: Table<CArray<crate::global::Link<MatchCallText>, 3>> =
-    Table((&raw const crate::data::match_call::sMatchCallBattleTopics).cast());
+    Table::of(&crate::data::match_call::sMatchCallBattleTopics);
 static sMatchCallGeneralTopics: Table<CArray<crate::global::Link<MatchCallText>, 6>> =
-    Table((&raw const crate::data::match_call::sMatchCallGeneralTopics).cast());
+    Table::of(&crate::data::match_call::sMatchCallGeneralTopics);
 static sMatchCallTaskFuncs: Table<CArray<Option<fn(u8) -> u32>, 8>> =
-    Table((&raw const crate::data::match_call::sMatchCallTaskFuncs).cast());
+    Table::of(&crate::data::match_call::sMatchCallTaskFuncs);
 static sMatchCallTextStringVars: Table<CArray<crate::global::Link<u8>, 3>> =
-    Table((&raw const crate::data::match_call::sMatchCallTextStringVars).cast());
+    Table::of(&crate::data::match_call::sMatchCallTextStringVars);
 static sMatchCallTextWindow: Table<WindowTemplate> =
-    Table((&raw const crate::data::match_call::sMatchCallTextWindow).cast());
+    Table::of(&crate::data::match_call::sMatchCallTextWindow);
 static sMatchCallTrainers: Table<CArray<MatchCallTrainerTextInfo, 64>> =
-    Table((&raw const crate::data::match_call::sMatchCallTrainers).cast());
+    Table::of(&crate::data::match_call::sMatchCallTrainers);
 static sMatchCallWindow_Gfx: Table<CArray<u8, 256>> =
-    Table((&raw const crate::data::match_call::sMatchCallWindow_Gfx).cast());
+    Table::of(&crate::data::match_call::sMatchCallWindow_Gfx);
 static sMatchCallWindow_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::match_call::sMatchCallWindow_Pal).cast());
+    Table::of(&crate::data::match_call::sMatchCallWindow_Pal);
 static sMultiTrainerMatchCallTexts: Table<CArray<MultiTrainerMatchCallText, 6>> =
-    Table((&raw const crate::data::match_call::sMultiTrainerMatchCallTexts).cast());
+    Table::of(&crate::data::match_call::sMultiTrainerMatchCallTexts);
 static sPokenavIcon_Gfx: Table<CArray<u32, 249>> =
-    Table((&raw const crate::data::match_call::sPokenavIcon_Gfx).cast());
+    Table::of(&crate::data::match_call::sPokenavIcon_Gfx);
 static sPokenavIcon_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::match_call::sPokenavIcon_Pal).cast());
+    Table::of(&crate::data::match_call::sPokenavIcon_Pal);
 static sPopulateMatchCallStringVarFuncs: Table<
     CArray<Option<fn(i32, crate::global::Link<u8>)>, 6>,
-> = Table((&raw const crate::data::match_call::sPopulateMatchCallStringVarFuncs).cast());
+> = Table::of(&crate::data::match_call::sPopulateMatchCallStringVarFuncs);
 static sText_PokenavCallEllipsis: Table<CArray<u8, 8>> =
-    Table((&raw const crate::data::match_call::sText_PokenavCallEllipsis).cast());
+    Table::of(&crate::data::match_call::sText_PokenavCallEllipsis);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sMatchCallState: crate::global::Global<MatchCallState> =
@@ -1019,18 +1018,16 @@ pub(crate) fn PopulateSpeciesFromTrainerLocation(
                 .is_null()
             {
                 slot = GetLandEncounterSlot();
-                species[numSpecies] = unsafe {
-                    /* SAFETY: a pointer the game made itself, as in C. */
-                    (*(*(*crate::c::view::<CArray<WildPokemonHeader, 0>, _>(
-                        &crate::data::wild_encounter::gWildMonHeaders,
-                    ))[i]
-                        .landMonsInfo
-                        .ptr())
-                    .wildPokemon
-                    .at(slot)
-                    .ptr())
+                species[numSpecies] = crate::gl!(
+                    ((crate::c::view::<CArray<WildPokemonHeader, 0>, _>(
+                        &crate::data::wild_encounter::gWildMonHeaders
+                    )[i]
+                        .landMonsInfo)
+                        .wildPokemon
+                        .at(slot)
+                        .r())
                     .species
-                };
+                );
                 numSpecies += 1;
             }
             if !(*crate::c::view::<CArray<WildPokemonHeader, 0>, _>(
@@ -1040,18 +1037,16 @@ pub(crate) fn PopulateSpeciesFromTrainerLocation(
                 .is_null()
             {
                 slot = GetWaterEncounterSlot();
-                species[numSpecies] = unsafe {
-                    /* SAFETY: a pointer the game made itself, as in C. */
-                    (*(*(*crate::c::view::<CArray<WildPokemonHeader, 0>, _>(
-                        &crate::data::wild_encounter::gWildMonHeaders,
-                    ))[i]
-                        .waterMonsInfo
-                        .ptr())
-                    .wildPokemon
-                    .at(slot)
-                    .ptr())
+                species[numSpecies] = crate::gl!(
+                    ((crate::c::view::<CArray<WildPokemonHeader, 0>, _>(
+                        &crate::data::wild_encounter::gWildMonHeaders
+                    )[i]
+                        .waterMonsInfo)
+                        .wildPokemon
+                        .at(slot)
+                        .r())
                     .species
-                };
+                );
                 numSpecies += 1;
             }
             if numSpecies != 0 {

@@ -212,12 +212,7 @@ pub fn CB2_ShowDiploma() {
         FreeAllSpritePalettes()
     };
     LoadPalette(
-        {
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(DIPLOMA_PALETTES.as_ptr().cast_mut().cast())
-            }
-        },
+        crate::global::Rom::of(&DIPLOMA_PALETTES).link().cast(),
         0,
         DIPLOMA_PALETTES.0.len() as u16,
     );

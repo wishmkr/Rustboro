@@ -244,10 +244,9 @@ pub fn CopySpriteTiles(
                         while i < 8 {
                             {
                                 cpu_copy32(
-                                    unsafe {
-                                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                                        crate::global::Rom::new(xflip.0.as_ptr().add((7 - i) * 4))
-                                    },
+                                    crate::global::Loan::items(&mut xflip.0)
+                                        .add((7 - i) * 4)
+                                        .rom(),
                                     output.at(i * 4),
                                     4,
                                 )

@@ -50,16 +50,7 @@ const HEADER_SIZE: u16 = 8;
 /// `SendBlock` with this module's view of its types.
 #[inline]
 fn SendBlock(a0: u8, a1: crate::global::View<'_, u8>, a2: u16) -> u8 {
-    {
-        crate::link::SendBlock(
-            a0,
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(a1.as_ptr())
-            },
-            a2,
-        )
-    }
+    crate::link::SendBlock(a0, a1.link(), a2)
 }
 
 #[inline]
@@ -206,10 +197,7 @@ fn receive_block(player_id: u8, dest: crate::global::Loan<'_, u8>, size: usize) 
             .add(player_id as usize * BLOCK_BUFFER_SIZE)
     };
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            core::ptr::copy_nonoverlapping(src.ptr(), dest.ptr(), size)
-        }
+        dest.copy_from(src.rom(), size)
     };
 }
 

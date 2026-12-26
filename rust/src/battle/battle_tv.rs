@@ -89,11 +89,11 @@ const PTS_WATER_SPORT: u8 = 11;
 const TABLE_END: i32 = -1;
 
 static sPointsArray: Table<CArray<crate::global::Link<u16>, 28>> =
-    Table((&raw const crate::data::battle_tv::sPointsArray).cast());
+    Table::of(&crate::data::battle_tv::sPointsArray);
 static sSpecialBattleStrings: Table<CArray<u16, 18>> =
-    Table((&raw const crate::data::battle_tv::sSpecialBattleStrings).cast());
+    Table::of(&crate::data::battle_tv::sSpecialBattleStrings);
 static sVariableDmgMoves: Table<CArray<u16, 26>> =
-    Table((&raw const crate::data::battle_tv::sVariableDmgMoves).cast());
+    Table::of(&crate::data::battle_tv::sVariableDmgMoves);
 
 pub fn BattleTv_SetDataBasedOnString(stringId: u16) {
     let mut atkMon: &crate::global::Global<Pokemon> = crate::global::nothing();

@@ -73,12 +73,10 @@ fn CopyDecorationCategoryName(a0: crate::global::Loan<'_, u8>, a1: u8) {
 #[inline]
 fn trader() -> crate::global::Link<u8> {
     {
-        unsafe {
-            /* SAFETY: a pointer the game made itself, as in C. */
-            (*(crate::load_save::gSaveBlock1Ptr.as_ptr().cast_const())
-                .cast::<crate::global::Link<u8>>()
-                .cast_mut())
-            .add(SAVE1_TRADER_OFFSET)
+        {
+            crate::save_blocks::save_block1()
+                .cast::<u8>()
+                .add(SAVE1_TRADER_OFFSET)
         }
     }
 }
@@ -97,13 +95,9 @@ fn player_name(index: usize) -> crate::global::Link<u8> {
 #[inline]
 fn decoration(id: u16) -> crate::global::Rom<u8> {
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            crate::global::Rom::new(
-                (&raw const (*crate::c::view::<u8, _>(&crate::data::decoration::gDecorations)))
-                    .add(id as usize * DECORATION_STRIDE),
-            )
-        }
+        crate::global::Link::<u8>::table(&crate::data::decoration::gDecorations)
+            .add(id as usize * DECORATION_STRIDE)
+            .rom()
     }
 }
 
@@ -115,13 +109,10 @@ fn decoration_name(id: u16) -> crate::global::Rom<u8> {
 #[inline]
 fn decoration_category(id: u16) -> u8 {
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            decoration(id)
-                .at(DECORATION_CATEGORY)
-                .as_ptr()
-                .read_volatile()
-        }
+        decoration(id)
+            .at(DECORATION_CATEGORY)
+            .link()
+            .read_volatile()
     }
 }
 
@@ -140,10 +131,18 @@ pub fn TraderSetup() {
     };
 
     let names = [
-        &raw const (*crate::c::view::<u8, _>(&crate::data::strings::gText_Tristan)),
-        &raw const (*crate::c::view::<u8, _>(&crate::data::strings::gText_Philip)),
-        &raw const (*crate::c::view::<u8, _>(&crate::data::strings::gText_Dennis)),
-        &raw const (*crate::c::view::<u8, _>(&crate::data::strings::gText_Roberto)),
+        crate::global::Rom::of(&*crate::c::view::<u8, _>(
+            &crate::data::strings::gText_Tristan,
+        )),
+        crate::global::Rom::of(&*crate::c::view::<u8, _>(
+            &crate::data::strings::gText_Philip,
+        )),
+        crate::global::Rom::of(&*crate::c::view::<u8, _>(
+            &crate::data::strings::gText_Dennis,
+        )),
+        crate::global::Rom::of(&*crate::c::view::<u8, _>(
+            &crate::data::strings::gText_Roberto,
+        )),
     ];
     let decorations = [
         DECOR_DUSKULL_DOLL,
@@ -153,12 +152,7 @@ pub fn TraderSetup() {
     ];
 
     for i in 0..NUM_TRADER_ITEMS {
-        let _ = {
-            StringCopy(player_name(i), unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                crate::global::Rom::new(names[i])
-            })
-        };
+        let _ = { StringCopy(player_name(i), names[i]) };
         trader
             .add(TRADER_DECORATIONS + i)
             .write_volatile(decorations[i]);
@@ -401,11 +395,9 @@ pub fn TraderShowDecorationMenu() {
 pub fn DecorationItemsMenuAction_Trade(task_id: u8) {
     if { IsSelectedDecorInThePC() } == 1 {
         let index = {
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                (&raw const (*crate::decoration::gCurDecorationIndex.as_ptr().cast::<u8>()))
-                    .read_volatile()
-            }
+            crate::global::Loan::to(&crate::decoration::gCurDecorationIndex)
+                .cast::<u8>()
+                .read_volatile()
         } as usize;
         let owned = { gCurDecorationItems.get().add(index).read_volatile() };
         {
@@ -464,15 +456,10 @@ pub fn TraderDoDecorationTrade() {
     // The trader now remembers the player as the previous owner.
     let trader = { trader() };
     let _ = {
-        StringCopy(player_name(slot), unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            crate::global::Rom::new(
-                (*(crate::load_save::gSaveBlock2Ptr.as_ptr().cast_const())
-                    .cast::<crate::global::Link<u8>>()
-                    .cast_mut())
-                .ptr(),
-            )
-        })
+        StringCopy(
+            player_name(slot),
+            crate::save_blocks::save_block2().cast::<u8>().rom(),
+        )
     };
     trader
         .add(TRADER_DECORATIONS + slot)

@@ -151,7 +151,7 @@ fn LoadCompressedSpriteSheet(a0: &crate::global::Global<CompressedSpriteSheet>) 
 #[inline]
 fn StringCopy<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringCopy(a0 as _, a1.rom().cast()).cast()
 }
@@ -159,7 +159,7 @@ fn StringCopy<'a>(
 #[inline]
 fn StringExpandPlaceholders<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringExpandPlaceholders(a0 as _, a1.rom().cast()).cast()
 }
@@ -254,41 +254,39 @@ const WIN_TITLE: u8 = 0;
 const WIN_TOSS_MSG: u8 = 10;
 
 static gPokeblockCase_SpritePal: Table<CompressedSpritePalette> =
-    Table((&raw const crate::data::pokeblock::gPokeblockCase_SpritePal).cast());
+    Table::of(&crate::data::pokeblock::gPokeblockCase_SpritePal);
 static gPokeblockCase_SpriteSheet: Table<CompressedSpriteSheet> =
-    Table((&raw const crate::data::pokeblock::gPokeblockCase_SpriteSheet).cast());
+    Table::of(&crate::data::pokeblock::gPokeblockCase_SpriteSheet);
 static gPokeblockFlavorCompatibilityTable: Table<CArray<i8, 125>> =
-    Table((&raw const crate::data::pokeblock::gPokeblockFlavorCompatibilityTable).cast());
+    Table::of(&crate::data::pokeblock::gPokeblockFlavorCompatibilityTable);
 pub(crate) static gPokeblockNames: Table<CArray<crate::global::Link<u8>, 15>> =
-    Table((&raw const crate::data::pokeblock::gPokeblockNames).cast());
+    Table::of(&crate::data::pokeblock::gPokeblockNames);
 static sActionsInBattle: Table<CArray<u8, 2>> =
-    Table((&raw const crate::data::pokeblock::sActionsInBattle).cast());
-static sActionsOnField: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::pokeblock::sActionsOnField).cast());
+    Table::of(&crate::data::pokeblock::sActionsInBattle);
+static sActionsOnField: Table<CArray<u8, 3>> = Table::of(&crate::data::pokeblock::sActionsOnField);
 static sActionsOnPokeblockFeeder: Table<CArray<u8, 2>> =
-    Table((&raw const crate::data::pokeblock::sActionsOnPokeblockFeeder).cast());
+    Table::of(&crate::data::pokeblock::sActionsOnPokeblockFeeder);
 static sActionsWhenGivingToLady: Table<CArray<u8, 2>> =
-    Table((&raw const crate::data::pokeblock::sActionsWhenGivingToLady).cast());
+    Table::of(&crate::data::pokeblock::sActionsWhenGivingToLady);
 static sAffineAnims_PokeblockCaseShake: Table<CArray<crate::global::Rom<AffineAnimCmd>, 1>> =
-    Table((&raw const crate::data::pokeblock::sAffineAnims_PokeblockCaseShake).cast());
+    Table::of(&crate::data::pokeblock::sAffineAnims_PokeblockCaseShake);
 static sBgTemplatesForPokeblockMenu: Table<CArray<BgTemplate, 3>> =
-    Table((&raw const crate::data::pokeblock::sBgTemplatesForPokeblockMenu).cast());
+    Table::of(&crate::data::pokeblock::sBgTemplatesForPokeblockMenu);
 static sFavoritePokeblocksTable: Table<CArray<Pokeblock, 5>> =
-    Table((&raw const crate::data::pokeblock::sFavoritePokeblocksTable).cast());
+    Table::of(&crate::data::pokeblock::sFavoritePokeblocksTable);
 static sPokeblockListMenuTemplate: Table<ListMenuTemplate> =
-    Table((&raw const crate::data::pokeblock::sPokeblockListMenuTemplate).cast());
+    Table::of(&crate::data::pokeblock::sPokeblockListMenuTemplate);
 static sPokeblockMenuActions: Table<CArray<MenuAction, 6>> =
-    Table((&raw const crate::data::pokeblock::sPokeblockMenuActions).cast());
+    Table::of(&crate::data::pokeblock::sPokeblockMenuActions);
 static sSpriteTemplate_PokeblockCase: Table<SpriteTemplate> =
-    Table((&raw const crate::data::pokeblock::sSpriteTemplate_PokeblockCase).cast());
-static sTextColor: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::pokeblock::sTextColor).cast());
+    Table::of(&crate::data::pokeblock::sSpriteTemplate_PokeblockCase);
+static sTextColor: Table<CArray<u8, 3>> = Table::of(&crate::data::pokeblock::sTextColor);
 static sTossPkblockWindowTemplate: Table<WindowTemplate> =
-    Table((&raw const crate::data::pokeblock::sTossPkblockWindowTemplate).cast());
+    Table::of(&crate::data::pokeblock::sTossPkblockWindowTemplate);
 static sTossYesNoFuncTable: Table<YesNoFuncTable> =
-    Table((&raw const crate::data::pokeblock::sTossYesNoFuncTable).cast());
+    Table::of(&crate::data::pokeblock::sTossYesNoFuncTable);
 static sWindowTemplates: Table<CArray<WindowTemplate, 12>> =
-    Table((&raw const crate::data::pokeblock::sWindowTemplates).cast());
+    Table::of(&crate::data::pokeblock::sWindowTemplates);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sSavedPokeblockData: crate::global::Global<PokeblockSavedData> =
@@ -1167,11 +1165,9 @@ pub(crate) fn Task_HandlePokeblockActionsInput(taskId: u8) {
         PokeblockAction_Cancel(taskId);
     } else {
         PlaySE(SE_SELECT);
-        (unsafe {
-            /* SAFETY: the game is the only user, as in C. */
+        ({
             sPokeblockMenuActions[*crate::gl!((sPokeblockMenu.r()).pokeblockActionIds).at(itemId)]
                 .func
-                .void_u8
                 .unwrap_or_else(|| crate::c::missing())
         })(taskId);
     }
@@ -1210,17 +1206,7 @@ pub(crate) fn PokeblockAction_Toss(taskId: u8) {
         FONT_NORMAL,
         GetPlayerTextSpeedDelay(),
         crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
-        {
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(
-                    core::mem::transmute::<Option<fn(u8)>, *mut c_void>(Some(
-                        CreateTossPokeblockYesNoMenu,
-                    ))
-                    .cast(),
-                )
-            }
-        },
+        Some(CreateTossPokeblockYesNoMenu),
     );
 }
 pub(crate) fn CreateTossPokeblockYesNoMenu(taskId: u8) {
@@ -1250,14 +1236,7 @@ pub(crate) fn TossedPokeblockMessage(taskId: u8) {
         FONT_NORMAL,
         GetPlayerTextSpeedDelay(),
         crate::global::Loan::to(crate::gl!(&gStringVar4[0])),
-        {
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(
-                    core::mem::transmute::<Option<fn(u8)>, *mut c_void>(Some(TossPokeblock)).cast(),
-                )
-            }
-        },
+        Some(TossPokeblock),
     );
 }
 pub(crate) fn TossPokeblock(taskId: u8) {

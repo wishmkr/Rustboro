@@ -215,7 +215,7 @@ fn LoadSpritePalettes(a0: crate::global::Loan<'_, SpritePalette>) {
 #[inline]
 fn StringAppend<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringAppend(a0 as _, a1.rom().cast()).cast()
 }
@@ -223,7 +223,7 @@ fn StringAppend<'a>(
 #[inline]
 fn StringCopy<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringCopy(a0 as _, a1.rom().cast()).cast()
 }
@@ -231,7 +231,7 @@ fn StringCopy<'a>(
 #[inline]
 fn StringExpandPlaceholders<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringExpandPlaceholders(a0 as _, a1.rom().cast()).cast()
 }
@@ -735,71 +735,69 @@ const TAG_TIMER_DIGITS: u16 = 4;
 
 static sBerryCrushCommands: Table<
     CArray<Option<fn(crate::global::Ref<BerryCrushGame>, crate::global::Link<u8>) -> u32>, 26>,
-> = Table((&raw const crate::data::berry_crush::sBerryCrushCommands).cast());
+> = Table::of(&crate::data::berry_crush::sBerryCrushCommands);
 static sBgTemplates: Table<CArray<BgTemplate, 4>> =
-    Table((&raw const crate::data::berry_crush::sBgTemplates).cast());
-static sBg_Tilemap: Table<CArray<u8, 552>> =
-    Table((&raw const crate::data::berry_crush::sBg_Tilemap).cast());
+    Table::of(&crate::data::berry_crush::sBgTemplates);
+static sBg_Tilemap: Table<CArray<u8, 552>> = Table::of(&crate::data::berry_crush::sBg_Tilemap);
 static sBigSparkleThresholds: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::berry_crush::sBigSparkleThresholds).cast());
-static sBitTable: Table<CArray<u8, 8>> =
-    Table((&raw const crate::data::berry_crush::sBitTable).cast());
+    Table::of(&crate::data::berry_crush::sBigSparkleThresholds);
+static sBitTable: Table<CArray<u8, 8>> = Table::of(&crate::data::berry_crush::sBitTable);
 static sContainerCap_Tilemap: Table<CArray<u8, 408>> =
-    Table((&raw const crate::data::berry_crush::sContainerCap_Tilemap).cast());
+    Table::of(&crate::data::berry_crush::sContainerCap_Tilemap);
 static sCrusherTop_Tilemap: Table<CArray<u8, 304>> =
-    Table((&raw const crate::data::berry_crush::sCrusherTop_Tilemap).cast());
+    Table::of(&crate::data::berry_crush::sCrusherTop_Tilemap);
 static sDigitObjTemplates: Table<CArray<DigitObjUtilTemplate, 3>> =
-    Table((&raw const crate::data::berry_crush::sDigitObjTemplates).cast());
+    Table::of(&crate::data::berry_crush::sDigitObjTemplates);
 static sImpactCoords: Table<CArray<CArray<i8, 2>, 3>> =
-    Table((&raw const crate::data::berry_crush::sImpactCoords).cast());
+    Table::of(&crate::data::berry_crush::sImpactCoords);
 static sIntroOutroVibrationData: Table<CArray<CArray<i8, 7>, 5>> =
-    Table((&raw const crate::data::berry_crush::sIntroOutroVibrationData).cast());
+    Table::of(&crate::data::berry_crush::sIntroOutroVibrationData);
 static sMessages: Table<CArray<crate::global::Link<u8>, 9>> =
-    Table((&raw const crate::data::berry_crush::sMessages).cast());
+    Table::of(&crate::data::berry_crush::sMessages);
 static sPlayerBerrySpriteTags: Table<CArray<u16, 5>> =
-    Table((&raw const crate::data::berry_crush::sPlayerBerrySpriteTags).cast());
+    Table::of(&crate::data::berry_crush::sPlayerBerrySpriteTags);
 static sPlayerCoords: Table<CArray<BerryCrushPlayerCoords, 5>> =
-    Table((&raw const crate::data::berry_crush::sPlayerCoords).cast());
+    Table::of(&crate::data::berry_crush::sPlayerCoords);
 static sPlayerIdToPosId: Table<CArray<CArray<u8, 5>, 4>> =
-    Table((&raw const crate::data::berry_crush::sPlayerIdToPosId).cast());
+    Table::of(&crate::data::berry_crush::sPlayerIdToPosId);
 static sPressingSpeedConversionTable: Table<CArray<u32, 8>> =
-    Table((&raw const crate::data::berry_crush::sPressingSpeedConversionTable).cast());
+    Table::of(&crate::data::berry_crush::sPressingSpeedConversionTable);
 static sReceivedPlayerBitmasks: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::berry_crush::sReceivedPlayerBitmasks).cast());
+    Table::of(&crate::data::berry_crush::sReceivedPlayerBitmasks);
 static sResultsTexts: Table<CArray<crate::global::Link<u8>, 6>> =
-    Table((&raw const crate::data::berry_crush::sResultsTexts).cast());
+    Table::of(&crate::data::berry_crush::sResultsTexts);
 static sResultsWindowHeights: Table<CArray<CArray<u8, 4>, 2>> =
-    Table((&raw const crate::data::berry_crush::sResultsWindowHeights).cast());
+    Table::of(&crate::data::berry_crush::sResultsWindowHeights);
 static sSparkleCoords: Table<CArray<CArray<i8, 2>, 11>> =
-    Table((&raw const crate::data::berry_crush::sSparkleCoords).cast());
+    Table::of(&crate::data::berry_crush::sSparkleCoords);
 static sSparkleThresholds: Table<CArray<CArray<u8, 4>, 4>> =
-    Table((&raw const crate::data::berry_crush::sSparkleThresholds).cast());
+    Table::of(&crate::data::berry_crush::sSparkleThresholds);
 static sSpritePals: Table<CArray<SpritePalette, 4>> =
-    Table((&raw const crate::data::berry_crush::sSpritePals).cast());
+    Table::of(&crate::data::berry_crush::sSpritePals);
 static sSpriteSheets: Table<CArray<CompressedSpriteSheet, 5>> =
-    Table((&raw const crate::data::berry_crush::sSpriteSheets).cast());
+    Table::of(&crate::data::berry_crush::sSpriteSheets);
 static sSpriteTemplate_CrusherBase: Table<SpriteTemplate> =
-    Table((&raw const crate::data::berry_crush::sSpriteTemplate_CrusherBase).cast());
+    Table::of(&crate::data::berry_crush::sSpriteTemplate_CrusherBase);
 static sSpriteTemplate_Impact: Table<SpriteTemplate> =
-    Table((&raw const crate::data::berry_crush::sSpriteTemplate_Impact).cast());
+    Table::of(&crate::data::berry_crush::sSpriteTemplate_Impact);
 static sSpriteTemplate_PlayerBerry: Table<SpriteTemplate> =
-    Table((&raw const crate::data::berry_crush::sSpriteTemplate_PlayerBerry).cast());
+    Table::of(&crate::data::berry_crush::sSpriteTemplate_PlayerBerry);
 static sSpriteTemplate_Sparkle: Table<SpriteTemplate> =
-    Table((&raw const crate::data::berry_crush::sSpriteTemplate_Sparkle).cast());
+    Table::of(&crate::data::berry_crush::sSpriteTemplate_Sparkle);
 static sSpriteTemplate_Timer: Table<SpriteTemplate> =
-    Table((&raw const crate::data::berry_crush::sSpriteTemplate_Timer).cast());
+    Table::of(&crate::data::berry_crush::sSpriteTemplate_Timer);
 static sSyncPressBonus: Table<CArray<u8, 5>> =
-    Table((&raw const crate::data::berry_crush::sSyncPressBonus).cast());
+    Table::of(&crate::data::berry_crush::sSyncPressBonus);
 static sTextColorTable: Table<CArray<CArray<u8, 3>, 6>> =
-    Table((&raw const crate::data::berry_crush::sTextColorTable).cast());
+    Table::of(&crate::data::berry_crush::sTextColorTable);
 static sVibrationData: Table<CArray<CArray<u8, 4>, 5>> =
-    Table((&raw const crate::data::berry_crush::sVibrationData).cast());
+    Table::of(&crate::data::berry_crush::sVibrationData);
 static sWindowTemplate_Rankings: Table<WindowTemplate> =
-    Table((&raw const crate::data::berry_crush::sWindowTemplate_Rankings).cast());
+    Table::of(&crate::data::berry_crush::sWindowTemplate_Rankings);
 static sWindowTemplates_PlayerNames: Table<CArray<WindowTemplate, 6>> =
-    Table((&raw const crate::data::berry_crush::sWindowTemplates_PlayerNames).cast());
+    Table::of(&crate::data::berry_crush::sWindowTemplates_PlayerNames);
 static sWindowTemplates_Results: Table<CArray<WindowTemplate, 4>> =
-    Table((&raw const crate::data::berry_crush::sWindowTemplates_Results).cast());
+    Table::of(&crate::data::berry_crush::sWindowTemplates_Results);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sGame: crate::global::Slot<BerryCrushGame> = crate::global::Slot::new();

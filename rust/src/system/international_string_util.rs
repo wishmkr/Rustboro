@@ -223,18 +223,10 @@ pub fn Intl_GetListMenuWidth(list_menu: crate::global::View<'_, u8>) -> c_int {
 #[unsafe(no_mangle)]
 pub fn CopyMonCategoryText(dex_num: c_int, dest: crate::global::Loan<'_, u8>) {
     let category_name = {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            (&raw const (*crate::c::view::<u8, _>(&crate::data::pokedex::gPokedexEntries)))
-                .add(dex_num as usize * POKEDEX_ENTRY_SIZE)
-        }
+        crate::global::Link::<u8>::table(&crate::data::pokedex::gPokedexEntries)
+            .add(dex_num as usize * POKEDEX_ENTRY_SIZE)
     };
-    let mut string = {
-        StringCopy(dest, unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            crate::global::Rom::new(category_name)
-        })
-    };
+    let mut string = { StringCopy(dest, category_name.rom()) };
     {
         *string = CHAR_SPACE
     };
@@ -252,7 +244,7 @@ pub fn CopyMonCategoryText(dex_num: c_int, dest: crate::global::Loan<'_, u8>) {
 pub fn GetStringClearToWidth<'a>(
     dest: crate::global::Loan<'a, u8>,
     font_id: c_int,
-    string: crate::global::Rom<u8>,
+    string: crate::global::View<'_, u8>,
     total_string_width: c_int,
 ) -> crate::global::Loan<'a, u8> {
     let (mut buffer, width) = if string.is_null() {
@@ -344,32 +336,16 @@ pub fn ConvertInternationalPlayerNameStripChar(
             StripExtCtrlCodes(string)
         };
     } else {
-        let string = string.ptr();
         let mut buffer = string;
-        while {
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                buffer.add(1).read()
-            }
-        } != EOS
-        {
+        while { buffer.add(1).read() } != EOS {
             buffer = buffer.wrapping_add(1);
         }
 
-        while buffer >= string && {
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                buffer.read()
-            }
-        } == remove_char
-        {
+        while buffer.ptr() >= string.ptr() && { buffer.read() } == remove_char {
             {
-                unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    buffer.write(EOS)
-                }
+                buffer.write(EOS)
             };
-            buffer = buffer.wrapping_sub(1);
+            buffer = buffer.sub(1);
         }
     }
 }

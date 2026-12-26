@@ -162,19 +162,19 @@ const SHINY_STAR_DIAGONAL: i16 = 1;
 const SHINY_STAR_ENCIRCLE: i16 = 0;
 
 static gBallOpenFadeColors: Table<CArray<u16, 20>> =
-    Table((&raw const crate::data::battle_anim_throw::gBallOpenFadeColors).cast());
+    Table::of(&crate::data::battle_anim_throw::gBallOpenFadeColors);
 static sBallParticleAnimNums: Table<CArray<u8, 12>> =
-    Table((&raw const crate::data::battle_anim_throw::sBallParticleAnimNums).cast());
+    Table::of(&crate::data::battle_anim_throw::sBallParticleAnimNums);
 static sBallParticleAnimationFuncs: Table<CArray<Option<fn(u8)>, 12>> =
-    Table((&raw const crate::data::battle_anim_throw::sBallParticleAnimationFuncs).cast());
+    Table::of(&crate::data::battle_anim_throw::sBallParticleAnimationFuncs);
 static sBallParticlePalettes: Table<CArray<CompressedSpritePalette, 12>> =
-    Table((&raw const crate::data::battle_anim_throw::sBallParticlePalettes).cast());
+    Table::of(&crate::data::battle_anim_throw::sBallParticlePalettes);
 static sBallParticleSpriteSheets: Table<CArray<CompressedSpriteSheet, 12>> =
-    Table((&raw const crate::data::battle_anim_throw::sBallParticleSpriteSheets).cast());
+    Table::of(&crate::data::battle_anim_throw::sBallParticleSpriteSheets);
 static sBallParticleSpriteTemplates: Table<CArray<SpriteTemplate, 12>> =
-    Table((&raw const crate::data::battle_anim_throw::sBallParticleSpriteTemplates).cast());
+    Table::of(&crate::data::battle_anim_throw::sBallParticleSpriteTemplates);
 static sCaptureStars: Table<CArray<CaptureStar, 3>> =
-    Table((&raw const crate::data::battle_anim_throw::sCaptureStars).cast());
+    Table::of(&crate::data::battle_anim_throw::sCaptureStars);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gMonShrinkDuration: crate::global::Global<u32> = crate::global::Global::new(0);

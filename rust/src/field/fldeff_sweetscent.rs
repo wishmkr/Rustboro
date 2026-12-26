@@ -15,7 +15,6 @@ use crate::palette::BlendPalettes;
 use crate::party_menu::FieldCallback_PrepareFadeInFromMenu;
 use crate::party_menu::GetCursorSelectionMonId;
 use crate::wild_encounter::SweetScentWildEncounter;
-use core::ptr::addr_of;
 
 const FLDEFF_SWEET_SCENT: u8 = 51;
 const SE_M_SWEET_SCENT: u16 = 236;
@@ -151,12 +150,7 @@ fn fail_sweet_scent_encounter(task_id: u8) {
         SetWeatherPalStateIdle()
     };
     {
-        ScriptContext_SetupScript(unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            crate::global::Rom::new(addr_of!(
-                (*crate::label!(EventScript_FailSweetScent).cast::<u8>())
-            ))
-        })
+        ScriptContext_SetupScript(crate::label!(EventScript_FailSweetScent))
     };
     {
         DestroyTask(task_id)

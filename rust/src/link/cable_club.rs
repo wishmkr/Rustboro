@@ -122,9 +122,9 @@ const tWindowId: usize = 5;
 // Data tables (translate with cdata.py): sWindowTemplate_LinkPlayerCount sTrainerCardColorNames
 
 static sTrainerCardColorNames: Table<CArray<crate::global::Link<u8>, 4>> =
-    Table((&raw const crate::data::cable_club::sTrainerCardColorNames).cast());
+    Table::of(&crate::data::cable_club::sTrainerCardColorNames);
 static sWindowTemplate_LinkPlayerCount: Table<WindowTemplate> =
-    Table((&raw const crate::data::cable_club::sWindowTemplate_LinkPlayerCount).cast());
+    Table::of(&crate::data::cable_club::sWindowTemplate_LinkPlayerCount);
 
 /// `AddTextPrinterParameterized` with this module's view of its types.
 #[inline]

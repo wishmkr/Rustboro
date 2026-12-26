@@ -286,41 +286,34 @@ const NO_FLAG_TO_SET: u16 = 65535;
 const REMATCH_CALL_START: u16 = 65534;
 
 static sCheckPageOverrides: Table<CArray<MatchCallCheckPageOverride, 4>> =
-    Table((&raw const crate::data::pokenav_match_call_data::sCheckPageOverrides).cast());
+    Table::of(&crate::data::pokenav_match_call_data::sCheckPageOverrides);
 static sMatchCallGetEnabledFuncs: Table<CArray<Option<fn(match_call_t) -> u32>, 5>> =
-    Table((&raw const crate::data::pokenav_match_call_data::sMatchCallGetEnabledFuncs).cast());
+    Table::of(&crate::data::pokenav_match_call_data::sMatchCallGetEnabledFuncs);
 static sMatchCallGetMapSecFuncs: Table<CArray<Option<fn(match_call_t) -> u8>, 5>> =
-    Table((&raw const crate::data::pokenav_match_call_data::sMatchCallGetMapSecFuncs).cast());
+    Table::of(&crate::data::pokenav_match_call_data::sMatchCallGetMapSecFuncs);
 static sMatchCallHeaders: Table<CArray<match_call_t, 21>> =
-    Table((&raw const crate::data::pokenav_match_call_data::sMatchCallHeaders).cast());
+    Table::of(&crate::data::pokenav_match_call_data::sMatchCallHeaders);
 static sMatchCall_GetMessageFunctions: Table<
     CArray<Option<fn(match_call_t, crate::global::Link<u8>)>, 5>,
-> = Table((&raw const crate::data::pokenav_match_call_data::sMatchCall_GetMessageFunctions).cast());
+> = Table::of(&crate::data::pokenav_match_call_data::sMatchCall_GetMessageFunctions);
 static sMatchCall_GetNameAndDescFunctions: Table<
     CArray<
         Option<
             fn(
                 match_call_t,
-                crate::global::Link<crate::global::Link<u8>>,
-                crate::global::Link<crate::global::Link<u8>>,
+                crate::global::Loan<'_, crate::global::Link<u8>>,
+                crate::global::Loan<'_, crate::global::Link<u8>>,
             ),
         >,
         5,
     >,
-> = Table(
-    (&raw const crate::data::pokenav_match_call_data::sMatchCall_GetNameAndDescFunctions).cast(),
-);
+> = Table::of(&crate::data::pokenav_match_call_data::sMatchCall_GetNameAndDescFunctions);
 static sMatchCall_GetRematchTableIdxFunctions: Table<CArray<Option<fn(match_call_t) -> u32>, 5>> =
-    Table(
-        (&raw const crate::data::pokenav_match_call_data::sMatchCall_GetRematchTableIdxFunctions)
-            .cast(),
-    );
-static sMatchCall_HasCheckPageFunctions: Table<CArray<Option<fn(match_call_t) -> u32>, 5>> = Table(
-    (&raw const crate::data::pokenav_match_call_data::sMatchCall_HasCheckPageFunctions).cast(),
-);
-static sMatchCall_IsRematchableFunctions: Table<CArray<Option<fn(match_call_t) -> u32>, 5>> = Table(
-    (&raw const crate::data::pokenav_match_call_data::sMatchCall_IsRematchableFunctions).cast(),
-);
+    Table::of(&crate::data::pokenav_match_call_data::sMatchCall_GetRematchTableIdxFunctions);
+static sMatchCall_HasCheckPageFunctions: Table<CArray<Option<fn(match_call_t) -> u32>, 5>> =
+    Table::of(&crate::data::pokenav_match_call_data::sMatchCall_HasCheckPageFunctions);
+static sMatchCall_IsRematchableFunctions: Table<CArray<Option<fn(match_call_t) -> u32>, 5>> =
+    Table::of(&crate::data::pokenav_match_call_data::sMatchCall_IsRematchableFunctions);
 
 fn MatchCallGetFunctionIndex(matchCall: match_call_t) -> u32 {
     match {
@@ -727,8 +720,8 @@ fn MatchCall_BufferCallMessageTextByRematchTeam(
 }
 pub fn MatchCall_GetNameAndDesc(
     idx: u32,
-    desc: crate::global::Link<crate::global::Link<u8>>,
-    name: crate::global::Link<crate::global::Link<u8>>,
+    desc: crate::global::Loan<'_, crate::global::Link<u8>>,
+    name: crate::global::Loan<'_, crate::global::Link<u8>>,
 ) {
     if idx >= 21 {
         return;
@@ -833,12 +826,12 @@ fn MatchCall_GetNameAndDescByRematchIdx(
     mut desc: crate::global::Loan<'_, crate::global::Link<u8>>,
     mut name: crate::global::Loan<'_, crate::global::Link<u8>>,
 ) {
-    let trainer: &crate::global::Global<Trainer> = crate::global::cell(
-        (*crate::c::view::<CArray<Trainer, 0>, _>(&crate::data::data_tables::gTrainers))
-            .as_ptr()
-            .cast_mut()
-            .at(GetTrainerIdxByRematchIdx(idx)),
-    );
+    let trainer: &crate::global::Global<Trainer> = crate::global::Rom::of(
+        &(*crate::c::view::<CArray<Trainer, 0>, _>(&crate::data::data_tables::gTrainers))
+            [GetTrainerIdxByRematchIdx(idx)],
+    )
+    .link()
+    .r();
     *desc = crate::global::Link::first(
         &(*crate::c::view::<CArray<CArray<u8, 13>, 0>, _>(
             &crate::data::data_tables::gTrainerClassNames,

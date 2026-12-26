@@ -219,7 +219,7 @@ fn advance_pan(task_id: u8) -> Option<usize> {
 
 #[inline]
 fn pan_at(step: usize) -> i16 {
-    i16::from(unsafe { sTruckCamera_HorizontalTable.as_ptr().add(step).read() } as i8)
+    i16::from({ *crate::global::View::items(&sTruckCamera_HorizontalTable.0).at(step) } as i8)
 }
 
 fn task_truck2(task_id: u8) {
@@ -472,20 +472,12 @@ pub fn Task_HandlePorthole(task_id: u8) {
                 return;
             }
             let script = if { cruise_state.read() } == SS_TIDAL_DEPART_SLATEPORT {
-                sSSTidalSailEastMovementScript.as_ptr()
+                sSSTidalSailEastMovementScript.rom()
             } else {
-                sSSTidalSailWestMovementScript.as_ptr()
+                sSSTidalSailWestMovementScript.rom()
             };
             {
-                ScriptMovement_StartObjectMovementScript(
-                    LOCALID_PLAYER,
-                    map_num,
-                    map_group,
-                    unsafe {
-                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                        crate::global::Rom::new(script)
-                    },
-                )
+                ScriptMovement_StartObjectMovementScript(LOCALID_PLAYER, map_num, map_group, script)
             };
             put(0, IDLE_CHECK);
         }

@@ -68,12 +68,12 @@ fn slot_id2() -> u8 {
 
 #[inline]
 fn max_hp(slot: u8) -> u16 {
-    GetMonData2((party_mon(slot as usize)).ptr(), MON_DATA_MAX_HP) as u16
+    GetMonData2(party_mon(slot as usize), MON_DATA_MAX_HP) as u16
 }
 
 #[inline]
 fn current_hp(slot: u8) -> u16 {
-    GetMonData2((party_mon(slot as usize)).ptr(), MON_DATA_HP) as u16
+    GetMonData2(party_mon(slot as usize), MON_DATA_HP) as u16
 }
 
 #[unsafe(no_mangle)]

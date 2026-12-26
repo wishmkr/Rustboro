@@ -122,25 +122,24 @@ const _: () = {
 const HILL_MAX_TIME: u32 = 0x34bbf;
 
 static sChallengeData: Table<CArray<crate::global::Link<TrainerHillChallenge>, 4>> =
-    Table((&raw const crate::data::trainer_hill::sChallengeData).cast());
-static sEReader_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::trainer_hill::sEReader_Pal).cast());
+    Table::of(&crate::data::trainer_hill::sChallengeData);
+static sEReader_Pal: Table<CArray<u16, 16>> = Table::of(&crate::data::trainer_hill::sEReader_Pal);
 static sHillFunctions: Table<CArray<Option<fn()>, 18>> =
-    Table((&raw const crate::data::trainer_hill::sHillFunctions).cast());
+    Table::of(&crate::data::trainer_hill::sHillFunctions);
 static sModeStrings: Table<CArray<crate::global::Link<u8>, 4>> =
-    Table((&raw const crate::data::trainer_hill::sModeStrings).cast());
+    Table::of(&crate::data::trainer_hill::sModeStrings);
 static sNextFloorMapNum: Table<CArray<u32, 4>> =
-    Table((&raw const crate::data::trainer_hill::sNextFloorMapNum).cast());
+    Table::of(&crate::data::trainer_hill::sNextFloorMapNum);
 static sPrizeListSets: Table<CArray<crate::global::Link<crate::global::Link<u16>>, 2>> =
-    Table((&raw const crate::data::trainer_hill::sPrizeListSets).cast());
+    Table::of(&crate::data::trainer_hill::sPrizeListSets);
 static sRecordWinColors: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::trainer_hill::sRecordWinColors).cast());
+    Table::of(&crate::data::trainer_hill::sRecordWinColors);
 static sTrainerClassesAndMusic: Table<CArray<sTrainerClassesAndMusic_0_t, 54>> =
-    Table((&raw const crate::data::trainer_hill::sTrainerClassesAndMusic).cast());
+    Table::of(&crate::data::trainer_hill::sTrainerClassesAndMusic);
 static sTrainerObjectEventTemplate: Table<ObjectEventTemplate> =
-    Table((&raw const crate::data::trainer_hill::sTrainerObjectEventTemplate).cast());
+    Table::of(&crate::data::trainer_hill::sTrainerObjectEventTemplate);
 static sTrainerPartySlots: Table<CArray<CArray<u8, 3>, 2>> =
-    Table((&raw const crate::data::trainer_hill::sTrainerPartySlots).cast());
+    Table::of(&crate::data::trainer_hill::sTrainerPartySlots);
 
 pub(crate) static sHillData: crate::global::Slot<typeof___sHillData_0_t> =
     crate::global::Slot::new();

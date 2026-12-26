@@ -154,115 +154,109 @@ const MAX_SMOKE: i32 = 10;
 const RAY_ANIM_DUO_FIGHT_PRE: u8 = 0;
 
 static sBgTemplates_Charges: Table<CArray<BgTemplate, 4>> =
-    Table((&raw const crate::data::rayquaza_scene::sBgTemplates_Charges).cast());
+    Table::of(&crate::data::rayquaza_scene::sBgTemplates_Charges);
 static sBgTemplates_ChasesAway: Table<CArray<BgTemplate, 3>> =
-    Table((&raw const crate::data::rayquaza_scene::sBgTemplates_ChasesAway).cast());
+    Table::of(&crate::data::rayquaza_scene::sBgTemplates_ChasesAway);
 static sBgTemplates_Descends: Table<CArray<BgTemplate, 4>> =
-    Table((&raw const crate::data::rayquaza_scene::sBgTemplates_Descends).cast());
+    Table::of(&crate::data::rayquaza_scene::sBgTemplates_Descends);
 static sBgTemplates_DuoFight: Table<CArray<BgTemplate, 3>> =
-    Table((&raw const crate::data::rayquaza_scene::sBgTemplates_DuoFight).cast());
+    Table::of(&crate::data::rayquaza_scene::sBgTemplates_DuoFight);
 static sBgTemplates_TakesFlight: Table<CArray<BgTemplate, 3>> =
-    Table((&raw const crate::data::rayquaza_scene::sBgTemplates_TakesFlight).cast());
+    Table::of(&crate::data::rayquaza_scene::sBgTemplates_TakesFlight);
 static sScanlineParams_DuoFight_Clouds: Table<ScanlineEffectParams> =
-    Table((&raw const crate::data::rayquaza_scene::sScanlineParams_DuoFight_Clouds).cast());
+    Table::of(&crate::data::rayquaza_scene::sScanlineParams_DuoFight_Clouds);
 static sSpritePal_ChasesAway_Groudon: Table<CompressedSpritePalette> =
-    Table((&raw const crate::data::rayquaza_scene::sSpritePal_ChasesAway_Groudon).cast());
+    Table::of(&crate::data::rayquaza_scene::sSpritePal_ChasesAway_Groudon);
 static sSpritePal_ChasesAway_Kyogre: Table<CompressedSpritePalette> =
-    Table((&raw const crate::data::rayquaza_scene::sSpritePal_ChasesAway_Kyogre).cast());
+    Table::of(&crate::data::rayquaza_scene::sSpritePal_ChasesAway_Kyogre);
 static sSpritePal_ChasesAway_KyogreSplash: Table<CompressedSpritePalette> =
-    Table((&raw const crate::data::rayquaza_scene::sSpritePal_ChasesAway_KyogreSplash).cast());
+    Table::of(&crate::data::rayquaza_scene::sSpritePal_ChasesAway_KyogreSplash);
 static sSpritePal_ChasesAway_Rayquaza: Table<CompressedSpritePalette> =
-    Table((&raw const crate::data::rayquaza_scene::sSpritePal_ChasesAway_Rayquaza).cast());
+    Table::of(&crate::data::rayquaza_scene::sSpritePal_ChasesAway_Rayquaza);
 static sSpritePal_Descends_Rayquaza: Table<CompressedSpritePalette> =
-    Table((&raw const crate::data::rayquaza_scene::sSpritePal_Descends_Rayquaza).cast());
+    Table::of(&crate::data::rayquaza_scene::sSpritePal_Descends_Rayquaza);
 static sSpritePal_DuoFight_Groudon: Table<CompressedSpritePalette> =
-    Table((&raw const crate::data::rayquaza_scene::sSpritePal_DuoFight_Groudon).cast());
+    Table::of(&crate::data::rayquaza_scene::sSpritePal_DuoFight_Groudon);
 static sSpritePal_DuoFight_Kyogre: Table<CompressedSpritePalette> =
-    Table((&raw const crate::data::rayquaza_scene::sSpritePal_DuoFight_Kyogre).cast());
+    Table::of(&crate::data::rayquaza_scene::sSpritePal_DuoFight_Kyogre);
 static sSpritePal_TakesFlight_Smoke: Table<CompressedSpritePalette> =
-    Table((&raw const crate::data::rayquaza_scene::sSpritePal_TakesFlight_Smoke).cast());
+    Table::of(&crate::data::rayquaza_scene::sSpritePal_TakesFlight_Smoke);
 static sSpriteSheet_ChasesAway_Groudon: Table<CompressedSpriteSheet> =
-    Table((&raw const crate::data::rayquaza_scene::sSpriteSheet_ChasesAway_Groudon).cast());
+    Table::of(&crate::data::rayquaza_scene::sSpriteSheet_ChasesAway_Groudon);
 static sSpriteSheet_ChasesAway_GroudonTail: Table<CompressedSpriteSheet> =
-    Table((&raw const crate::data::rayquaza_scene::sSpriteSheet_ChasesAway_GroudonTail).cast());
+    Table::of(&crate::data::rayquaza_scene::sSpriteSheet_ChasesAway_GroudonTail);
 static sSpriteSheet_ChasesAway_Kyogre: Table<CompressedSpriteSheet> =
-    Table((&raw const crate::data::rayquaza_scene::sSpriteSheet_ChasesAway_Kyogre).cast());
+    Table::of(&crate::data::rayquaza_scene::sSpriteSheet_ChasesAway_Kyogre);
 static sSpriteSheet_ChasesAway_KyogreSplash: Table<CompressedSpriteSheet> =
-    Table((&raw const crate::data::rayquaza_scene::sSpriteSheet_ChasesAway_KyogreSplash).cast());
+    Table::of(&crate::data::rayquaza_scene::sSpriteSheet_ChasesAway_KyogreSplash);
 static sSpriteSheet_ChasesAway_Rayquaza: Table<CompressedSpriteSheet> =
-    Table((&raw const crate::data::rayquaza_scene::sSpriteSheet_ChasesAway_Rayquaza).cast());
+    Table::of(&crate::data::rayquaza_scene::sSpriteSheet_ChasesAway_Rayquaza);
 static sSpriteSheet_ChasesAway_RayquazaTail: Table<CompressedSpriteSheet> =
-    Table((&raw const crate::data::rayquaza_scene::sSpriteSheet_ChasesAway_RayquazaTail).cast());
+    Table::of(&crate::data::rayquaza_scene::sSpriteSheet_ChasesAway_RayquazaTail);
 static sSpriteSheet_Descends_Rayquaza: Table<CompressedSpriteSheet> =
-    Table((&raw const crate::data::rayquaza_scene::sSpriteSheet_Descends_Rayquaza).cast());
+    Table::of(&crate::data::rayquaza_scene::sSpriteSheet_Descends_Rayquaza);
 static sSpriteSheet_Descends_RayquazaTail: Table<CompressedSpriteSheet> =
-    Table((&raw const crate::data::rayquaza_scene::sSpriteSheet_Descends_RayquazaTail).cast());
+    Table::of(&crate::data::rayquaza_scene::sSpriteSheet_Descends_RayquazaTail);
 static sSpriteSheet_DuoFight_Groudon: Table<CompressedSpriteSheet> =
-    Table((&raw const crate::data::rayquaza_scene::sSpriteSheet_DuoFight_Groudon).cast());
+    Table::of(&crate::data::rayquaza_scene::sSpriteSheet_DuoFight_Groudon);
 static sSpriteSheet_DuoFight_GroudonClaw: Table<CompressedSpriteSheet> =
-    Table((&raw const crate::data::rayquaza_scene::sSpriteSheet_DuoFight_GroudonClaw).cast());
+    Table::of(&crate::data::rayquaza_scene::sSpriteSheet_DuoFight_GroudonClaw);
 static sSpriteSheet_DuoFight_GroudonShoulder: Table<CompressedSpriteSheet> =
-    Table((&raw const crate::data::rayquaza_scene::sSpriteSheet_DuoFight_GroudonShoulder).cast());
+    Table::of(&crate::data::rayquaza_scene::sSpriteSheet_DuoFight_GroudonShoulder);
 static sSpriteSheet_DuoFight_Kyogre: Table<CompressedSpriteSheet> =
-    Table((&raw const crate::data::rayquaza_scene::sSpriteSheet_DuoFight_Kyogre).cast());
+    Table::of(&crate::data::rayquaza_scene::sSpriteSheet_DuoFight_Kyogre);
 static sSpriteSheet_DuoFight_KyogreDorsalFin: Table<CompressedSpriteSheet> =
-    Table((&raw const crate::data::rayquaza_scene::sSpriteSheet_DuoFight_KyogreDorsalFin).cast());
+    Table::of(&crate::data::rayquaza_scene::sSpriteSheet_DuoFight_KyogreDorsalFin);
 static sSpriteSheet_DuoFight_KyogrePectoralFin: Table<CompressedSpriteSheet> =
-    Table((&raw const crate::data::rayquaza_scene::sSpriteSheet_DuoFight_KyogrePectoralFin).cast());
+    Table::of(&crate::data::rayquaza_scene::sSpriteSheet_DuoFight_KyogrePectoralFin);
 static sSpriteSheet_TakesFlight_Smoke: Table<CompressedSpriteSheet> =
-    Table((&raw const crate::data::rayquaza_scene::sSpriteSheet_TakesFlight_Smoke).cast());
+    Table::of(&crate::data::rayquaza_scene::sSpriteSheet_TakesFlight_Smoke);
 static sSpriteTemplate_ChasesAway_Groudon: Table<SpriteTemplate> =
-    Table((&raw const crate::data::rayquaza_scene::sSpriteTemplate_ChasesAway_Groudon).cast());
+    Table::of(&crate::data::rayquaza_scene::sSpriteTemplate_ChasesAway_Groudon);
 static sSpriteTemplate_ChasesAway_GroudonTail: Table<SpriteTemplate> =
-    Table((&raw const crate::data::rayquaza_scene::sSpriteTemplate_ChasesAway_GroudonTail).cast());
+    Table::of(&crate::data::rayquaza_scene::sSpriteTemplate_ChasesAway_GroudonTail);
 static sSpriteTemplate_ChasesAway_Kyogre: Table<SpriteTemplate> =
-    Table((&raw const crate::data::rayquaza_scene::sSpriteTemplate_ChasesAway_Kyogre).cast());
+    Table::of(&crate::data::rayquaza_scene::sSpriteTemplate_ChasesAway_Kyogre);
 static sSpriteTemplate_ChasesAway_KyogreSplash: Table<SpriteTemplate> =
-    Table((&raw const crate::data::rayquaza_scene::sSpriteTemplate_ChasesAway_KyogreSplash).cast());
+    Table::of(&crate::data::rayquaza_scene::sSpriteTemplate_ChasesAway_KyogreSplash);
 static sSpriteTemplate_ChasesAway_Rayquaza: Table<SpriteTemplate> =
-    Table((&raw const crate::data::rayquaza_scene::sSpriteTemplate_ChasesAway_Rayquaza).cast());
+    Table::of(&crate::data::rayquaza_scene::sSpriteTemplate_ChasesAway_Rayquaza);
 static sSpriteTemplate_ChasesAway_RayquazaTail: Table<SpriteTemplate> =
-    Table((&raw const crate::data::rayquaza_scene::sSpriteTemplate_ChasesAway_RayquazaTail).cast());
+    Table::of(&crate::data::rayquaza_scene::sSpriteTemplate_ChasesAway_RayquazaTail);
 static sSpriteTemplate_Descends_Rayquaza: Table<SpriteTemplate> =
-    Table((&raw const crate::data::rayquaza_scene::sSpriteTemplate_Descends_Rayquaza).cast());
+    Table::of(&crate::data::rayquaza_scene::sSpriteTemplate_Descends_Rayquaza);
 static sSpriteTemplate_Descends_RayquazaTail: Table<SpriteTemplate> =
-    Table((&raw const crate::data::rayquaza_scene::sSpriteTemplate_Descends_RayquazaTail).cast());
+    Table::of(&crate::data::rayquaza_scene::sSpriteTemplate_Descends_RayquazaTail);
 static sSpriteTemplate_DuoFightPre_Groudon: Table<SpriteTemplate> =
-    Table((&raw const crate::data::rayquaza_scene::sSpriteTemplate_DuoFightPre_Groudon).cast());
+    Table::of(&crate::data::rayquaza_scene::sSpriteTemplate_DuoFightPre_Groudon);
 static sSpriteTemplate_DuoFightPre_GroudonClaw: Table<SpriteTemplate> =
-    Table((&raw const crate::data::rayquaza_scene::sSpriteTemplate_DuoFightPre_GroudonClaw).cast());
-static sSpriteTemplate_DuoFightPre_GroudonShoulder: Table<SpriteTemplate> = Table(
-    (&raw const crate::data::rayquaza_scene::sSpriteTemplate_DuoFightPre_GroudonShoulder).cast(),
-);
+    Table::of(&crate::data::rayquaza_scene::sSpriteTemplate_DuoFightPre_GroudonClaw);
+static sSpriteTemplate_DuoFightPre_GroudonShoulder: Table<SpriteTemplate> =
+    Table::of(&crate::data::rayquaza_scene::sSpriteTemplate_DuoFightPre_GroudonShoulder);
 static sSpriteTemplate_DuoFightPre_Kyogre: Table<SpriteTemplate> =
-    Table((&raw const crate::data::rayquaza_scene::sSpriteTemplate_DuoFightPre_Kyogre).cast());
-static sSpriteTemplate_DuoFightPre_KyogreDorsalFin: Table<SpriteTemplate> = Table(
-    (&raw const crate::data::rayquaza_scene::sSpriteTemplate_DuoFightPre_KyogreDorsalFin).cast(),
-);
-static sSpriteTemplate_DuoFightPre_KyogrePectoralFin: Table<SpriteTemplate> = Table(
-    (&raw const crate::data::rayquaza_scene::sSpriteTemplate_DuoFightPre_KyogrePectoralFin).cast(),
-);
+    Table::of(&crate::data::rayquaza_scene::sSpriteTemplate_DuoFightPre_Kyogre);
+static sSpriteTemplate_DuoFightPre_KyogreDorsalFin: Table<SpriteTemplate> =
+    Table::of(&crate::data::rayquaza_scene::sSpriteTemplate_DuoFightPre_KyogreDorsalFin);
+static sSpriteTemplate_DuoFightPre_KyogrePectoralFin: Table<SpriteTemplate> =
+    Table::of(&crate::data::rayquaza_scene::sSpriteTemplate_DuoFightPre_KyogrePectoralFin);
 static sSpriteTemplate_DuoFight_Groudon: Table<SpriteTemplate> =
-    Table((&raw const crate::data::rayquaza_scene::sSpriteTemplate_DuoFight_Groudon).cast());
+    Table::of(&crate::data::rayquaza_scene::sSpriteTemplate_DuoFight_Groudon);
 static sSpriteTemplate_DuoFight_GroudonClaw: Table<SpriteTemplate> =
-    Table((&raw const crate::data::rayquaza_scene::sSpriteTemplate_DuoFight_GroudonClaw).cast());
-static sSpriteTemplate_DuoFight_GroudonShoulder: Table<SpriteTemplate> = Table(
-    (&raw const crate::data::rayquaza_scene::sSpriteTemplate_DuoFight_GroudonShoulder).cast(),
-);
+    Table::of(&crate::data::rayquaza_scene::sSpriteTemplate_DuoFight_GroudonClaw);
+static sSpriteTemplate_DuoFight_GroudonShoulder: Table<SpriteTemplate> =
+    Table::of(&crate::data::rayquaza_scene::sSpriteTemplate_DuoFight_GroudonShoulder);
 static sSpriteTemplate_DuoFight_Kyogre: Table<SpriteTemplate> =
-    Table((&raw const crate::data::rayquaza_scene::sSpriteTemplate_DuoFight_Kyogre).cast());
-static sSpriteTemplate_DuoFight_KyogreDorsalFin: Table<SpriteTemplate> = Table(
-    (&raw const crate::data::rayquaza_scene::sSpriteTemplate_DuoFight_KyogreDorsalFin).cast(),
-);
-static sSpriteTemplate_DuoFight_KyogrePectoralFin: Table<SpriteTemplate> = Table(
-    (&raw const crate::data::rayquaza_scene::sSpriteTemplate_DuoFight_KyogrePectoralFin).cast(),
-);
+    Table::of(&crate::data::rayquaza_scene::sSpriteTemplate_DuoFight_Kyogre);
+static sSpriteTemplate_DuoFight_KyogreDorsalFin: Table<SpriteTemplate> =
+    Table::of(&crate::data::rayquaza_scene::sSpriteTemplate_DuoFight_KyogreDorsalFin);
+static sSpriteTemplate_DuoFight_KyogrePectoralFin: Table<SpriteTemplate> =
+    Table::of(&crate::data::rayquaza_scene::sSpriteTemplate_DuoFight_KyogrePectoralFin);
 static sSpriteTemplate_TakesFlight_Smoke: Table<SpriteTemplate> =
-    Table((&raw const crate::data::rayquaza_scene::sSpriteTemplate_TakesFlight_Smoke).cast());
+    Table::of(&crate::data::rayquaza_scene::sSpriteTemplate_TakesFlight_Smoke);
 static sTakesFlight_SmokeCoords: Table<CArray<CArray<i8, 2>, 10>> =
-    Table((&raw const crate::data::rayquaza_scene::sTakesFlight_SmokeCoords).cast());
+    Table::of(&crate::data::rayquaza_scene::sTakesFlight_SmokeCoords);
 static sTasksForAnimations: Table<CArray<Option<fn(u8)>, 7>> =
-    Table((&raw const crate::data::rayquaza_scene::sTasksForAnimations).cast());
+    Table::of(&crate::data::rayquaza_scene::sTasksForAnimations);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sRayScene: crate::global::Slot<RayquazaScene> = crate::global::Slot::new();

@@ -138,17 +138,17 @@ const WIN_MSG: u8 = 1;
 const WIN_TIME: u8 = 0;
 
 static sBgTemplates: Table<CArray<BgTemplate, 1>> =
-    Table((&raw const crate::data::reset_rtc_screen::sBgTemplates).cast());
+    Table::of(&crate::data::reset_rtc_screen::sBgTemplates);
 static sInputMap: Table<CArray<ResetRtcInputMap, 5>> =
-    Table((&raw const crate::data::reset_rtc_screen::sInputMap).cast());
+    Table::of(&crate::data::reset_rtc_screen::sInputMap);
 static sInputTimeWindow: Table<WindowTemplate> =
-    Table((&raw const crate::data::reset_rtc_screen::sInputTimeWindow).cast());
+    Table::of(&crate::data::reset_rtc_screen::sInputTimeWindow);
 static sSpritePalette_Arrow: Table<SpritePalette> =
-    Table((&raw const crate::data::reset_rtc_screen::sSpritePalette_Arrow).cast());
+    Table::of(&crate::data::reset_rtc_screen::sSpritePalette_Arrow);
 static sSpriteTemplate_Arrow: Table<SpriteTemplate> =
-    Table((&raw const crate::data::reset_rtc_screen::sSpriteTemplate_Arrow).cast());
+    Table::of(&crate::data::reset_rtc_screen::sSpriteTemplate_Arrow);
 static sWindowTemplates: Table<CArray<WindowTemplate, 3>> =
-    Table((&raw const crate::data::reset_rtc_screen::sWindowTemplates).cast());
+    Table::of(&crate::data::reset_rtc_screen::sWindowTemplates);
 
 /// `AddTextPrinterParameterized` with this module's view of its types.
 #[inline]

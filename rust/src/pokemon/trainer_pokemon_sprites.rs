@@ -11,7 +11,7 @@ use crate::ffi::{
     ST_OAM_AFFINE_NORMAL, ST_OAM_OBJ_NORMAL, ST_OAM_SQUARE, SpriteTemplate, set_oam_palette_num,
     sprite,
 };
-use crate::malloc::{Alloc, Free};
+use crate::malloc::Free;
 use crate::sprite::{
     CreateSprite, DestroySprite, FreeSpritePaletteByTag, GetSpritePaletteTagByPaletteNum,
     gDummySpriteAffineAnimTable,
@@ -43,6 +43,7 @@ const FAILED: u16 = 0xffff;
 
 /// `struct SpriteFrameImage { const void *data; u16 size; }`
 #[repr(C, align(4))]
+#[derive(Clone, Copy)]
 struct SpriteFrameImage {
     data: crate::global::Rom<u8>,
     size: u16,
@@ -150,17 +151,12 @@ fn sheet(
 
 #[inline]
 fn trainer_palette(index: u16) -> crate::global::Rom<CompressedSpritePalette> {
-    unsafe {
-        // SAFETY: a table in ROM.
-        crate::global::Rom::new(
-            (&raw const (*crate::c::view::<CompressedSpritePalette, _>(
-                &crate::data::data_tables::gTrainerFrontPicPaletteTable,
-            )))
-                .cast::<u8>()
-                .wrapping_add(usize::from(index) * SHEET_SIZE)
-                .cast(),
-        )
-    }
+    crate::global::Rom::of(&*crate::c::view::<CompressedSpritePalette, _>(
+        &crate::data::data_tables::gTrainerFrontPicPaletteTable,
+    ))
+    .cast::<u8>()
+    .wrapping_add(usize::from(index) * SHEET_SIZE)
+    .cast()
 }
 
 #[unsafe(no_mangle)]
@@ -183,25 +179,15 @@ fn decompress_pic(
 ) -> bool {
     if !is_trainer {
         let table = if is_front_pic != 0 {
-            &raw const (*crate::c::view::<CompressedSpriteSheet, _>(
+            crate::global::Rom::of(&*crate::c::view::<CompressedSpriteSheet, _>(
                 &crate::data::data_tables::gMonFrontPicTable,
             ))
         } else {
-            &raw const (*crate::c::view::<CompressedSpriteSheet, _>(
+            crate::global::Rom::of(&*crate::c::view::<CompressedSpriteSheet, _>(
                 &crate::data::data_tables::gMonBackPicTable,
             ))
         };
-        let src = {
-            sheet(
-                {
-                    unsafe {
-                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                        crate::global::Rom::new(table)
-                    }
-                },
-                pic_id,
-            )
-        };
+        let src = { sheet(table, pic_id) };
         let species = i32::from(pic_id);
         if ignore_deoxys {
             {
@@ -216,26 +202,16 @@ fn decompress_pic(
         // Trainer back pics aren't compressed; decompressing them works only
         // because the bytes where a header would be are all zero. Kept as is.
         let table = if is_front_pic != 0 {
-            &raw const (*crate::c::view::<CompressedSpriteSheet, _>(
+            crate::global::Rom::of(&*crate::c::view::<CompressedSpriteSheet, _>(
                 &crate::data::data_tables::gTrainerFrontPicTable,
             ))
         } else {
-            &raw const (*crate::c::view::<CompressedSpriteSheet, _>(
+            crate::global::Rom::of(&*crate::c::view::<CompressedSpriteSheet, _>(
                 &crate::data::data_tables::gTrainerBackPicTable,
             ))
         };
         {
-            DecompressPicFromTable(
-                sheet(
-                    unsafe {
-                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                        crate::global::Rom::new(table)
-                    },
-                    pic_id,
-                ),
-                dest,
-                i32::from(pic_id),
-            )
+            DecompressPicFromTable(sheet(table, pic_id), dest, i32::from(pic_id))
         };
     }
     false
@@ -265,14 +241,7 @@ fn load_palette_by_tag_or_slot(
             personality,
         )),
         (true, true) => {
-            LoadCompressedPalette(
-                unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    crate::global::Rom::new((*trainer_palette(species)).data)
-                },
-                offset,
-                PLTT_SIZE_4BPP,
-            )
+            LoadCompressedPalette((*trainer_palette(species)).data, offset, PLTT_SIZE_4BPP)
         }
         (true, false) => LoadCompressedSpritePalette(trainer_palette(species)),
     }
@@ -289,19 +258,10 @@ fn load_palette_by_slot(
     let src = if is_trainer {
         (*trainer_palette(species)).data
     } else {
-        (GetMonSpritePalFromSpeciesAndPersonality(species, ot_id, personality)).as_ptr()
+        GetMonSpritePalFromSpeciesAndPersonality(species, ot_id, personality)
     };
     {
-        LoadCompressedPalette(
-            {
-                unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    crate::global::Rom::new(src)
-                }
-            },
-            offset,
-            PLTT_SIZE_4BPP,
-        )
+        LoadCompressedPalette(src, offset, PLTT_SIZE_4BPP)
     };
 }
 
@@ -317,27 +277,18 @@ fn alloc_frames(
     crate::global::Link<u8>,
     crate::global::Link<SpriteFrameImage>,
 )> {
-    let frame_pics = { Alloc(frame_size * frames) };
+    let frame_pics = crate::global::Link::<u8>::heap(false, frame_size * frames);
     if frame_pics.is_null() {
         return None;
     }
-    let images = { Alloc(8 * frames) }.cast::<SpriteFrameImage>();
+    let images = crate::global::Link::<u8>::heap(false, 8 * frames).cast::<SpriteFrameImage>();
     if images.is_null() {
         {
-            Free(frame_pics)
+            Free(frame_pics.ptr())
         };
         return None;
     }
-    Some((
-        unsafe {
-            // SAFETY: memory just taken from the heap.
-            crate::global::Link::new(frame_pics)
-        },
-        unsafe {
-            // SAFETY: memory just taken from the heap.
-            crate::global::Link::new(images)
-        },
-    ))
+    Some((frame_pics, images))
 }
 
 fn fill_images(
@@ -425,13 +376,10 @@ fn create_pic_sprite(
         (*t).tile_tag = TAG_NONE;
         (*t).oam = &raw const OAM_NORMAL;
         (*t).anims = if is_trainer {
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                (&raw const (*(&raw const crate::data::data_tables::gTrainerFrontAnimsPtrTable)
-                    .cast::<[*const RomPtr<crate::ffi::AnimCmd>; 1]>()))
-                    .cast::<*const RomPtr<crate::ffi::AnimCmd>>()
-                    .read()
-            }
+            crate::global::Rom::of(&crate::data::data_tables::gTrainerFrontAnimsPtrTable)
+                .cast::<[*const RomPtr<crate::ffi::AnimCmd>; 1]>()
+                .cast::<*const RomPtr<crate::ffi::AnimCmd>>()
+                .read()
         } else {
             (&raw const (*crate::c::view::<u8, _>(&crate::data::data_tables::gAnims_MonPic))).cast()
         };
@@ -476,7 +424,7 @@ pub fn CreateMonPicSprite_Affine(
     let Some(slot) = free_slot() else {
         return FAILED;
     };
-    let frame_pics = { Alloc(MON_PIC_SIZE * MAX_MON_PIC_FRAMES) };
+    let frame_pics = crate::global::Link::<u8>::heap(false, MON_PIC_SIZE * MAX_MON_PIC_FRAMES);
     if frame_pics.is_null() {
         return FAILED;
     }
@@ -486,56 +434,31 @@ pub fn CreateMonPicSprite_Affine(
     } else {
         flags
     };
-    let images = { Alloc(8 * MAX_MON_PIC_FRAMES) }.cast::<SpriteFrameImage>();
+    let images =
+        crate::global::Link::<u8>::heap(false, 8 * MAX_MON_PIC_FRAMES).cast::<SpriteFrameImage>();
     if images.is_null() {
         {
-            Free(frame_pics)
+            Free(frame_pics.ptr())
         };
         return FAILED;
     }
     // The remaining flags double as isFrontPic, as in the original.
-    if {
-        decompress_pic(
-            species,
-            personality,
-            flags,
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(frame_pics)
-            },
-            false,
-            false,
-        )
-    } {
+    if decompress_pic(species, personality, flags, frame_pics, false, false) {
         return FAILED;
     }
     {
-        fill_images(
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(frame_pics)
-            },
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(images)
-            },
-            MON_PIC_SIZE,
-            MAX_MON_PIC_FRAMES,
-        )
+        fill_images(frame_pics, images, MON_PIC_SIZE, MAX_MON_PIC_FRAMES)
     };
 
     let mut t = template();
     {
         (*t).tile_tag = TAG_NONE;
-        (*t).anims = unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            (&raw const (*(&raw const crate::data::data_tables::gMonFrontAnimsPtrTable)
-                .cast::<[*const RomPtr<crate::ffi::AnimCmd>; 1]>()))
-                .cast::<*const RomPtr<crate::ffi::AnimCmd>>()
-                .add(usize::from(species))
-                .read()
-        };
-        (*t).images = images.cast();
+        (*t).anims = crate::global::Rom::of(&crate::data::data_tables::gMonFrontAnimsPtrTable)
+            .cast::<[*const RomPtr<crate::ffi::AnimCmd>; 1]>()
+            .cast::<*const RomPtr<crate::ffi::AnimCmd>>()
+            .add(usize::from(species))
+            .read();
+        (*t).images = images.ptr().cast();
         let (affine, oam): (crate::global::Rom<u8>, crate::global::Rom<OamData>) = match kind {
             MON_PIC_AFFINE_FRONT => (
                 crate::global::Rom::of(crate::c::view::<u8, _>(
@@ -571,11 +494,8 @@ pub fn CreateMonPicSprite_Affine(
     {
         finish_pic(
             slot,
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(frame_pics)
-            },
-            crate::global::cell(images),
+            frame_pics,
+            images.r(),
             x,
             y,
             palette_slot,
@@ -783,14 +703,9 @@ pub fn PlayerGenderToFrontTrainerPicId_Debug(gender: u8, get_class: u8) -> u16 {
             FACILITY_CLASS_BRENDAN
         };
         return u16::from({
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                (&raw const (*crate::c::view::<u8, _>(
-                    &crate::data::pokemon::gFacilityClassToPicIndex,
-                )))
-                    .add(class)
-                    .read()
-            }
+            crate::global::Link::<u8>::table(&crate::data::pokemon::gFacilityClassToPicIndex)
+                .add(class)
+                .read()
         });
     }
     u16::from(gender)
@@ -813,10 +728,7 @@ fn load_pic_sprite_in_window(
             species,
             personality,
             is_front_pic,
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(tiles)
-            },
+            crate::global::Link::<u8>::mapped(tiles as usize),
             false,
             false,
         )

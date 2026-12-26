@@ -88,11 +88,11 @@ const REG_TM1CNT_H: crate::global::Link<u16> = crate::global::Link::io(0x0400_01
 const REG_DMA_CNT_H: [usize; 3] = [0x0400_00c6, 0x0400_00d2, 0x0400_00de];
 // SAFETY: the word the BIOS jumps through on an interrupt.
 const INTR_VECTOR: crate::global::Link<*mut u32> =
-    unsafe { crate::global::Link::new(0x0300_7ffc as *mut *mut u32) };
+    crate::global::Link::<*mut u32>::mapped(0x0300_7ffc as usize);
 /// `INTR_CHECK`, the BIOS interrupt-wait flags.
 // SAFETY: the halfword the BIOS keeps the interrupts seen in.
 const INTR_CHECK: crate::global::Link<u16> =
-    unsafe { crate::global::Link::new(0x0300_7ff8 as *mut u16) };
+    crate::global::Link::<u16>::mapped(0x0300_7ff8 as usize);
 // SAFETY: palette RAM.
 const BG_PLTT: crate::global::Link<u16> = crate::global::Link::<u16>::video(0x0500_0000 as usize);
 const WAITCNT_SETTING: u16 = 0x4014;
@@ -545,13 +545,10 @@ fn read_keys() {
 
 #[unsafe(no_mangle)]
 pub fn InitIntrHandlers() {
-    let table = (crate::gl!(&raw gIntrTable)).cast::<usize>();
+    let table = crate::global::Loan::to(crate::gl!(&gIntrTable)).cast::<usize>();
     for (i, handler) in gIntrTableTemplate.iter().enumerate() {
         {
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                table.add(i).write(*handler as usize)
-            }
+            table.add(i).write(*handler as usize)
         };
     }
     // DmaCopy32(3, IntrMain, IntrMain_Buffer, sizeof(IntrMain_Buffer))
@@ -772,24 +769,15 @@ pub fn ClearTrainerHillVBlankCounter() {
 
 /// `DmaStop(n)`
 fn dma_stop(control: usize) {
-    let control = control as *mut u16;
+    let control = crate::global::Link::<u16>::io(control);
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            control.write_volatile(control.read_volatile() & !(0x3000 | 0x0800 | 0x0200))
-        }
+        control.write_volatile(control.read_volatile() & !(0x3000 | 0x0800 | 0x0200))
     };
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            control.write_volatile(control.read_volatile() & !0x8000)
-        }
+        control.write_volatile(control.read_volatile() & !0x8000)
     };
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            control.read_volatile()
-        }
+        control.read_volatile()
     };
 }
 

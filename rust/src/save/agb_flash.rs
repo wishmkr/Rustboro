@@ -29,17 +29,18 @@ use core::ptr::null_mut;
 
 pub(crate) static sTimerNum: crate::global::Global<u8> = crate::global::Global::new(0);
 pub(crate) static sTimerCount: crate::global::Global<u16> = crate::global::Global::new(0);
-pub(crate) static sTimerReg: crate::global::Global<*mut u16> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sTimerReg: crate::global::Global<crate::global::Link<u16>> =
+    crate::global::Global::new(crate::global::Link::NULL);
 pub(crate) static sSavedIme: crate::global::Global<u16> = crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gFlashTimeoutFlag: crate::global::Global<u8> = crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
-pub static PollFlashStatus: crate::global::Global<Option<fn(*mut u8) -> u8>> =
+pub static PollFlashStatus: crate::global::Global<Option<fn(crate::global::Loan<'_, u8>) -> u8>> =
     crate::global::Global::new(None);
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
-pub static WaitForFlashWrite: crate::global::Global<Option<fn(u8, *mut u8, u8) -> u16>> =
-    crate::global::Global::new(None);
+pub static WaitForFlashWrite: crate::global::Global<
+    Option<fn(u8, crate::global::Loan<'_, u8>, u8) -> u16>,
+> = crate::global::Global::new(None);
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static ProgramFlashSector: crate::global::Global<
     Option<fn(u16, crate::global::Loan<'_, u8>) -> u16>,
@@ -59,7 +60,8 @@ pub static EraseFlashChip: crate::global::Global<Option<fn() -> u16>> =
 pub static EraseFlashSector: crate::global::Global<Option<fn(u16) -> u16>> =
     crate::global::Global::new(None);
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
-pub static gFlashMaxTime: crate::global::Global<*mut u16> = crate::global::Global::new(null_mut());
+pub static gFlashMaxTime: crate::global::Global<crate::global::Link<u16>> =
+    crate::global::Global::new(crate::global::Link::NULL);
 
 pub fn SwitchFlashBank(bankNum: u8) {
     crate::c::port(crate::global::Link::<u8>::bus(0xE000000).at(21845), 0xAA);
@@ -69,14 +71,9 @@ pub fn SwitchFlashBank(bankNum: u8) {
 }
 pub fn ReadFlashId() -> u16 {
     let mut readFlash1Buffer: CArray<u16, 32> = zeroed();
-    let mut readFlash1: Option<fn(*mut u8) -> u8> = None;
-    SetReadFlash1(readFlash1Buffer.as_mut_ptr());
-    readFlash1 = unsafe {
-        /* SAFETY: a pointer of the same size, stored as a number. */
-        core::mem::transmute::<usize, Option<fn(*mut u8) -> u8>>(
-            (readFlash1Buffer.as_mut_ptr() as usize as i32 + 1) as usize,
-        )
-    };
+    let mut readFlash1: Option<fn(crate::global::Loan<'_, u8>) -> u8> = None;
+    SetReadFlash1(crate::global::Loan::items(&mut readFlash1Buffer));
+    readFlash1 = PollFlashStatus.get();
     crate::c::port(crate::global::Link::<u8>::bus(0xE000000).at(21845), 0xAA);
     crate::c::port(crate::global::Link::<u8>::bus(0xE000000).at(10922), 0x55);
     crate::c::port(crate::global::Link::<u8>::bus(0xE000000).at(21845), 0x90);
@@ -88,11 +85,13 @@ pub fn ReadFlashId() -> u16 {
             crate::store!(i, crate::c::load(&i) - 1);
         }
     }
-    let mut flashId: u16 =
-        (readFlash1.unwrap_or_else(|| crate::c::missing())((0xE000000_usize as *mut u8).at(1))
-            as u16)
-            << 8;
-    flashId |= readFlash1.unwrap_or_else(|| crate::c::missing())(0xE000000_usize as *mut u8) as u16;
+    let mut flashId: u16 = (readFlash1.unwrap_or_else(|| crate::c::missing())(
+        crate::global::Link::<u8>::bus(0xE000001),
+    ) as u16)
+        << 8;
+    flashId |= readFlash1.unwrap_or_else(|| crate::c::missing())(crate::global::Link::<u8>::bus(
+        0xE000000,
+    )) as u16;
     crate::c::port(crate::global::Link::<u8>::bus(0xE000000).at(21845), 0xAA);
     crate::c::port(crate::global::Link::<u8>::bus(0xE000000).at(10922), 0x55);
     crate::c::port(crate::global::Link::<u8>::bus(0xE000000).at(21845), 0xF0);
@@ -126,34 +125,33 @@ pub fn SetFlashTimerIntr(
         return 1;
     }
     sTimerNum.set(timerNum);
-    crate::gl!(sTimerReg = (0x4000100 + sTimerNum.get() as i32 * 4) as usize as *mut u16);
+    crate::gl!(
+        sTimerReg = crate::global::Link::<u16>::io(0x4000100 + usize::from(sTimerNum.get()) * 4)
+    );
     intrFunc.write(Some(FlashTimerIntr));
     0
 }
 pub fn StartFlashTimer(phase: u8) {
-    let mut maxTime: *mut u16 = gFlashMaxTime.get().at(phase as i32 * 3);
+    let mut maxTime: crate::global::Link<u16> = gFlashMaxTime.get().at(phase as i32 * 3);
     sSavedIme.set(crate::global::Link::<u16>::io(67109384_).read_volatile());
     crate::global::Link::<u16>::io(67109384_).write_volatile(0);
-    unsafe {
-        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-        volatile_write(sTimerReg.get().at(1), 0)
+    {
+        crate::c::port(sTimerReg.get().at(1), 0)
     };
     crate::global::Link::<u16>::io(0x4000200_).write_volatile(
         crate::global::Link::<u16>::io(0x4000200_).read_volatile()
             | shl_i32(INTR_FLAG_TIMER0, sTimerNum.get() as u32) as u16,
     );
     gFlashTimeoutFlag.set(0);
-    sTimerCount.set(unsafe {
-        /* SAFETY: a pointer the game made itself, as in C. */
+    sTimerCount.set({
         *({
             let t2 = maxTime;
             maxTime = maxTime.at(1);
             t2
         })
     });
-    unsafe {
-        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-        volatile_write(
+    {
+        crate::c::port(
             {
                 let t3 = crate::gl!(sTimerReg);
                 crate::gl!(sTimerReg = sTimerReg.get().at(1));
@@ -166,9 +164,8 @@ pub fn StartFlashTimer(phase: u8) {
             }),
         )
     };
-    unsafe {
-        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-        volatile_write(
+    {
+        crate::c::port(
             {
                 let t6 = crate::gl!(sTimerReg);
                 crate::gl!(sTimerReg = sTimerReg.get().at(-1));
@@ -187,9 +184,8 @@ pub fn StartFlashTimer(phase: u8) {
 }
 pub fn StopFlashTimer() {
     crate::global::Link::<u16>::io(67109384_).write_volatile(0);
-    unsafe {
-        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-        volatile_write(
+    {
+        crate::c::port(
             {
                 let t1 = crate::gl!(sTimerReg);
                 crate::gl!(sTimerReg = sTimerReg.get().at(1));
@@ -198,9 +194,8 @@ pub fn StopFlashTimer() {
             0,
         )
     };
-    unsafe {
-        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-        volatile_write(
+    {
+        crate::c::port(
             {
                 let t2 = crate::gl!(sTimerReg);
                 crate::gl!(sTimerReg = sTimerReg.get().at(-1));
@@ -216,53 +211,31 @@ pub fn StopFlashTimer() {
     crate::global::Link::<u16>::io(67109384_).write_volatile(sSavedIme.get());
 }
 #[unsafe(no_mangle)]
-pub fn ReadFlash1(addr: *mut u8) -> u8 {
-    unsafe {
-        /* SAFETY: a pointer the game made itself, as in C. */
-        *addr
-    }
+pub fn ReadFlash1(addr: crate::global::Loan<'_, u8>) -> u8 {
+    addr.peek()
 }
-// hand-written: tools/rustport/overrides/agb_flash/SetReadFlash1.rs
-// c2rs-uses: ReadFlash1
-/// `SetReadFlash1`: copy `ReadFlash1` into `dest` (0x20 halfwords) and point
-/// `PollFlashStatus` at the copy, so flash is polled from RAM. See
-/// overrides/agb_flash/_common.txt.
-pub fn SetReadFlash1(dest: *mut u16) {
-    unsafe {
-        let src = (ReadFlash1 as *const () as usize & !1) as *const u16;
-        let mut i = 0usize;
-        while i < 0x20 {
-            dest.add(i).write_volatile(src.add(i).read_volatile());
-            i += 1;
-        }
-        crate::gl!(
-            PollFlashStatus =
-                core::mem::transmute::<usize, Option<fn(*mut u8) -> u8>>(dest as usize + 1)
-        );
-    }
+/// Copies `ReadFlash1` into `dest` (0x20 halfwords) and points
+/// `PollFlashStatus` at the copy, so flash is polled from RAM.
+pub fn SetReadFlash1(dest: crate::global::Loan<'_, u16>) {
+    PollFlashStatus.set(Some(crate::c::run_from_ram(
+        ReadFlash1 as fn(crate::global::Loan<'_, u8>) -> u8,
+        dest,
+        0x20,
+    )));
 }
 
+/// Runs from RAM, so it can't call anything that isn't inlined.
 #[unsafe(no_mangle)]
-pub fn ReadFlash_Core(mut src: *mut u8, mut dest: *mut u8, mut size: u32) {
-    while ({
-        let t1 = size;
+pub fn ReadFlash_Core(
+    mut src: crate::global::Loan<'_, u8>,
+    mut dest: crate::global::Loan<'_, u8>,
+    mut size: u32,
+) {
+    while size != 0 {
+        dest.poke(src.peek());
+        src = src.add(1);
+        dest = dest.add(1);
         size -= 1;
-        t1
-    }) != 0
-    {
-        unsafe {
-            /* SAFETY: a pointer the game made itself, as in C. */
-            *({
-                let t2 = dest;
-                dest = dest.at(1);
-                t2
-            }) = ({
-                let t4 = src;
-                src = src.at(1);
-                t4
-            })
-            .read_volatile()
-        };
     }
 }
 // hand-written: tools/rustport/overrides/agb_flash/ReadFlash.rs
@@ -270,7 +243,7 @@ pub fn ReadFlash_Core(mut src: *mut u8, mut dest: *mut u8, mut size: u32) {
 /// `ReadFlash`: runs `ReadFlash_Core` from a copy on the stack (see
 /// overrides/agb_flash/_common.txt).
 #[unsafe(no_mangle)]
-pub fn ReadFlash(sector_num: u16, offset: u32, dest: *mut u8, size: u32) {
+pub fn ReadFlash(sector_num: u16, offset: u32, dest: crate::global::Loan<'_, u8>, size: u32) {
     {
         let mut sector_num = sector_num;
         flash_set_sram_wait_8();
@@ -279,30 +252,31 @@ pub fn ReadFlash(sector_num: u16, offset: u32, dest: *mut u8, size: u32) {
             sector_num %= SECTORS_PER_BANK;
         }
         let mut buffer = crate::ffi::Align4([0u16; 0x40]);
-        let core: fn(*mut u8, *mut u8, u32) = copy_to_ram(
-            ReadFlash_Core as *const () as usize,
-            buffer.0.as_mut_ptr(),
-            0x40,
-        );
+        let core: fn(crate::global::Loan<'_, u8>, crate::global::Loan<'_, u8>, u32) =
+            crate::c::run_from_ram(
+                ReadFlash_Core as fn(crate::global::Loan<'_, u8>, crate::global::Loan<'_, u8>, u32),
+                crate::global::Loan::items(&mut buffer.0),
+                0x40,
+            );
         let src = FLASH_BASE_ADDR
             .wrapping_add((u32::from(sector_num) << flash_sector_shift()) as usize)
             .wrapping_add(offset as usize);
-        core(src as *mut u8, dest, size);
+        core(crate::global::Link::<u8>::bus(src), dest, size);
     }
 }
 
 const FLASH_BASE_ADDR: usize = 0x0E00_0000;
 const FLASH_ROM_SIZE_1M: u32 = 0x2_0000;
 const SECTORS_PER_BANK: u16 = 16;
-const REG_WAITCNT: *mut u16 = 0x0400_0204 as *mut u16;
+const REG_WAITCNT: crate::global::Link<u16> = crate::global::Link::io(0x0400_0204);
 const WAITCNT_SRAM_MASK: u16 = 3;
 const WAITCNT_SRAM_8: u16 = 3;
 
 /// `REG_WAITCNT = (REG_WAITCNT & ~WAITCNT_SRAM_MASK) | WAITCNT_SRAM_8`
 fn flash_set_sram_wait_8() {
-    unsafe {
+    {
         let v = REG_WAITCNT.read_volatile();
-        crate::c::volatile_write(REG_WAITCNT, (v & !WAITCNT_SRAM_MASK) | WAITCNT_SRAM_8);
+        crate::c::port(REG_WAITCNT, (v & !WAITCNT_SRAM_MASK) | WAITCNT_SRAM_8);
     }
 }
 
@@ -319,51 +293,28 @@ fn flash_sector_size() -> u32 {
     gFlash.link().cast::<u8>().add(4).cast::<u32>().read()
 }
 
-/// Copies `halfwords` halfwords of Thumb code starting at `func` into `buf`
-/// and returns the copy as a callable (Thumb, hence +1).
-fn copy_to_ram<F: Copy>(func: usize, buf: *mut u16, halfwords: usize) -> F {
-    unsafe {
-        let src = (func & !1) as *const u16;
-        for i in 0usize..halfwords {
-            buf.add(i).write_volatile(src.add(i).read_volatile());
-        }
-        core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::SeqCst);
-        core::mem::transmute_copy::<usize, F>(&(buf as usize + 1))
-    }
-}
-
+/// The address of the first byte that differs, or 0. Runs from RAM, so it
+/// can't call anything that isn't inlined.
 #[unsafe(no_mangle)]
-pub fn VerifyFlashSector_Core(mut src: *mut u8, mut tgt: *mut u8, mut size: u32) -> u32 {
-    while ({
-        let t1 = size;
-        size -= 1;
-        t1
-    }) != 0
-    {
-        if unsafe {
-            /* SAFETY: a pointer the game made itself, as in C. */
-            *({
-                let t3 = tgt;
-                tgt = tgt.at(1);
-                t3
-            })
-        } != unsafe {
-            /* SAFETY: a pointer the game made itself, as in C. */
-            *({
-                let t5 = src;
-                src = src.at(1);
-                t5
-            })
-        } {
-            return tgt.at(-1) as usize as u32;
+pub fn VerifyFlashSector_Core(
+    mut src: crate::global::Loan<'_, u8>,
+    mut tgt: crate::global::Loan<'_, u8>,
+    mut size: u32,
+) -> u32 {
+    while size != 0 {
+        if tgt.peek() != src.peek() {
+            return tgt.addr() as u32;
         }
+        src = src.add(1);
+        tgt = tgt.add(1);
+        size -= 1;
     }
     0
 }
 // hand-written: tools/rustport/overrides/agb_flash/VerifyFlashSector.rs
 // c2rs-uses: VerifyFlashSector_Core SwitchFlashBank
 /// `VerifyFlashSector`: runs `VerifyFlashSector_Core` from a stack copy.
-pub fn VerifyFlashSector(sector_num: u16, src: *mut u8) -> u32 {
+pub fn VerifyFlashSector(sector_num: u16, src: crate::global::Loan<'_, u8>) -> u32 {
     {
         let mut sector_num = sector_num;
         flash_set_sram_wait_8();
@@ -372,16 +323,18 @@ pub fn VerifyFlashSector(sector_num: u16, src: *mut u8) -> u32 {
             sector_num %= SECTORS_PER_BANK;
         }
         let mut buffer = crate::ffi::Align4([0u16; 0x80]);
-        let core: fn(*mut u8, *mut u8, u32) -> u32 = copy_to_ram(
-            VerifyFlashSector_Core as *const () as usize,
-            buffer.0.as_mut_ptr(),
-            0x80,
-        );
+        let core: fn(crate::global::Loan<'_, u8>, crate::global::Loan<'_, u8>, u32) -> u32 =
+            crate::c::run_from_ram(
+                VerifyFlashSector_Core
+                    as fn(crate::global::Loan<'_, u8>, crate::global::Loan<'_, u8>, u32) -> u32,
+                crate::global::Loan::items(&mut buffer.0),
+                0x80,
+            );
         let tgt =
             FLASH_BASE_ADDR.wrapping_add((u32::from(sector_num) << flash_sector_shift()) as usize);
         // `u16 size = gFlash->sector.size;` truncates, as in C.
         let size = flash_sector_size() as u16;
-        core(src, tgt as *mut u8, u32::from(size))
+        core(src, crate::global::Link::<u8>::bus(tgt), u32::from(size))
     }
 }
 
@@ -389,7 +342,7 @@ pub fn VerifyFlashSector(sector_num: u16, src: *mut u8) -> u32 {
 // c2rs-uses: VerifyFlashSector_Core SwitchFlashBank
 /// `VerifyFlashSectorNBytes`: like `VerifyFlashSector` for the first `n`
 /// bytes (note C switches bank before setting the wait state here).
-pub fn VerifyFlashSectorNBytes(sector_num: u16, src: *mut u8, n: u32) -> u32 {
+pub fn VerifyFlashSectorNBytes(sector_num: u16, src: crate::global::Loan<'_, u8>, n: u32) -> u32 {
     {
         let mut sector_num = sector_num;
         if flash_rom_size() == FLASH_ROM_SIZE_1M {
@@ -398,14 +351,16 @@ pub fn VerifyFlashSectorNBytes(sector_num: u16, src: *mut u8, n: u32) -> u32 {
         }
         flash_set_sram_wait_8();
         let mut buffer = crate::ffi::Align4([0u16; 0x80]);
-        let core: fn(*mut u8, *mut u8, u32) -> u32 = copy_to_ram(
-            VerifyFlashSector_Core as *const () as usize,
-            buffer.0.as_mut_ptr(),
-            0x80,
-        );
+        let core: fn(crate::global::Loan<'_, u8>, crate::global::Loan<'_, u8>, u32) -> u32 =
+            crate::c::run_from_ram(
+                VerifyFlashSector_Core
+                    as fn(crate::global::Loan<'_, u8>, crate::global::Loan<'_, u8>, u32) -> u32,
+                crate::global::Loan::items(&mut buffer.0),
+                0x80,
+            );
         let tgt =
             FLASH_BASE_ADDR.wrapping_add((u32::from(sector_num) << flash_sector_shift()) as usize);
-        core(src, tgt as *mut u8, n)
+        core(src, crate::global::Link::<u8>::bus(tgt), n)
     }
 }
 
@@ -419,7 +374,7 @@ pub fn ProgramFlashSectorAndVerify(sectorNum: u16, src: crate::global::Loan<'_, 
             if result != 0 {
                 break 'l1;
             }
-            result = VerifyFlashSector(sectorNum, src.ptr());
+            result = VerifyFlashSector(sectorNum, src);
             if result == 0 {
                 break 'l2;
             }
@@ -441,7 +396,7 @@ pub fn ProgramFlashSectorAndVerifyNBytes(
             if result != 0 {
                 break 'l1;
             }
-            result = VerifyFlashSectorNBytes(sectorNum, src.ptr(), n);
+            result = VerifyFlashSectorNBytes(sectorNum, src, n);
             if result == 0 {
                 break 'l2;
             }

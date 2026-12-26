@@ -28,12 +28,11 @@ use crate::battle_anim_mons::{
     GetBattlerSpriteCoord2, GetBattlerSpriteCoordAttr, GetBattlerSpriteSubpriority,
     InitAndRunAnimFastLinearTranslation, InitAnimArcTranslation,
     InitAnimFastLinearTranslationWithSpeed, InitAnimLinearTranslation, InitSpritePosToAnimAttacker,
-    InitSpritePosToAnimTarget, IsDoubleBattle, LoadPointerFromVars,
-    PrepareBattlerSpriteForRotScale, ResetSpriteRotScale, RunStoredCallbackWhenAffineAnimEnds,
-    RunStoredCallbackWhenAnimEnds, SetAnimSpriteInitialXOffset, SetAverageBattlerPositions,
-    SetBattlerSpriteYOffsetFromRotation, SetBattlerSpriteYOffsetFromYScale,
-    SetSpriteCoordsToAnimAttackerCoords, SetSpriteRotScale, StartAnimLinearTranslation,
-    StorePointerInVars, StoreSpriteCallbackInData6, TranslateAnimHorizontalArc,
+    InitSpritePosToAnimTarget, IsDoubleBattle, PrepareBattlerSpriteForRotScale,
+    ResetSpriteRotScale, RunStoredCallbackWhenAffineAnimEnds, RunStoredCallbackWhenAnimEnds,
+    SetAnimSpriteInitialXOffset, SetAverageBattlerPositions, SetBattlerSpriteYOffsetFromRotation,
+    SetBattlerSpriteYOffsetFromYScale, SetSpriteCoordsToAnimAttackerCoords, SetSpriteRotScale,
+    StartAnimLinearTranslation, StoreSpriteCallbackInData6, TranslateAnimHorizontalArc,
     TranslateSpriteLinear, TranslateSpriteLinearAndFlicker, TranslateSpriteLinearById,
     TranslateSpriteLinearFixedPoint, TrySetSpriteRotScale, WaitAnimForDuration,
 };
@@ -60,7 +59,7 @@ use crate::sprite::StartSpriteAffineAnim;
 use crate::sprite::StartSpriteAnim;
 use crate::sprite::gSprites;
 use crate::sprite::{AllocSpritePalette, FreeSpritePaletteByTag, IndexOfSpritePaletteTag};
-use crate::task::{gTasks, task_data_ptr, task_func, task_get, task_set, task_set_func};
+use crate::task::{gTasks, task_func, task_get, task_set, task_set_func};
 use crate::trig::{Cos, Sin};
 #[allow(unused_imports)]
 use crate::types::*;
@@ -1145,21 +1144,21 @@ const _: () = {
 };
 
 static gInclineMonCoordTable: Table<CArray<CArray<i8, 2>, 4>> =
-    Table((&raw const crate::data::battle_anim_effects_1::gInclineMonCoordTable).cast());
+    Table::of(&crate::data::battle_anim_effects_1::gInclineMonCoordTable);
 static gLeafBladeSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::battle_anim_effects_1::gLeafBladeSpriteTemplate).cast());
+    Table::of(&crate::data::battle_anim_effects_1::gLeafBladeSpriteTemplate);
 static gMagicalLeafBlendColors: Table<CArray<u16, 7>> =
-    Table((&raw const crate::data::battle_anim_effects_1::gMagicalLeafBlendColors).cast());
+    Table::of(&crate::data::battle_anim_effects_1::gMagicalLeafBlendColors);
 static gMoonSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::battle_anim_effects_1::gMoonSpriteTemplate).cast());
+    Table::of(&crate::data::battle_anim_effects_1::gMoonSpriteTemplate);
 static gMoonlightSparkleSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::battle_anim_effects_1::gMoonlightSparkleSpriteTemplate).cast());
+    Table::of(&crate::data::battle_anim_effects_1::gMoonlightSparkleSpriteTemplate);
 static gParticlesColorBlendTable: Table<CArray<CArray<u16, 6>, 4>> =
-    Table((&raw const crate::data::battle_anim_effects_1::gParticlesColorBlendTable).cast());
+    Table::of(&crate::data::battle_anim_effects_1::gParticlesColorBlendTable);
 static gSolarBeamSmallOrbSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::battle_anim_effects_1::gSolarBeamSmallOrbSpriteTemplate).cast());
+    Table::of(&crate::data::battle_anim_effects_1::gSolarBeamSmallOrbSpriteTemplate);
 static gTrickBagCoordinates: Table<CArray<CArray<i8, 3>, 11>> =
-    Table((&raw const crate::data::battle_anim_effects_1::gTrickBagCoordinates).cast());
+    Table::of(&crate::data::battle_anim_effects_1::gTrickBagCoordinates);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sFrenzyPlantRootData: crate::global::Global<sFrenzyPlantRootData_t> =
@@ -4247,12 +4246,9 @@ pub fn AnimTask_MoonlightEndFade(taskId: u8) {
     task_set(taskId, 9, 15);
     let mut b: i32 = GetBattleMonSpritePalettesMask(1, 1, 1, 1) as i32;
     let c: i32 = a | b;
-    StorePointerInVars(task_data_ptr(taskId, 14), task_data_ptr(taskId, 15), {
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new((c as usize as *mut c_void).cast())
-        }
-    });
+    // the palettes to fade back, over data[14] and data[15]
+    task_set(taskId, 14, c as i16);
+    task_set(taskId, 15, (c >> 16) as i16);
     b |= shl_i32(0x10000, IndexOfSpritePaletteTag(ANIM_TAG_MOON) as u32);
     let d: i32 = IndexOfSpritePaletteTag(ANIM_TAG_GREEN_SPARKLE) as i32;
     BeginNormalPaletteFade(
@@ -4331,8 +4327,8 @@ pub(crate) fn AnimTask_MoonlightEndFade_Step(taskId: u8) {
             }) > 30
             {
                 BeginNormalPaletteFade(
-                    LoadPointerFromVars(crate::gl!(task.data[14]), crate::gl!(task.data[15])).addr()
-                        as u32,
+                    crate::gl!(task.data[14]) as u16 as u32
+                        | (crate::gl!(task.data[15]) as u16 as u32) << 16,
                     0,
                     16,
                     0,

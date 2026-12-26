@@ -290,9 +290,10 @@ pub fn RecordedBattle_SetTrainerInfo() {
         sFrontierFacility.set(VarGet(VAR_FRONTIER_FACILITY) as u8);
         sFrontierBrainSymbol.set(GetFronterBrainSymbol() as u8);
     } else if sRecordMode.get() == B_RECORD_MODE_PLAYBACK {
-        unsafe {
-            /* SAFETY: a pointer the game made itself, as in C. */
-            (*crate::random::gRngValue.as_ptr().cast::<u32>()) = gRecordedBattleRngSeed.get()
+        {
+            crate::global::Loan::to(&crate::random::gRngValue)
+                .cast::<u32>()
+                .write(gRecordedBattleRngSeed.get())
         };
     }
     if gBattleTypeFlags.get() & BATTLE_TYPE_LINK != 0 {

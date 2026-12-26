@@ -1,8 +1,8 @@
 use crate::braille_puzzles::SetUpPuzzleEffectRegirock;
 use crate::braille_puzzles::ShouldDoBrailleRegirockEffect;
 use crate::ffi::{
-    CreateTask, DestroyTask, MenuFieldCallback, PlaySE, gSpecialVar_LastTalked, gSpecialVar_Result,
-    object_event, set_field_move_callback, set_task_func, sprite, task_data,
+    CreateTask, DestroyTask, PlaySE, gSpecialVar_LastTalked, gSpecialVar_Result, object_event,
+    set_field_move_callback, set_task_func, sprite,
 };
 use crate::field_effect::FieldEffectActiveListContains;
 use crate::field_effect::FieldEffectActiveListRemove;
@@ -16,7 +16,6 @@ use crate::party_menu::FieldCallback_PrepareFadeInFromMenu;
 use crate::party_menu::GetCursorSelectionMonId;
 use crate::script::LockPlayerFieldControls;
 use crate::script::ScriptContext_Enable;
-use core::ptr::{addr_of, addr_of_mut};
 
 const MAP_TYPE_UNDERWATER: u8 = 5;
 const FLDEFF_FIELD_MOVE_SHOW_MON: u8 = 6;
@@ -50,6 +49,7 @@ const MAP_HEADER_MAP_TYPE: usize = 0x17;
 /// `struct MapPosition { s16 x; s16 y; s8 elevation; }`
 ///
 /// Five used bytes, but APCS rounds the structure up to eight.
+#[derive(Clone, Copy)]
 #[repr(C, align(4))]
 struct MapPosition {
     x: i16,
@@ -166,48 +166,44 @@ pub fn CheckObjectGraphicsInFrontOfPlayer(graphics_id: u8) -> u8 {
         crate::global::Loan::to(crate::gl!(&@at crate::fldeff_misc::gPlayerFacingPosition;.y)),
     );
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            addr_of_mut!(
-                (*(&raw const crate::fldeff_misc::gPlayerFacingPosition)
+        {
+            crate::global::Loan::to(crate::gl!(
+                &(crate::global::Loan::to(&crate::fldeff_misc::gPlayerFacingPosition)
                     .cast::<MapPosition>()
-                    .cast_mut())
+                    .r())
                 .elevation
-            )
+            ))
             .write(PlayerGetElevation() as i8)
         }
     };
 
     let object_event_id = {
         GetObjectEventIdByPosition(
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                addr_of!(
-                    (*(&raw const crate::fldeff_misc::gPlayerFacingPosition)
+            {
+                crate::global::Loan::to(crate::gl!(
+                    &(crate::global::Loan::to(&crate::fldeff_misc::gPlayerFacingPosition)
                         .cast::<MapPosition>()
-                        .cast_mut())
+                        .r())
                     .x
-                )
+                ))
                 .read()
             },
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                addr_of!(
-                    (*(&raw const crate::fldeff_misc::gPlayerFacingPosition)
+            {
+                crate::global::Loan::to(crate::gl!(
+                    &(crate::global::Loan::to(&crate::fldeff_misc::gPlayerFacingPosition)
                         .cast::<MapPosition>()
-                        .cast_mut())
+                        .r())
                     .y
-                )
+                ))
                 .read()
             },
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                addr_of!(
-                    (*(&raw const crate::fldeff_misc::gPlayerFacingPosition)
+            {
+                crate::global::Loan::to(crate::gl!(
+                    &(crate::global::Loan::to(&crate::fldeff_misc::gPlayerFacingPosition)
                         .cast::<MapPosition>()
-                        .cast_mut())
+                        .r())
                     .elevation
-                )
+                ))
                 .read()
             } as u8,
         )
@@ -340,17 +336,14 @@ fn task_do_field_move_wait_for_mon(task_id: u8) {
     };
 }
 
+/// What each field-move task does once the Pokémon has been shown.
+#[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
+pub static FIELD_MOVE_FUNCS: crate::task::TaskFns<fn()> = crate::task::TaskFns::new();
+
 fn task_do_field_move_run_func(task_id: u8) {
-    // The field-move function is stored in halves across data[8] and data[9].
-    let high = { task_data(task_id, 8) } as u16;
-    let low = { task_data(task_id, 9) } as u16;
-    let address = (u32::from(high) << 16) | u32::from(low);
-    let field_move_func: MenuFieldCallback = {
-        unsafe {
-            /* SAFETY: a pointer of the same size, stored as a number. */
-            core::mem::transmute(address as usize)
-        }
-    };
+    let field_move_func = FIELD_MOVE_FUNCS
+        .get(task_id)
+        .unwrap_or_else(|| crate::c::missing());
 
     {
         field_move_func()
@@ -398,12 +391,7 @@ fn field_callback_rock_smash() {
         set_field_effect_argument(0, i32::from(GetCursorSelectionMonId()))
     };
     {
-        ScriptContext_SetupScript(unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            crate::global::Rom::new(addr_of!(
-                (*crate::label!(EventScript_UseRockSmash).cast::<u8>())
-            ))
-        })
+        ScriptContext_SetupScript(crate::label!(EventScript_UseRockSmash))
     };
 }
 

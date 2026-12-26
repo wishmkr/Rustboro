@@ -320,7 +320,7 @@ fn SetBoxMonData(a0: &crate::global::Global<BoxPokemon>, a1: i32, a2: crate::glo
 #[inline]
 fn StringAppend<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringAppend(a0 as _, a1.rom().cast()).cast()
 }
@@ -328,7 +328,7 @@ fn StringAppend<'a>(
 #[inline]
 fn StringCopy<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringCopy(a0 as _, a1.rom().cast()).cast()
 }
@@ -336,7 +336,7 @@ fn StringCopy<'a>(
 #[inline]
 fn StringCopyPadded<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
     a2: u8,
     a3: u16,
 ) -> crate::global::Loan<'a, u8> {
@@ -1228,119 +1228,119 @@ const WIN_ITEM_DESC: u8 = 2;
 const WIN_MESSAGE: u8 = 1;
 
 static inputFuncs_9: Table<CArray<Anon1, 5>> =
-    Table((&raw const crate::data::pokemon_storage_system::inputFuncs_9).cast());
+    Table::of(&crate::data::pokemon_storage_system::inputFuncs_9);
 static placeChangeFuncs_10: Table<CArray<Option<fn() -> u8>, 3>> =
-    Table((&raw const crate::data::pokemon_storage_system::placeChangeFuncs_10).cast());
+    Table::of(&crate::data::pokemon_storage_system::placeChangeFuncs_10);
 static sAffineAnims_ReleaseMon: Table<CArray<crate::global::Rom<AffineAnimCmd>, 2>> =
-    Table((&raw const crate::data::pokemon_storage_system::sAffineAnims_ReleaseMon).cast());
+    Table::of(&crate::data::pokemon_storage_system::sAffineAnims_ReleaseMon);
 static sAnim_Cursor_Bouncing_2: Table<CArray<AnimCmd, 3>> =
-    Table((&raw const crate::data::pokemon_storage_system::sAnim_Cursor_Bouncing_2).cast());
+    Table::of(&crate::data::pokemon_storage_system::sAnim_Cursor_Bouncing_2);
 static sAnim_Cursor_Fist_5: Table<CArray<AnimCmd, 2>> =
-    Table((&raw const crate::data::pokemon_storage_system::sAnim_Cursor_Fist_5).cast());
+    Table::of(&crate::data::pokemon_storage_system::sAnim_Cursor_Fist_5);
 static sAnim_Cursor_Open_4: Table<CArray<AnimCmd, 2>> =
-    Table((&raw const crate::data::pokemon_storage_system::sAnim_Cursor_Open_4).cast());
+    Table::of(&crate::data::pokemon_storage_system::sAnim_Cursor_Open_4);
 static sAnim_Cursor_Still_3: Table<CArray<AnimCmd, 2>> =
-    Table((&raw const crate::data::pokemon_storage_system::sAnim_Cursor_Still_3).cast());
+    Table::of(&crate::data::pokemon_storage_system::sAnim_Cursor_Still_3);
 static sAnims_ChooseBoxMenu: Table<CArray<crate::global::Rom<AnimCmd>, 4>> =
-    Table((&raw const crate::data::pokemon_storage_system::sAnims_ChooseBoxMenu).cast());
+    Table::of(&crate::data::pokemon_storage_system::sAnims_ChooseBoxMenu);
 static sAnims_Cursor_6: Table<CArray<crate::global::Rom<AnimCmd>, 4>> =
-    Table((&raw const crate::data::pokemon_storage_system::sAnims_Cursor_6).cast());
+    Table::of(&crate::data::pokemon_storage_system::sAnims_Cursor_6);
 static sBgTemplates: Table<CArray<BgTemplate, 4>> =
-    Table((&raw const crate::data::pokemon_storage_system::sBgTemplates).cast());
+    Table::of(&crate::data::pokemon_storage_system::sBgTemplates);
 static sBoxTitleColors: Table<CArray<CArray<u16, 2>, 17>> =
-    Table((&raw const crate::data::pokemon_storage_system::sBoxTitleColors).cast());
+    Table::of(&crate::data::pokemon_storage_system::sBoxTitleColors);
 static sChooseBoxMenuCenter_Gfx: Table<CArray<u8, 2048>> =
-    Table((&raw const crate::data::pokemon_storage_system::sChooseBoxMenuCenter_Gfx).cast());
+    Table::of(&crate::data::pokemon_storage_system::sChooseBoxMenuCenter_Gfx);
 static sChooseBoxMenuSides_Gfx: Table<CArray<u8, 384>> =
-    Table((&raw const crate::data::pokemon_storage_system::sChooseBoxMenuSides_Gfx).cast());
+    Table::of(&crate::data::pokemon_storage_system::sChooseBoxMenuSides_Gfx);
 static sChooseBoxMenu_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::pokemon_storage_system::sChooseBoxMenu_Pal).cast());
+    Table::of(&crate::data::pokemon_storage_system::sChooseBoxMenu_Pal);
 static sChooseBoxMenu_TextColors: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::pokemon_storage_system::sChooseBoxMenu_TextColors).cast());
+    Table::of(&crate::data::pokemon_storage_system::sChooseBoxMenu_TextColors);
 static sCloseBoxButton_Tilemap: Table<CArray<u16, 36>> =
-    Table((&raw const crate::data::pokemon_storage_system::sCloseBoxButton_Tilemap).cast());
+    Table::of(&crate::data::pokemon_storage_system::sCloseBoxButton_Tilemap);
 static sDisplayMenu_Tilemap: Table<CArray<u32, 63>> =
-    Table((&raw const crate::data::pokemon_storage_system::sDisplayMenu_Tilemap).cast());
+    Table::of(&crate::data::pokemon_storage_system::sDisplayMenu_Tilemap);
 static sHandCursorShadow_Gfx: Table<CArray<u8, 128>> =
-    Table((&raw const crate::data::pokemon_storage_system::sHandCursorShadow_Gfx).cast());
+    Table::of(&crate::data::pokemon_storage_system::sHandCursorShadow_Gfx);
 static sHandCursor_Gfx: Table<CArray<u8, 2048>> =
-    Table((&raw const crate::data::pokemon_storage_system::sHandCursor_Gfx).cast());
+    Table::of(&crate::data::pokemon_storage_system::sHandCursor_Gfx);
 static sHandCursor_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::pokemon_storage_system::sHandCursor_Pal).cast());
+    Table::of(&crate::data::pokemon_storage_system::sHandCursor_Pal);
 static sInterface_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::pokemon_storage_system::sInterface_Pal).cast());
+    Table::of(&crate::data::pokemon_storage_system::sInterface_Pal);
 static sItemInfoFrame_Gfx: Table<CArray<u32, 32>> =
-    Table((&raw const crate::data::pokemon_storage_system::sItemInfoFrame_Gfx).cast());
+    Table::of(&crate::data::pokemon_storage_system::sItemInfoFrame_Gfx);
 static sMainMenuTexts: Table<CArray<sMainMenuTexts_0_t, 5>> =
-    Table((&raw const crate::data::pokemon_storage_system::sMainMenuTexts).cast());
+    Table::of(&crate::data::pokemon_storage_system::sMainMenuTexts);
 static sMenuTexts: Table<CArray<crate::global::Link<u8>, 39>> =
-    Table((&raw const crate::data::pokemon_storage_system::sMenuTexts).cast());
+    Table::of(&crate::data::pokemon_storage_system::sMenuTexts);
 static sMessages: Table<CArray<StorageMessage, 31>> =
-    Table((&raw const crate::data::pokemon_storage_system::sMessages).cast());
+    Table::of(&crate::data::pokemon_storage_system::sMessages);
 static sOamData_CursorShadow_1: Table<OamData> =
-    Table((&raw const crate::data::pokemon_storage_system::sOamData_CursorShadow_1).cast());
+    Table::of(&crate::data::pokemon_storage_system::sOamData_CursorShadow_1);
 static sOamData_Cursor_0: Table<OamData> =
-    Table((&raw const crate::data::pokemon_storage_system::sOamData_Cursor_0).cast());
+    Table::of(&crate::data::pokemon_storage_system::sOamData_Cursor_0);
 static sPartySlotEmpty_Tilemap: Table<CArray<u16, 12>> =
-    Table((&raw const crate::data::pokemon_storage_system::sPartySlotEmpty_Tilemap).cast());
+    Table::of(&crate::data::pokemon_storage_system::sPartySlotEmpty_Tilemap);
 static sPartySlotFilled_Tilemap: Table<CArray<u16, 12>> =
-    Table((&raw const crate::data::pokemon_storage_system::sPartySlotFilled_Tilemap).cast());
+    Table::of(&crate::data::pokemon_storage_system::sPartySlotFilled_Tilemap);
 static sPkmnDataGray_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::pokemon_storage_system::sPkmnDataGray_Pal).cast());
+    Table::of(&crate::data::pokemon_storage_system::sPkmnDataGray_Pal);
 static sPkmnData_Tilemap: Table<CArray<u16, 32>> =
-    Table((&raw const crate::data::pokemon_storage_system::sPkmnData_Tilemap).cast());
+    Table::of(&crate::data::pokemon_storage_system::sPkmnData_Tilemap);
 static sRestrictedReleaseMoves: Table<CArray<sRestrictedReleaseMoves_0_t, 6>> =
-    Table((&raw const crate::data::pokemon_storage_system::sRestrictedReleaseMoves).cast());
+    Table::of(&crate::data::pokemon_storage_system::sRestrictedReleaseMoves);
 static sScrollingBgMoveItems_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::pokemon_storage_system::sScrollingBgMoveItems_Pal).cast());
+    Table::of(&crate::data::pokemon_storage_system::sScrollingBgMoveItems_Pal);
 static sScrollingBg_Gfx: Table<CArray<u32, 38>> =
-    Table((&raw const crate::data::pokemon_storage_system::sScrollingBg_Gfx).cast());
+    Table::of(&crate::data::pokemon_storage_system::sScrollingBg_Gfx);
 static sScrollingBg_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::pokemon_storage_system::sScrollingBg_Pal).cast());
+    Table::of(&crate::data::pokemon_storage_system::sScrollingBg_Pal);
 static sScrollingBg_Tilemap: Table<CArray<u32, 67>> =
-    Table((&raw const crate::data::pokemon_storage_system::sScrollingBg_Tilemap).cast());
+    Table::of(&crate::data::pokemon_storage_system::sScrollingBg_Tilemap);
 static sSpriteSheet_Arrow: Table<SpriteSheet> =
-    Table((&raw const crate::data::pokemon_storage_system::sSpriteSheet_Arrow).cast());
+    Table::of(&crate::data::pokemon_storage_system::sSpriteSheet_Arrow);
 static sSpriteSheet_Waveform: Table<SpriteSheet> =
-    Table((&raw const crate::data::pokemon_storage_system::sSpriteSheet_Waveform).cast());
+    Table::of(&crate::data::pokemon_storage_system::sSpriteSheet_Waveform);
 static sSpriteTemplate_Arrow: Table<SpriteTemplate> =
-    Table((&raw const crate::data::pokemon_storage_system::sSpriteTemplate_Arrow).cast());
+    Table::of(&crate::data::pokemon_storage_system::sSpriteTemplate_Arrow);
 static sSpriteTemplate_BoxTitle: Table<SpriteTemplate> =
-    Table((&raw const crate::data::pokemon_storage_system::sSpriteTemplate_BoxTitle).cast());
+    Table::of(&crate::data::pokemon_storage_system::sSpriteTemplate_BoxTitle);
 static sSpriteTemplate_CursorShadow_7: Table<SpriteTemplate> =
-    Table((&raw const crate::data::pokemon_storage_system::sSpriteTemplate_CursorShadow_7).cast());
+    Table::of(&crate::data::pokemon_storage_system::sSpriteTemplate_CursorShadow_7);
 static sSpriteTemplate_Cursor_8: Table<SpriteTemplate> =
-    Table((&raw const crate::data::pokemon_storage_system::sSpriteTemplate_Cursor_8).cast());
+    Table::of(&crate::data::pokemon_storage_system::sSpriteTemplate_Cursor_8);
 static sSpriteTemplate_DisplayMon: Table<SpriteTemplate> =
-    Table((&raw const crate::data::pokemon_storage_system::sSpriteTemplate_DisplayMon).cast());
+    Table::of(&crate::data::pokemon_storage_system::sSpriteTemplate_DisplayMon);
 static sSpriteTemplate_ItemIcon: Table<SpriteTemplate> =
-    Table((&raw const crate::data::pokemon_storage_system::sSpriteTemplate_ItemIcon).cast());
+    Table::of(&crate::data::pokemon_storage_system::sSpriteTemplate_ItemIcon);
 static sSpriteTemplate_MonIcon: Table<SpriteTemplate> =
-    Table((&raw const crate::data::pokemon_storage_system::sSpriteTemplate_MonIcon).cast());
+    Table::of(&crate::data::pokemon_storage_system::sSpriteTemplate_MonIcon);
 static sSpriteTemplate_Waveform: Table<SpriteTemplate> =
-    Table((&raw const crate::data::pokemon_storage_system::sSpriteTemplate_Waveform).cast());
+    Table::of(&crate::data::pokemon_storage_system::sSpriteTemplate_Waveform);
 static sTextWindows_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::pokemon_storage_system::sTextWindows_Pal).cast());
+    Table::of(&crate::data::pokemon_storage_system::sTextWindows_Pal);
 static sText_OutOf30: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::pokemon_storage_system::sText_OutOf30).cast());
+    Table::of(&crate::data::pokemon_storage_system::sText_OutOf30);
 static sTilemapDimensions: Table<CArray<CArray<sTilemapDimensions_0_0_t, 4>, 2>> =
-    Table((&raw const crate::data::pokemon_storage_system::sTilemapDimensions).cast());
+    Table::of(&crate::data::pokemon_storage_system::sTilemapDimensions);
 static sWaldaWallpaperIcons: Table<CArray<crate::global::Link<u32>, 30>> =
-    Table((&raw const crate::data::pokemon_storage_system::sWaldaWallpaperIcons).cast());
+    Table::of(&crate::data::pokemon_storage_system::sWaldaWallpaperIcons);
 static sWaldaWallpapers: Table<CArray<Wallpaper, 16>> =
-    Table((&raw const crate::data::pokemon_storage_system::sWaldaWallpapers).cast());
+    Table::of(&crate::data::pokemon_storage_system::sWaldaWallpapers);
 static sWallpapers: Table<CArray<Wallpaper, 16>> =
-    Table((&raw const crate::data::pokemon_storage_system::sWallpapers).cast());
+    Table::of(&crate::data::pokemon_storage_system::sWallpapers);
 static sWaveformSpritePalette: Table<SpritePalette> =
-    Table((&raw const crate::data::pokemon_storage_system::sWaveformSpritePalette).cast());
+    Table::of(&crate::data::pokemon_storage_system::sWaveformSpritePalette);
 static sWindowTemplate_MainMenu: Table<WindowTemplate> =
-    Table((&raw const crate::data::pokemon_storage_system::sWindowTemplate_MainMenu).cast());
+    Table::of(&crate::data::pokemon_storage_system::sWindowTemplate_MainMenu);
 static sWindowTemplate_MultiMove: Table<WindowTemplate> =
-    Table((&raw const crate::data::pokemon_storage_system::sWindowTemplate_MultiMove).cast());
+    Table::of(&crate::data::pokemon_storage_system::sWindowTemplate_MultiMove);
 static sWindowTemplates: Table<CArray<WindowTemplate, 4>> =
-    Table((&raw const crate::data::pokemon_storage_system::sWindowTemplates).cast());
+    Table::of(&crate::data::pokemon_storage_system::sWindowTemplates);
 static sYesNoWindowTemplate: Table<WindowTemplate> =
-    Table((&raw const crate::data::pokemon_storage_system::sYesNoWindowTemplate).cast());
+    Table::of(&crate::data::pokemon_storage_system::sYesNoWindowTemplate);
 
 // In EWRAM to leave IWRAM to the stack.
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
@@ -1430,11 +1430,7 @@ fn GetItemDescription(a0: u16) -> crate::global::Link<u8> {
 /// `GetItemIconPicOrPalette` with this module's view of its types.
 #[inline]
 fn GetItemIconPicOrPalette(a0: u16, a1: u8) -> crate::global::Link<u8> {
-    unsafe {
-        crate::global::Link::new(
-            ((crate::item_icon::GetItemIconPicOrPalette(a0, a1)).as_ptr() as *mut c_void).cast(),
-        )
-    }
+    (crate::item_icon::GetItemIconPicOrPalette(a0, a1)).link()
 }
 /// `GetItemName` with this module's view of its types.
 #[inline]
@@ -1473,12 +1469,9 @@ pub fn DrawTextWindowAndBufferTiles(
     winTemplate.height = 2;
     let windowId: u16 = AddWindow(&winTemplate);
     FillWindowPixelBuffer(windowId as u8, zero2 | zero2 << 4);
-    let mut tileData1: crate::global::Loan<'_, u8> = unsafe {
-        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-        crate::global::Link::new(
-            GetWindowAttribute(windowId as u8, WINDOW_TILE_DATA) as usize as *mut u8,
-        )
-    };
+    let mut tileData1: crate::global::Loan<'_, u8> = crate::global::Link::<u8>::mapped(
+        (GetWindowAttribute(windowId as u8, WINDOW_TILE_DATA)) as usize,
+    );
     let mut tileData2: crate::global::Loan<'_, u8> = tileData1.at(winTemplate.width as i32 * 32);
     if zero1 == 0 {
         txtColor[0] = 0x0;
@@ -1545,10 +1538,9 @@ fn UnusedDrawTextWindow(
     let tilesSize: u32 = winTemplate.width as u32 * 32;
     let windowId: u8 = AddWindow(&winTemplate) as u8;
     FillWindowPixelBuffer(windowId, bgColor | bgColor << 4);
-    let tileData1: crate::global::Loan<'_, u8> = unsafe {
-        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-        crate::global::Link::new(GetWindowAttribute(windowId, WINDOW_TILE_DATA) as usize as *mut u8)
-    };
+    let tileData1: crate::global::Loan<'_, u8> = crate::global::Link::<u8>::mapped(
+        (GetWindowAttribute(windowId, WINDOW_TILE_DATA)) as usize,
+    );
     let tileData2: crate::global::Loan<'_, u8> = tileData1.at(winTemplate.width as i32 * 32);
     txtColor[0] = bgColor;
     txtColor[1] = fgColor;
@@ -2055,18 +2047,17 @@ fn HandleChooseBoxMenuInput() -> u8 {
     }
     BOXID_NONE_CHOSEN
 }
+#[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
+static MENU_OAM: crate::global::Global<OamData> = crate::global::Global::new(zeroed());
 fn ChooseBoxMenu_CreateSprites(curBox: u8) {
-    let mut oamData: OamData = zeroed();
-    oamData.set_size(3);
-    oamData.set_paletteNum(1);
+    crate::gl!(MENU_OAM = zeroed());
+    crate::gl!(MENU_OAM.set_size(3));
+    crate::gl!(MENU_OAM.set_paletteNum(1));
     let mut template: SpriteTemplate = {
         let mut lit1: SpriteTemplate = zeroed();
         lit1.tileTag = 0;
         lit1.paletteTag = 0;
-        lit1.oam = unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            crate::global::Rom::new(&raw mut oamData)
-        };
+        lit1.oam = crate::global::Loan::to(&MENU_OAM).rom();
         lit1.anims = crate::global::Rom::of(&crate::sprite::no_anims()[0]);
         lit1.images = crate::global::Rom::NULL;
         lit1.affineAnims = crate::global::Rom::of(&crate::sprite::no_affine_anims()[0]);
@@ -2080,8 +2071,8 @@ fn ChooseBoxMenu_CreateSprites(curBox: u8) {
     crate::gl!(
         (sChooseBoxMenu.r()).menuSprite = crate::global::Loan::to(crate::gl!(&gSprites[spriteId]))
     );
-    oamData.set_shape(2);
-    oamData.set_size(1);
+    crate::gl!(MENU_OAM.set_shape(2));
+    crate::gl!(MENU_OAM.set_size(1));
     template.tileTag = crate::gl!((sChooseBoxMenu.r()).tileTag) + 1;
     template.anims = crate::global::Rom::of(&sAnims_ChooseBoxMenu[0]);
     for i in 0..4u16 {
@@ -2215,12 +2206,7 @@ fn ChooseBoxMenu_PrintInfo() {
     );
     let winTileData: u32 = GetWindowAttribute(windowId, WINDOW_TILE_DATA);
     CpuSet(
-        {
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new((winTileData as usize as *mut c_void).cast())
-            }
-        },
+        crate::global::Link::mapped(winTileData as usize),
         {
             crate::global::Link::<u8>::video(
                 (((OBJ_VRAM0 as usize as *mut c_void as *mut u8).at(256) as *mut c_void as *mut u8)
@@ -9489,12 +9475,12 @@ fn SetCurrentBox(boxId: u8) {
 pub fn GetBoxMonDataAt(boxId: u8, boxPosition: u8, request: i32) -> u32 {
     if boxId < TOTAL_BOXES_COUNT && boxPosition < IN_BOX_COUNT as u8 {
         return GetBoxMonData2(
-            crate::global::cell(
-                &raw mut (*(*crate::global::Loan::to(
-                    crate::gl!(&@at crate::load_save::gPokemonStoragePtr;),
-                )
-                .cast::<crate::global::Link<PokemonStorage>>()))
-                .boxes[boxId][boxPosition],
+            crate::gl!(
+                &(crate::load_save::gPokemonStoragePtr
+                    .get()
+                    .cast::<PokemonStorage>()
+                    .r())
+                .boxes[boxId][boxPosition]
             ),
             request,
         );
@@ -9514,12 +9500,12 @@ pub fn SetBoxMonDataAt(
 ) {
     if boxId < TOTAL_BOXES_COUNT && boxPosition < IN_BOX_COUNT as u8 {
         SetBoxMonData(
-            crate::global::cell(
-                &raw mut (*(*crate::global::Loan::to(
-                    crate::gl!(&@at crate::load_save::gPokemonStoragePtr;),
-                )
-                .cast::<crate::global::Link<PokemonStorage>>()))
-                .boxes[boxId][boxPosition],
+            crate::gl!(
+                &(crate::load_save::gPokemonStoragePtr
+                    .get()
+                    .cast::<PokemonStorage>()
+                    .r())
+                .boxes[boxId][boxPosition]
             ),
             request,
             value.cast(),
@@ -9548,12 +9534,12 @@ pub fn SetCurrentBoxMonData(boxPosition: u8, request: i32, value: crate::global:
 pub fn GetBoxMonNickAt(boxId: u8, boxPosition: u8, mut dst: crate::global::Loan<'_, u8>) {
     if boxId < TOTAL_BOXES_COUNT && boxPosition < IN_BOX_COUNT as u8 {
         GetBoxMonData3(
-            crate::global::cell(
-                &raw mut (*(*crate::global::Loan::to(
-                    crate::gl!(&@at crate::load_save::gPokemonStoragePtr;),
-                )
-                .cast::<crate::global::Link<PokemonStorage>>()))
-                .boxes[boxId][boxPosition],
+            crate::gl!(
+                &(crate::load_save::gPokemonStoragePtr
+                    .get()
+                    .cast::<PokemonStorage>()
+                    .r())
+                .boxes[boxId][boxPosition]
             ),
             MON_DATA_NICKNAME,
             dst,
@@ -9567,22 +9553,22 @@ pub fn GetBoxMonLevelAt(boxId: u8, boxPosition: u8) -> u32 {
     if boxId < TOTAL_BOXES_COUNT
         && boxPosition < IN_BOX_COUNT as u8
         && GetBoxMonData2(
-            crate::global::cell(
-                &raw mut (*(*crate::global::Loan::to(
-                    crate::gl!(&@at crate::load_save::gPokemonStoragePtr;),
-                )
-                .cast::<crate::global::Link<PokemonStorage>>()))
-                .boxes[boxId][boxPosition],
+            crate::gl!(
+                &(crate::load_save::gPokemonStoragePtr
+                    .get()
+                    .cast::<PokemonStorage>()
+                    .r())
+                .boxes[boxId][boxPosition]
             ),
             MON_DATA_SANITY_HAS_SPECIES,
         ) != 0
     {
-        lvl = GetLevelFromBoxMonExp(crate::global::cell(
-            &raw mut (*(*crate::global::Loan::to(
-                crate::gl!(&@at crate::load_save::gPokemonStoragePtr;),
-            )
-            .cast::<crate::global::Link<PokemonStorage>>()))
-            .boxes[boxId][boxPosition],
+        lvl = GetLevelFromBoxMonExp(crate::gl!(
+            &(crate::load_save::gPokemonStoragePtr
+                .get()
+                .cast::<PokemonStorage>()
+                .r())
+            .boxes[boxId][boxPosition]
         )) as u32;
     }
     lvl = 0;
@@ -9591,12 +9577,12 @@ pub fn GetBoxMonLevelAt(boxId: u8, boxPosition: u8) -> u32 {
 pub fn SetBoxMonNickAt(boxId: u8, boxPosition: u8, nick: crate::global::Loan<'_, u8>) {
     if boxId < TOTAL_BOXES_COUNT && boxPosition < IN_BOX_COUNT as u8 {
         SetBoxMonData(
-            crate::global::cell(
-                &raw mut (*(*crate::global::Loan::to(
-                    crate::gl!(&@at crate::load_save::gPokemonStoragePtr;),
-                )
-                .cast::<crate::global::Link<PokemonStorage>>()))
-                .boxes[boxId][boxPosition],
+            crate::gl!(
+                &(crate::load_save::gPokemonStoragePtr
+                    .get()
+                    .cast::<PokemonStorage>()
+                    .r())
+                .boxes[boxId][boxPosition]
             ),
             MON_DATA_NICKNAME,
             nick.cast(),
@@ -9611,12 +9597,12 @@ pub fn GetAndCopyBoxMonDataAt(
 ) -> u32 {
     if boxId < TOTAL_BOXES_COUNT && boxPosition < IN_BOX_COUNT as u8 {
         return GetBoxMonData3(
-            crate::global::cell(
-                &raw mut (*(*crate::global::Loan::to(
-                    crate::gl!(&@at crate::load_save::gPokemonStoragePtr;),
-                )
-                .cast::<crate::global::Link<PokemonStorage>>()))
-                .boxes[boxId][boxPosition],
+            crate::gl!(
+                &(crate::load_save::gPokemonStoragePtr
+                    .get()
+                    .cast::<PokemonStorage>()
+                    .r())
+                .boxes[boxId][boxPosition]
             ),
             request,
             dst,
@@ -9658,12 +9644,12 @@ pub fn CreateBoxMonAt(
 ) {
     if boxId < TOTAL_BOXES_COUNT && boxPosition < IN_BOX_COUNT as u8 {
         CreateBoxMon(
-            crate::global::cell(
-                &raw mut (*(*crate::global::Loan::to(
-                    crate::gl!(&@at crate::load_save::gPokemonStoragePtr;),
-                )
-                .cast::<crate::global::Link<PokemonStorage>>()))
-                .boxes[boxId][boxPosition],
+            crate::gl!(
+                &(crate::load_save::gPokemonStoragePtr
+                    .get()
+                    .cast::<PokemonStorage>()
+                    .r())
+                .boxes[boxId][boxPosition]
             ),
             species,
             level,
@@ -9689,29 +9675,25 @@ pub fn ZeroBoxMonAt(boxId: u8, boxPosition: u8) {
 pub fn BoxMonAtToMon(boxId: u8, boxPosition: u8, dst: &crate::global::Global<Pokemon>) {
     if boxId < TOTAL_BOXES_COUNT && boxPosition < IN_BOX_COUNT as u8 {
         BoxMonToMon(
-            crate::global::cell(
-                &raw mut (*(*crate::global::Loan::to(
-                    crate::gl!(&@at crate::load_save::gPokemonStoragePtr;),
-                )
-                .cast::<crate::global::Link<PokemonStorage>>()))
-                .boxes[boxId][boxPosition],
+            crate::gl!(
+                &(crate::load_save::gPokemonStoragePtr
+                    .get()
+                    .cast::<PokemonStorage>()
+                    .r())
+                .boxes[boxId][boxPosition]
             ),
             dst,
         );
     }
 }
+fn storage_block() -> crate::global::Ref<PokemonStorage> {
+    (*crate::global::Loan::to(crate::gl!(&@at crate::load_save::gPokemonStoragePtr;))
+        .cast::<crate::global::Link<PokemonStorage>>())
+    .r()
+}
 pub fn GetBoxedMonPtr(boxId: u8, boxPosition: u8) -> crate::global::Link<BoxPokemon> {
     if boxId < TOTAL_BOXES_COUNT && boxPosition < IN_BOX_COUNT as u8 {
-        return unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(
-                &raw mut (*(*crate::global::Loan::to(
-                    crate::gl!(&@at crate::load_save::gPokemonStoragePtr;),
-                )
-                .cast::<crate::global::Link<PokemonStorage>>()))
-                .boxes[boxId][boxPosition],
-            )
-        };
+        return crate::global::Loan::to(crate::gl!(&(storage_block()).boxes[boxId][boxPosition]));
     } else {
         return crate::global::Link::NULL;
     }
@@ -9722,17 +9704,7 @@ pub fn GetBoxedMonPtr(boxId: u8, boxPosition: u8) -> crate::global::Link<BoxPoke
 }
 pub fn GetBoxNamePtr(boxId: u8) -> crate::global::Link<u8> {
     if boxId < TOTAL_BOXES_COUNT {
-        return unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(
-                (*(*crate::global::Loan::to(
-                    crate::gl!(&@at crate::load_save::gPokemonStoragePtr;),
-                )
-                .cast::<crate::global::Link<PokemonStorage>>()))
-                .boxNames[boxId]
-                    .as_mut_ptr(),
-            )
-        };
+        return crate::global::Loan::to(crate::gl!(&(storage_block()).boxNames[boxId])).cast();
     } else {
         return crate::global::Link::NULL;
     }
@@ -9799,12 +9771,12 @@ pub fn CheckFreePokemonStorageSpace() -> u8 {
     for i in 0..(TOTAL_BOXES_COUNT as i32) {
         for j in 0..IN_BOX_COUNT {
             if GetBoxMonData2(
-                crate::global::cell(
-                    &raw mut (*(*crate::global::Loan::to(
-                        crate::gl!(&@at crate::load_save::gPokemonStoragePtr;),
-                    )
-                    .cast::<crate::global::Link<PokemonStorage>>()))
-                    .boxes[i][j],
+                crate::gl!(
+                    &(crate::load_save::gPokemonStoragePtr
+                        .get()
+                        .cast::<PokemonStorage>()
+                        .r())
+                    .boxes[i][j]
                 ),
                 MON_DATA_SANITY_HAS_SPECIES,
             ) == 0
@@ -9819,32 +9791,32 @@ pub fn CheckBoxMonSanityAt(boxId: u32, boxPosition: u32) -> u32 {
     if boxId < TOTAL_BOXES_COUNT as u32
         && boxPosition < IN_BOX_COUNT as u32
         && GetBoxMonData2(
-            crate::global::cell(
-                &raw mut (*(*crate::global::Loan::to(
-                    crate::gl!(&@at crate::load_save::gPokemonStoragePtr;),
-                )
-                .cast::<crate::global::Link<PokemonStorage>>()))
-                .boxes[boxId][boxPosition],
+            crate::gl!(
+                &(crate::load_save::gPokemonStoragePtr
+                    .get()
+                    .cast::<PokemonStorage>()
+                    .r())
+                .boxes[boxId][boxPosition]
             ),
             MON_DATA_SANITY_HAS_SPECIES,
         ) != 0
         && GetBoxMonData2(
-            crate::global::cell(
-                &raw mut (*(*crate::global::Loan::to(
-                    crate::gl!(&@at crate::load_save::gPokemonStoragePtr;),
-                )
-                .cast::<crate::global::Link<PokemonStorage>>()))
-                .boxes[boxId][boxPosition],
+            crate::gl!(
+                &(crate::load_save::gPokemonStoragePtr
+                    .get()
+                    .cast::<PokemonStorage>()
+                    .r())
+                .boxes[boxId][boxPosition]
             ),
             MON_DATA_SANITY_IS_EGG,
         ) == 0
         && GetBoxMonData2(
-            crate::global::cell(
-                &raw mut (*(*crate::global::Loan::to(
-                    crate::gl!(&@at crate::load_save::gPokemonStoragePtr;),
-                )
-                .cast::<crate::global::Link<PokemonStorage>>()))
-                .boxes[boxId][boxPosition],
+            crate::gl!(
+                &(crate::load_save::gPokemonStoragePtr
+                    .get()
+                    .cast::<PokemonStorage>()
+                    .r())
+                .boxes[boxId][boxPosition]
             ),
             MON_DATA_SANITY_IS_BAD_EGG,
         ) == 0
@@ -9863,22 +9835,22 @@ pub fn CountStorageNonEggMons() -> u32 {
     for i in 0..(TOTAL_BOXES_COUNT as i32) {
         for j in 0..IN_BOX_COUNT {
             if GetBoxMonData2(
-                crate::global::cell(
-                    &raw mut (*(*crate::global::Loan::to(
-                        crate::gl!(&@at crate::load_save::gPokemonStoragePtr;),
-                    )
-                    .cast::<crate::global::Link<PokemonStorage>>()))
-                    .boxes[i][j],
+                crate::gl!(
+                    &(crate::load_save::gPokemonStoragePtr
+                        .get()
+                        .cast::<PokemonStorage>()
+                        .r())
+                    .boxes[i][j]
                 ),
                 MON_DATA_SANITY_HAS_SPECIES,
             ) != 0
                 && GetBoxMonData2(
-                    crate::global::cell(
-                        &raw mut (*(*crate::global::Loan::to(
-                            crate::gl!(&@at crate::load_save::gPokemonStoragePtr;),
-                        )
-                        .cast::<crate::global::Link<PokemonStorage>>()))
-                        .boxes[i][j],
+                    crate::gl!(
+                        &(crate::load_save::gPokemonStoragePtr
+                            .get()
+                            .cast::<PokemonStorage>()
+                            .r())
+                        .boxes[i][j]
                     ),
                     MON_DATA_SANITY_IS_EGG,
                 ) == 0
@@ -9894,22 +9866,22 @@ pub fn CountAllStorageMons() -> u32 {
     for i in 0..(TOTAL_BOXES_COUNT as i32) {
         for j in 0..IN_BOX_COUNT {
             if GetBoxMonData2(
-                crate::global::cell(
-                    &raw mut (*(*crate::global::Loan::to(
-                        crate::gl!(&@at crate::load_save::gPokemonStoragePtr;),
-                    )
-                    .cast::<crate::global::Link<PokemonStorage>>()))
-                    .boxes[i][j],
+                crate::gl!(
+                    &(crate::load_save::gPokemonStoragePtr
+                        .get()
+                        .cast::<PokemonStorage>()
+                        .r())
+                    .boxes[i][j]
                 ),
                 MON_DATA_SANITY_HAS_SPECIES,
             ) != 0
                 || GetBoxMonData2(
-                    crate::global::cell(
-                        &raw mut (*(*crate::global::Loan::to(
-                            crate::gl!(&@at crate::load_save::gPokemonStoragePtr;),
-                        )
-                        .cast::<crate::global::Link<PokemonStorage>>()))
-                        .boxes[i][j],
+                    crate::gl!(
+                        &(crate::load_save::gPokemonStoragePtr
+                            .get()
+                            .cast::<PokemonStorage>()
+                            .r())
+                        .boxes[i][j]
                     ),
                     MON_DATA_SANITY_IS_EGG,
                 ) != 0
@@ -9927,32 +9899,32 @@ pub fn AnyStorageMonWithMove(r#move: u16) -> u32 {
     for i in 0..(TOTAL_BOXES_COUNT as i32) {
         for j in 0..IN_BOX_COUNT {
             if GetBoxMonData2(
-                crate::global::cell(
-                    &raw mut (*(*crate::global::Loan::to(
-                        crate::gl!(&@at crate::load_save::gPokemonStoragePtr;),
-                    )
-                    .cast::<crate::global::Link<PokemonStorage>>()))
-                    .boxes[i][j],
+                crate::gl!(
+                    &(crate::load_save::gPokemonStoragePtr
+                        .get()
+                        .cast::<PokemonStorage>()
+                        .r())
+                    .boxes[i][j]
                 ),
                 MON_DATA_SANITY_HAS_SPECIES,
             ) != 0
                 && GetBoxMonData2(
-                    crate::global::cell(
-                        &raw mut (*(*crate::global::Loan::to(
-                            crate::gl!(&@at crate::load_save::gPokemonStoragePtr;),
-                        )
-                        .cast::<crate::global::Link<PokemonStorage>>()))
-                        .boxes[i][j],
+                    crate::gl!(
+                        &(crate::load_save::gPokemonStoragePtr
+                            .get()
+                            .cast::<PokemonStorage>()
+                            .r())
+                        .boxes[i][j]
                     ),
                     MON_DATA_SANITY_IS_EGG,
                 ) == 0
                 && GetBoxMonData3(
-                    crate::global::cell(
-                        &raw mut (*(*crate::global::Loan::to(
-                            crate::gl!(&@at crate::load_save::gPokemonStoragePtr;),
-                        )
-                        .cast::<crate::global::Link<PokemonStorage>>()))
-                        .boxes[i][j],
+                    crate::gl!(
+                        &(crate::load_save::gPokemonStoragePtr
+                            .get()
+                            .cast::<PokemonStorage>()
+                            .r())
+                        .boxes[i][j]
                     ),
                     MON_DATA_KNOWN_MOVES,
                     crate::global::Loan::items(&mut moves).cast(),

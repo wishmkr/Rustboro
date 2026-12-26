@@ -2,7 +2,6 @@
 //! (siirtc.c), validating the BCD date and time, and the local time offset
 //! the game keeps in the save.
 
-use crate::load_save::gSaveBlock2Ptr;
 use crate::siirtc::SiiRtcProbe;
 use crate::siirtc::SiiRtcReset;
 use crate::siirtc::SiiRtcUnprotect;
@@ -95,7 +94,11 @@ pub static gLocalTime: crate::global::Global<Time> = crate::global::Global::new(
 /// `SiiRtcGetStatus` with this module's view of its types.
 #[inline]
 fn SiiRtcGetStatus(a0: &crate::global::Global<SiiRtcInfo>) -> u8 {
-    crate::siirtc::SiiRtcGetStatus(crate::global::cell(a0.as_ptr().cast()))
+    crate::siirtc::SiiRtcGetStatus(
+        crate::global::Loan::to(a0)
+            .cast::<crate::types::SiiRtcInfo>()
+            .r(),
+    )
 }
 /// `SiiRtcGetDateTime` with this module's view of its types.
 #[inline]
@@ -106,10 +109,8 @@ fn SiiRtcGetDateTime(a0: crate::global::Loan<'_, SiiRtcInfo>) -> u8 {
 /// `sNumDaysInMonths[month - 1]`. An invalid month reads outside the table
 /// in the original; that read is kept (volatile, so it happens as written).
 fn days_in_month(month: i32) -> i32 {
-    let entry = NUM_DAYS_IN_MONTHS
-        .as_ptr()
-        .wrapping_offset((month - 1) as isize);
-    unsafe { entry.read_volatile() }
+    let entry = crate::global::View::items(&NUM_DAYS_IN_MONTHS).at(month - 1);
+    entry.read_volatile()
 }
 
 #[unsafe(no_mangle)]
@@ -223,10 +224,7 @@ pub fn RtcGetErrorStatus() -> u16 {
 pub fn RtcGetInfo(rtc: &crate::global::Global<SiiRtcInfo>) {
     if { ERROR_STATUS.get() } & RTC_ERR_FLAG_MASK != 0 {
         {
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                rtc.as_ptr().write(RTC_DUMMY)
-            }
+            crate::global::Loan::to(&rtc).write(RTC_DUMMY)
         };
     } else {
         {
@@ -358,25 +356,16 @@ pub fn RtcCalcTimeDifference(
     };
     normalize(&mut out);
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            result.as_ptr().write(out)
-        }
+        crate::global::Loan::to(&result).write(out)
     };
 }
 
 fn local_time_offset() -> crate::global::Link<Time> {
     {
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(
-                (gSaveBlock2Ptr.as_ptr().cast_const())
-                    .read()
-                    .cast::<u8>()
-                    .add(SB2_LOCAL_TIME_OFFSET)
-                    .cast(),
-            )
-        }
+        crate::save_blocks::save_block2()
+            .cast::<u8>()
+            .add(SB2_LOCAL_TIME_OFFSET)
+            .cast()
     }
 }
 
@@ -439,10 +428,7 @@ pub fn CalcTimeDifference(
     };
     normalize(&mut out);
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            result.as_ptr().write(out)
-        }
+        crate::global::Loan::to(&result).write(out)
     };
 }
 

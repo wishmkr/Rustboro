@@ -283,39 +283,38 @@ const WIN_NATURE: u8 = 1;
 const WIN_TEXT: u8 = 2;
 
 static sBgTemplates: Table<CArray<BgTemplate, 4>> =
-    Table((&raw const crate::data::use_pokeblock::sBgTemplates).cast());
+    Table::of(&crate::data::use_pokeblock::sBgTemplates);
 static sConditionNames: Table<CArray<crate::global::Link<u8>, 5>> =
-    Table((&raw const crate::data::use_pokeblock::sConditionNames).cast());
+    Table::of(&crate::data::use_pokeblock::sConditionNames);
 static sConditionToFlavor: Table<CArray<u8, 5>> =
-    Table((&raw const crate::data::use_pokeblock::sConditionToFlavor).cast());
+    Table::of(&crate::data::use_pokeblock::sConditionToFlavor);
 static sConditionToMonData: Table<CArray<u32, 5>> =
-    Table((&raw const crate::data::use_pokeblock::sConditionToMonData).cast());
+    Table::of(&crate::data::use_pokeblock::sConditionToMonData);
 static sGraphData_Tilemap: Table<CArray<u32, 41>> =
-    Table((&raw const crate::data::use_pokeblock::sGraphData_Tilemap).cast());
+    Table::of(&crate::data::use_pokeblock::sGraphData_Tilemap);
 static sMonFrame_Gfx: Table<CArray<u32, 56>> =
-    Table((&raw const crate::data::use_pokeblock::sMonFrame_Gfx).cast());
-static sMonFrame_Pal: Table<CArray<u32, 8>> =
-    Table((&raw const crate::data::use_pokeblock::sMonFrame_Pal).cast());
+    Table::of(&crate::data::use_pokeblock::sMonFrame_Gfx);
+static sMonFrame_Pal: Table<CArray<u32, 8>> = Table::of(&crate::data::use_pokeblock::sMonFrame_Pal);
 static sMonFrame_Tilemap: Table<CArray<u32, 43>> =
-    Table((&raw const crate::data::use_pokeblock::sMonFrame_Tilemap).cast());
+    Table::of(&crate::data::use_pokeblock::sMonFrame_Tilemap);
 static sNatureTextColors: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::use_pokeblock::sNatureTextColors).cast());
+    Table::of(&crate::data::use_pokeblock::sNatureTextColors);
 static sSpritePalette_Condition: Table<SpritePalette> =
-    Table((&raw const crate::data::use_pokeblock::sSpritePalette_Condition).cast());
+    Table::of(&crate::data::use_pokeblock::sSpritePalette_Condition);
 static sSpritePalette_UpDown: Table<SpritePalette> =
-    Table((&raw const crate::data::use_pokeblock::sSpritePalette_UpDown).cast());
+    Table::of(&crate::data::use_pokeblock::sSpritePalette_UpDown);
 static sSpriteSheet_UpDown: Table<SpriteSheet> =
-    Table((&raw const crate::data::use_pokeblock::sSpriteSheet_UpDown).cast());
+    Table::of(&crate::data::use_pokeblock::sSpriteSheet_UpDown);
 static sSpriteTemplate_Condition: Table<SpriteTemplate> =
-    Table((&raw const crate::data::use_pokeblock::sSpriteTemplate_Condition).cast());
+    Table::of(&crate::data::use_pokeblock::sSpriteTemplate_Condition);
 static sSpriteTemplate_UpDown: Table<SpriteTemplate> =
-    Table((&raw const crate::data::use_pokeblock::sSpriteTemplate_UpDown).cast());
+    Table::of(&crate::data::use_pokeblock::sSpriteTemplate_UpDown);
 static sUpDownCoordsOnGraph: Table<CArray<CArray<i16, 2>, 5>> =
-    Table((&raw const crate::data::use_pokeblock::sUpDownCoordsOnGraph).cast());
+    Table::of(&crate::data::use_pokeblock::sUpDownCoordsOnGraph);
 static sUsePokeblockYesNoWinTemplate: Table<WindowTemplate> =
-    Table((&raw const crate::data::use_pokeblock::sUsePokeblockYesNoWinTemplate).cast());
+    Table::of(&crate::data::use_pokeblock::sUsePokeblockYesNoWinTemplate);
 static sWindowTemplates: Table<CArray<WindowTemplate, 4>> =
-    Table((&raw const crate::data::use_pokeblock::sWindowTemplates).cast());
+    Table::of(&crate::data::use_pokeblock::sWindowTemplates);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sInfo: crate::global::Slot<UsePokeblockSession> = crate::global::Slot::new();

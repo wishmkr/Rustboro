@@ -96,7 +96,9 @@ static SERVER: crate::global::Global<crate::global::Link<u8>> =
 fn MysteryGift_ValidateLinkGameData(a0: crate::global::View<'_, u8>, a1: u32) -> u32 {
     {
         crate::mystery_gift::MysteryGift_ValidateLinkGameData(
-            crate::global::cell(a0.as_ptr().cast()),
+            a0.link()
+                .cast::<crate::types::MysteryGiftLinkGameData>()
+                .r(),
             a1,
         )
     }
@@ -111,7 +113,9 @@ fn MysteryGift_CompareCardFlags(
     {
         crate::mystery_gift::MysteryGift_CompareCardFlags(
             a0.link().cast(),
-            crate::global::cell(a1.as_ptr().cast()),
+            a1.link()
+                .cast::<crate::types::MysteryGiftLinkGameData>()
+                .r(),
             a2.link(),
         )
     }
@@ -126,7 +130,9 @@ fn MysteryGift_CheckStamps(
     {
         crate::mystery_gift::MysteryGift_CheckStamps(
             a0.link().cast(),
-            crate::global::cell(a1.as_ptr().cast()),
+            a1.link()
+                .cast::<crate::types::MysteryGiftLinkGameData>()
+                .r(),
             a2.link(),
         )
     }
@@ -139,7 +145,9 @@ fn MysteryGift_DoesQuestionnaireMatch(
 ) -> u32 {
     {
         crate::mystery_gift::MysteryGift_DoesQuestionnaireMatch(
-            crate::global::cell(a0.as_ptr().cast()),
+            a0.link()
+                .cast::<crate::types::MysteryGiftLinkGameData>()
+                .r(),
             a1.link().cast(),
         )
     }
@@ -149,7 +157,9 @@ fn MysteryGift_DoesQuestionnaireMatch(
 fn MysteryGift_GetCardStatFromLinkData(a0: crate::global::View<'_, u8>, a1: u32) -> u16 {
     {
         crate::mystery_gift::MysteryGift_GetCardStatFromLinkData(
-            crate::global::cell(a0.as_ptr().cast()),
+            a0.link()
+                .cast::<crate::types::MysteryGiftLinkGameData>()
+                .r(),
             a1,
         )
     }
@@ -335,10 +345,7 @@ fn init_send(server: crate::global::Link<u8>, ident: u32, src: crate::global::Ro
 #[inline]
 fn copy(src: crate::global::View<'_, u8>, dest: crate::global::Loan<'_, u8>, size: u32) {
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            core::ptr::copy_nonoverlapping(src.as_ptr(), dest.ptr(), size as usize)
-        }
+        dest.copy_from(src.link().rom(), size as usize)
     };
 }
 
@@ -594,27 +601,12 @@ mod tests {
 
     #[test]
     fn pointer_comparison_follows_the_original_ordering() {
-        let data = [0u8; 4];
-        let a = data.as_ptr();
+        let mut data = [0u8; 4];
+        let a = crate::global::Loan::items(&mut data);
         let b = a.wrapping_add(1);
-        assert_eq!(
-            compare(unsafe { crate::global::Rom::new(b) }, unsafe {
-                crate::global::Rom::new(a)
-            }),
-            0
-        );
-        assert_eq!(
-            compare(unsafe { crate::global::Rom::new(a) }, unsafe {
-                crate::global::Rom::new(a)
-            }),
-            1
-        );
-        assert_eq!(
-            compare(unsafe { crate::global::Rom::new(a) }, unsafe {
-                crate::global::Rom::new(b)
-            }),
-            2
-        );
+        assert_eq!(compare(b.rom(), a.rom()), 0);
+        assert_eq!(compare(a.rom(), a.rom()), 1);
+        assert_eq!(compare(a.rom(), b.rom()), 2);
     }
 
     #[test]

@@ -17,9 +17,9 @@ use crate::overworld::Overworld_ResetStateAfterTeleport;
 use crate::party_menu::FieldCallback_PrepareFadeInFromMenu;
 use crate::party_menu::GetCursorSelectionMonId;
 use crate::script::ScriptContext_Enable;
-use core::ptr::addr_of;
 
 #[repr(C)]
+#[derive(Clone, Copy)]
 struct MapHeaderView {
     prefix: [u8; 0x17],
     map_type: u8,
@@ -67,11 +67,9 @@ fn start_teleport_field_effect() {
 #[unsafe(no_mangle)]
 pub fn SetUpFieldMove_Teleport() -> u8 {
     let map_type = {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            addr_of!((*(&raw const crate::fieldmap::gMapHeader).cast::<MapHeaderView>()).map_type)
-                .read()
-        }
+        crate::global::Loan::to(crate::gl!(&@at crate::fieldmap::gMapHeader;))
+            .cast::<MapHeaderView>()
+            .map_type
     };
     if { Overworld_MapTypeAllowsTeleportAndFly(map_type) } != 0 {
         {
@@ -104,12 +102,7 @@ fn field_callback_strength() {
         .cast::<i32>()
         .write(i32::from(GetCursorSelectionMonId()));
     {
-        ScriptContext_SetupScript(unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            crate::global::Rom::new(addr_of!(
-                (*crate::label!(EventScript_UseStrength).cast::<u8>())
-            ))
-        })
+        ScriptContext_SetupScript(crate::label!(EventScript_UseStrength))
     };
 }
 

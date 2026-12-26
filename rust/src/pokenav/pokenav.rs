@@ -41,7 +41,7 @@ use crate::sprite::{
     ResetSpriteData,
 };
 use crate::task::gTasks;
-use crate::task::{DestroyTask, GetWordTaskArg, ResetTasks, RunTasks, SetWordTaskArg};
+use crate::task::{DestroyTask, ResetTasks, RunTasks, SetWordTaskArg};
 use crate::task::{task_data_ptr, task_func, task_get, task_set};
 #[allow(unused_imports)]
 use crate::types::*;
@@ -72,7 +72,7 @@ pub struct PokenavResources {
     pub mode: u16,
     pub conditionSearchId: u16,
     pub hasAnyRibbons: u32,
-    pub substructPtrs: CArray<*mut core::ffi::c_void, 19>,
+    pub substructPtrs: CArray<crate::global::Link<u8>, 19>,
 }
 
 // SAFETY: every field is `Zeroed`.
@@ -119,8 +119,10 @@ const _: () = {
     assert!(offset_of!(PokenavCallbacks, free2) == 24);
 };
 
+#[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
+static LOOPED_TASKS: crate::task::TaskFns<fn(i32) -> u32> = crate::task::TaskFns::new();
 static PokenavMenuCallbacks: Table<CArray<PokenavCallbacks, 15>> =
-    Table((&raw const crate::data::pokenav::PokenavMenuCallbacks).cast());
+    Table::of(&crate::data::pokenav::PokenavMenuCallbacks);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub static gNextLoopedTaskId: crate::global::Global<u8> = crate::global::Global::new(0);
@@ -141,10 +143,8 @@ pub fn CreateLoopedTask(loopedTask: Option<fn(i32) -> u32>, priority: u32) -> u3
     } else {
         taskId = CreateTask(Some(Task_RunLoopedTask_LinkMode), priority as u8) as u16;
     }
-    SetWordTaskArg(taskId as u8, 1, unsafe {
-        /* SAFETY: a pointer of the same size, stored as a number. */
-        core::mem::transmute::<_, usize>(loopedTask)
-    } as u32);
+    LOOPED_TASKS.set(taskId as u8, loopedTask);
+    SetWordTaskArg(taskId as u8, 1, loopedTask.map_or(0, |f| f as usize) as u32);
     task_set(taskId, 3, gNextLoopedTaskId.get() as i16);
     (({
         let t1 = gNextLoopedTaskId.get();
@@ -177,12 +177,7 @@ pub fn FuncIsActiveLoopedTask(func: Option<fn(i32) -> u32>) -> u32 {
         if crate::gl!(gTasks[i].isActive) != 0
             && (task_func(i) == Some(Task_RunLoopedTask as fn(u8))
                 || task_func(i) == Some(Task_RunLoopedTask_LinkMode as fn(u8)))
-            && unsafe {
-                /* SAFETY: a pointer of the same size, stored as a number. */
-                core::mem::transmute::<usize, Option<fn(i32) -> u32>>(
-                    GetWordTaskArg(i as u8, 1) as usize
-                )
-            } == func
+            && LOOPED_TASKS.get(i as u8) == func
         {
             return TRUE as u32;
         }
@@ -190,10 +185,7 @@ pub fn FuncIsActiveLoopedTask(func: Option<fn(i32) -> u32>) -> u32 {
     FALSE as u32
 }
 pub(crate) fn Task_RunLoopedTask(taskId: u8) {
-    let loopedTask: Option<fn(i32) -> u32> = unsafe {
-        /* SAFETY: a pointer of the same size, stored as a number. */
-        core::mem::transmute::<usize, Option<fn(i32) -> u32>>(GetWordTaskArg(taskId, 1) as usize)
-    };
+    let loopedTask: Option<fn(i32) -> u32> = LOOPED_TASKS.get(taskId);
     let mut state: crate::global::Loan<'_, i16> = task_data_ptr(taskId, 0);
     let exitLoop: u32 = FALSE as u32;
     while exitLoop == 0 {
@@ -225,10 +217,7 @@ pub(crate) fn Task_RunLoopedTask_LinkMode(taskId: u8) {
     if Overworld_IsRecvQueueAtMax() != 0 {
         return;
     }
-    task = unsafe {
-        /* SAFETY: a pointer of the same size, stored as a number. */
-        core::mem::transmute::<usize, Option<fn(i32) -> u32>>(GetWordTaskArg(taskId, 1) as usize)
-    };
+    task = LOOPED_TASKS.get(taskId);
     let mut state: crate::global::Loan<'_, i16> = task_data_ptr(taskId, 0);
     let action: u32 = task.unwrap_or_else(|| crate::c::missing())(*state as i32);
     match action {
@@ -292,7 +281,7 @@ fn FreePokenavResources() {
 }
 fn InitPokenavResources(resources: &crate::global::Global<PokenavResources>) {
     for i in 0..POKENAV_SUBSTRUCT_COUNT {
-        crate::gl!(resources.substructPtrs[i] = null_mut());
+        crate::gl!(resources.substructPtrs[i] = crate::global::Link::NULL);
     }
     crate::gl!(resources.mode = POKENAV_MODE_NORMAL);
     crate::gl!(resources.currentMenuIndex = 0);
@@ -424,30 +413,9 @@ fn SetActivePokenavMenu(menuId: u32) -> u32 {
     {
         return FALSE as u32;
     }
-    SetActiveMenuLoopTasks(
-        {
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(
-                    core::mem::transmute::<Option<fn(i32)>, *mut c_void>(
-                        PokenavMenuCallbacks[index].createLoopTask,
-                    )
-                    .cast(),
-                )
-            }
-        },
-        {
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(
-                    core::mem::transmute::<Option<fn() -> u32>, *mut c_void>(
-                        PokenavMenuCallbacks[index].isLoopTaskActive,
-                    )
-                    .cast(),
-                )
-            }
-        },
-    );
+    SetActiveMenuLoopTasks(PokenavMenuCallbacks[index].createLoopTask, {
+        PokenavMenuCallbacks[index].isLoopTaskActive
+    });
     crate::gl!((gPokenavResources.r()).currentMenuCb1 = PokenavMenuCallbacks[index].callback);
     crate::gl!((gPokenavResources.r()).currentMenuIndex = index);
     TRUE as u32
@@ -468,24 +436,16 @@ pub fn SetPokenavVBlankCallback() {
     SetVBlankCallback(Some(VBlankCB_Pokenav));
 }
 pub fn AllocSubstruct(index: u32, size: u32) -> crate::global::Link<u8> {
-    crate::gl!((gPokenavResources.r()).substructPtrs[index] = Alloc(size).ptr().cast());
-    unsafe {
-        crate::global::Link::new(crate::gl!((gPokenavResources.r()).substructPtrs[index]).cast())
-    }
+    crate::gl!((gPokenavResources.r()).substructPtrs[index] = Alloc(size));
+    crate::gl!((gPokenavResources.r()).substructPtrs[index])
 }
 pub fn GetSubstructPtr(index: u32) -> crate::global::Link<u8> {
-    unsafe {
-        crate::global::Link::new(crate::gl!((gPokenavResources.r()).substructPtrs[index]).cast())
-    }
+    crate::gl!((gPokenavResources.r()).substructPtrs[index])
 }
 pub fn FreePokenavSubstruct(index: u32) {
     if !crate::gl!((gPokenavResources.r()).substructPtrs[index]).is_null() {
-        Free(unsafe {
-            crate::global::Link::new(
-                crate::gl!((gPokenavResources.r()).substructPtrs[index]).cast(),
-            )
-        });
-        crate::gl!((gPokenavResources.r()).substructPtrs[index] = null_mut());
+        Free(crate::gl!((gPokenavResources.r()).substructPtrs[index]));
+        crate::gl!((gPokenavResources.r()).substructPtrs[index] = crate::global::Link::NULL);
     }
 }
 pub fn GetPokenavMode() -> u32 {

@@ -308,7 +308,7 @@ fn SetTaskFuncWithFollowupFunc(a0: u8, a1: Option<fn(u8)>, a2: Option<fn(u8)>) {
 #[inline]
 fn StringAppend<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringAppend(a0 as _, a1.rom().cast()).cast()
 }
@@ -321,7 +321,7 @@ fn StringCompare(a0: crate::global::Loan<'_, u8>, a1: crate::global::Loan<'_, u8
 #[inline]
 fn StringCopy<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringCopy(a0 as _, a1.rom().cast()).cast()
 }
@@ -329,7 +329,7 @@ fn StringCopy<'a>(
 #[inline]
 fn StringExpandPlaceholders<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringExpandPlaceholders(a0 as _, a1.rom().cast()).cast()
 }
@@ -561,156 +561,152 @@ const PARTY_PAL_TO_SOFTBOIL: u8 = 32;
 const PARTY_PAL_TO_SWITCH: u8 = 4;
 const WIN_MSG: u8 = 6;
 
-static gTutorMoves: Table<CArray<u16, 30>> =
-    Table((&raw const crate::data::party_menu::gTutorMoves).cast());
+static gTutorMoves: Table<CArray<u16, 30>> = Table::of(&crate::data::party_menu::gTutorMoves);
 static sActionStringTable: Table<CArray<crate::global::Link<u8>, 27>> =
-    Table((&raw const crate::data::party_menu::sActionStringTable).cast());
+    Table::of(&crate::data::party_menu::sActionStringTable);
 static sAlreadyHoldingOneMsgWindowTemplate: Table<WindowTemplate> =
-    Table((&raw const crate::data::party_menu::sAlreadyHoldingOneMsgWindowTemplate).cast());
+    Table::of(&crate::data::party_menu::sAlreadyHoldingOneMsgWindowTemplate);
 static sCancelButtonWindowTemplate: Table<WindowTemplate> =
-    Table((&raw const crate::data::party_menu::sCancelButtonWindowTemplate).cast());
+    Table::of(&crate::data::party_menu::sCancelButtonWindowTemplate);
 static sCancelButton_Tilemap: Table<CArray<u32, 7>> =
-    Table((&raw const crate::data::party_menu::sCancelButton_Tilemap).cast());
+    Table::of(&crate::data::party_menu::sCancelButton_Tilemap);
 static sConfirmButtonWindowTemplate: Table<WindowTemplate> =
-    Table((&raw const crate::data::party_menu::sConfirmButtonWindowTemplate).cast());
+    Table::of(&crate::data::party_menu::sConfirmButtonWindowTemplate);
 static sConfirmButton_Tilemap: Table<CArray<u32, 7>> =
-    Table((&raw const crate::data::party_menu::sConfirmButton_Tilemap).cast());
+    Table::of(&crate::data::party_menu::sConfirmButton_Tilemap);
 static sCursorOptions: Table<CArray<sCursorOptions_0_t, 33>> =
-    Table((&raw const crate::data::party_menu::sCursorOptions).cast());
+    Table::of(&crate::data::party_menu::sCursorOptions);
 static sDefaultPartyMsgWindowTemplate: Table<WindowTemplate> =
-    Table((&raw const crate::data::party_menu::sDefaultPartyMsgWindowTemplate).cast());
+    Table::of(&crate::data::party_menu::sDefaultPartyMsgWindowTemplate);
 static sDescriptionStringTable: Table<CArray<crate::global::Link<u8>, 13>> =
-    Table((&raw const crate::data::party_menu::sDescriptionStringTable).cast());
+    Table::of(&crate::data::party_menu::sDescriptionStringTable);
 static sDoWhatWithItemMsgWindowTemplate: Table<WindowTemplate> =
-    Table((&raw const crate::data::party_menu::sDoWhatWithItemMsgWindowTemplate).cast());
+    Table::of(&crate::data::party_menu::sDoWhatWithItemMsgWindowTemplate);
 static sDoWhatWithMailMsgWindowTemplate: Table<WindowTemplate> =
-    Table((&raw const crate::data::party_menu::sDoWhatWithMailMsgWindowTemplate).cast());
+    Table::of(&crate::data::party_menu::sDoWhatWithMailMsgWindowTemplate);
 static sDoWhatWithMonMsgWindowTemplate: Table<WindowTemplate> =
-    Table((&raw const crate::data::party_menu::sDoWhatWithMonMsgWindowTemplate).cast());
+    Table::of(&crate::data::party_menu::sDoWhatWithMonMsgWindowTemplate);
 static sDoublePartyMenuWindowTemplate: Table<CArray<WindowTemplate, 8>> =
-    Table((&raw const crate::data::party_menu::sDoublePartyMenuWindowTemplate).cast());
+    Table::of(&crate::data::party_menu::sDoublePartyMenuWindowTemplate);
 static sFieldMoveCursorCallbacks: Table<CArray<sFieldMoveCursorCallbacks_0_t, 14>> =
-    Table((&raw const crate::data::party_menu::sFieldMoveCursorCallbacks).cast());
-static sFieldMoves: Table<CArray<u16, 15>> =
-    Table((&raw const crate::data::party_menu::sFieldMoves).cast());
+    Table::of(&crate::data::party_menu::sFieldMoveCursorCallbacks);
+static sFieldMoves: Table<CArray<u16, 15>> = Table::of(&crate::data::party_menu::sFieldMoves);
 static sFontColorTable: Table<CArray<CArray<u8, 3>, 6>> =
-    Table((&raw const crate::data::party_menu::sFontColorTable).cast());
+    Table::of(&crate::data::party_menu::sFontColorTable);
 static sGenderFemalePalIds: Table<CArray<u8, 2>> =
-    Table((&raw const crate::data::party_menu::sGenderFemalePalIds).cast());
+    Table::of(&crate::data::party_menu::sGenderFemalePalIds);
 static sGenderMalePalIds: Table<CArray<u8, 2>> =
-    Table((&raw const crate::data::party_menu::sGenderMalePalIds).cast());
+    Table::of(&crate::data::party_menu::sGenderMalePalIds);
 static sGenderPalOffsets: Table<CArray<u8, 2>> =
-    Table((&raw const crate::data::party_menu::sGenderPalOffsets).cast());
+    Table::of(&crate::data::party_menu::sGenderPalOffsets);
 static sHPBarGreenPalIds: Table<CArray<u8, 2>> =
-    Table((&raw const crate::data::party_menu::sHPBarGreenPalIds).cast());
+    Table::of(&crate::data::party_menu::sHPBarGreenPalIds);
 static sHPBarPalOffsets: Table<CArray<u8, 2>> =
-    Table((&raw const crate::data::party_menu::sHPBarPalOffsets).cast());
-static sHPBarRedPalIds: Table<CArray<u8, 2>> =
-    Table((&raw const crate::data::party_menu::sHPBarRedPalIds).cast());
+    Table::of(&crate::data::party_menu::sHPBarPalOffsets);
+static sHPBarRedPalIds: Table<CArray<u8, 2>> = Table::of(&crate::data::party_menu::sHPBarRedPalIds);
 static sHPBarYellowPalIds: Table<CArray<u8, 2>> =
-    Table((&raw const crate::data::party_menu::sHPBarYellowPalIds).cast());
+    Table::of(&crate::data::party_menu::sHPBarYellowPalIds);
 static sItemGiveTakeWindowTemplate: Table<WindowTemplate> =
-    Table((&raw const crate::data::party_menu::sItemGiveTakeWindowTemplate).cast());
+    Table::of(&crate::data::party_menu::sItemGiveTakeWindowTemplate);
 static sLevelUpStatsWindowTemplate: Table<WindowTemplate> =
-    Table((&raw const crate::data::party_menu::sLevelUpStatsWindowTemplate).cast());
+    Table::of(&crate::data::party_menu::sLevelUpStatsWindowTemplate);
 static sMailReadTakeWindowTemplate: Table<WindowTemplate> =
-    Table((&raw const crate::data::party_menu::sMailReadTakeWindowTemplate).cast());
+    Table::of(&crate::data::party_menu::sMailReadTakeWindowTemplate);
 static sMoveSelectWindowTemplate: Table<WindowTemplate> =
-    Table((&raw const crate::data::party_menu::sMoveSelectWindowTemplate).cast());
+    Table::of(&crate::data::party_menu::sMoveSelectWindowTemplate);
 static sMultiBattlePartnersPartyMask: Table<CArray<u8, 8>> =
-    Table((&raw const crate::data::party_menu::sMultiBattlePartnersPartyMask).cast());
+    Table::of(&crate::data::party_menu::sMultiBattlePartnersPartyMask);
 static sMultiCancelButtonWindowTemplate: Table<WindowTemplate> =
-    Table((&raw const crate::data::party_menu::sMultiCancelButtonWindowTemplate).cast());
+    Table::of(&crate::data::party_menu::sMultiCancelButtonWindowTemplate);
 static sMultiPartyMenuWindowTemplate: Table<CArray<WindowTemplate, 8>> =
-    Table((&raw const crate::data::party_menu::sMultiPartyMenuWindowTemplate).cast());
+    Table::of(&crate::data::party_menu::sMultiPartyMenuWindowTemplate);
 static sPartyBoxCurrSelectionFaintedPalIds: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::party_menu::sPartyBoxCurrSelectionFaintedPalIds).cast());
+    Table::of(&crate::data::party_menu::sPartyBoxCurrSelectionFaintedPalIds);
 static sPartyBoxCurrSelectionMultiPalIds: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::party_menu::sPartyBoxCurrSelectionMultiPalIds).cast());
+    Table::of(&crate::data::party_menu::sPartyBoxCurrSelectionMultiPalIds);
 static sPartyBoxCurrSelectionPalIds1: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::party_menu::sPartyBoxCurrSelectionPalIds1).cast());
+    Table::of(&crate::data::party_menu::sPartyBoxCurrSelectionPalIds1);
 static sPartyBoxCurrSelectionPalIds2: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::party_menu::sPartyBoxCurrSelectionPalIds2).cast());
+    Table::of(&crate::data::party_menu::sPartyBoxCurrSelectionPalIds2);
 static sPartyBoxEmptySlotPalIds1: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::party_menu::sPartyBoxEmptySlotPalIds1).cast());
+    Table::of(&crate::data::party_menu::sPartyBoxEmptySlotPalIds1);
 static sPartyBoxEmptySlotPalIds2: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::party_menu::sPartyBoxEmptySlotPalIds2).cast());
+    Table::of(&crate::data::party_menu::sPartyBoxEmptySlotPalIds2);
 static sPartyBoxFaintedPalIds1: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::party_menu::sPartyBoxFaintedPalIds1).cast());
+    Table::of(&crate::data::party_menu::sPartyBoxFaintedPalIds1);
 static sPartyBoxFaintedPalIds2: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::party_menu::sPartyBoxFaintedPalIds2).cast());
+    Table::of(&crate::data::party_menu::sPartyBoxFaintedPalIds2);
 static sPartyBoxInfoRects: Table<CArray<PartyMenuBoxInfoRects, 2>> =
-    Table((&raw const crate::data::party_menu::sPartyBoxInfoRects).cast());
+    Table::of(&crate::data::party_menu::sPartyBoxInfoRects);
 static sPartyBoxMultiPalIds1: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::party_menu::sPartyBoxMultiPalIds1).cast());
+    Table::of(&crate::data::party_menu::sPartyBoxMultiPalIds1);
 static sPartyBoxMultiPalIds2: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::party_menu::sPartyBoxMultiPalIds2).cast());
+    Table::of(&crate::data::party_menu::sPartyBoxMultiPalIds2);
 static sPartyBoxNoMonPalIds: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::party_menu::sPartyBoxNoMonPalIds).cast());
+    Table::of(&crate::data::party_menu::sPartyBoxNoMonPalIds);
 static sPartyBoxNoMonPalOffsets: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::party_menu::sPartyBoxNoMonPalOffsets).cast());
+    Table::of(&crate::data::party_menu::sPartyBoxNoMonPalOffsets);
 static sPartyBoxPalOffsets1: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::party_menu::sPartyBoxPalOffsets1).cast());
+    Table::of(&crate::data::party_menu::sPartyBoxPalOffsets1);
 static sPartyBoxPalOffsets2: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::party_menu::sPartyBoxPalOffsets2).cast());
+    Table::of(&crate::data::party_menu::sPartyBoxPalOffsets2);
 static sPartyBoxSelectedForActionPalIds1: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::party_menu::sPartyBoxSelectedForActionPalIds1).cast());
+    Table::of(&crate::data::party_menu::sPartyBoxSelectedForActionPalIds1);
 static sPartyBoxSelectedForActionPalIds2: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::party_menu::sPartyBoxSelectedForActionPalIds2).cast());
+    Table::of(&crate::data::party_menu::sPartyBoxSelectedForActionPalIds2);
 static sPartyMenuActionCounts: Table<CArray<u8, 14>> =
-    Table((&raw const crate::data::party_menu::sPartyMenuActionCounts).cast());
+    Table::of(&crate::data::party_menu::sPartyMenuActionCounts);
 static sPartyMenuActions: Table<CArray<crate::global::Link<u8>, 14>> =
-    Table((&raw const crate::data::party_menu::sPartyMenuActions).cast());
+    Table::of(&crate::data::party_menu::sPartyMenuActions);
 static sPartyMenuBgTemplates: Table<CArray<BgTemplate, 3>> =
-    Table((&raw const crate::data::party_menu::sPartyMenuBgTemplates).cast());
+    Table::of(&crate::data::party_menu::sPartyMenuBgTemplates);
 static sPartyMenuSpriteCoords: Table<CArray<CArray<CArray<u8, 8>, 6>, 4>> =
-    Table((&raw const crate::data::party_menu::sPartyMenuSpriteCoords).cast());
+    Table::of(&crate::data::party_menu::sPartyMenuSpriteCoords);
 static sPartyMenuYesNoWindowTemplate: Table<WindowTemplate> =
-    Table((&raw const crate::data::party_menu::sPartyMenuYesNoWindowTemplate).cast());
+    Table::of(&crate::data::party_menu::sPartyMenuYesNoWindowTemplate);
 static sShowcaseMultiPartyMenuWindowTemplate: Table<CArray<WindowTemplate, 7>> =
-    Table((&raw const crate::data::party_menu::sShowcaseMultiPartyMenuWindowTemplate).cast());
+    Table::of(&crate::data::party_menu::sShowcaseMultiPartyMenuWindowTemplate);
 static sSinglePartyMenuWindowTemplate: Table<CArray<WindowTemplate, 8>> =
-    Table((&raw const crate::data::party_menu::sSinglePartyMenuWindowTemplate).cast());
+    Table::of(&crate::data::party_menu::sSinglePartyMenuWindowTemplate);
 static sSlotTilemap_Main: Table<CArray<u8, 70>> =
-    Table((&raw const crate::data::party_menu::sSlotTilemap_Main).cast());
+    Table::of(&crate::data::party_menu::sSlotTilemap_Main);
 static sSlotTilemap_MainNoHP: Table<CArray<u8, 70>> =
-    Table((&raw const crate::data::party_menu::sSlotTilemap_MainNoHP).cast());
+    Table::of(&crate::data::party_menu::sSlotTilemap_MainNoHP);
 static sSlotTilemap_Wide: Table<CArray<u8, 54>> =
-    Table((&raw const crate::data::party_menu::sSlotTilemap_Wide).cast());
+    Table::of(&crate::data::party_menu::sSlotTilemap_Wide);
 static sSlotTilemap_WideEmpty: Table<CArray<u8, 54>> =
-    Table((&raw const crate::data::party_menu::sSlotTilemap_WideEmpty).cast());
+    Table::of(&crate::data::party_menu::sSlotTilemap_WideEmpty);
 static sSlotTilemap_WideNoHP: Table<CArray<u8, 54>> =
-    Table((&raw const crate::data::party_menu::sSlotTilemap_WideNoHP).cast());
+    Table::of(&crate::data::party_menu::sSlotTilemap_WideNoHP);
 static sSpritePalette_HeldItem: Table<SpritePalette> =
-    Table((&raw const crate::data::party_menu::sSpritePalette_HeldItem).cast());
+    Table::of(&crate::data::party_menu::sSpritePalette_HeldItem);
 static sSpritePalette_MenuPokeball: Table<CompressedSpritePalette> =
-    Table((&raw const crate::data::party_menu::sSpritePalette_MenuPokeball).cast());
+    Table::of(&crate::data::party_menu::sSpritePalette_MenuPokeball);
 static sSpritePalette_StatusIcons: Table<CompressedSpritePalette> =
-    Table((&raw const crate::data::party_menu::sSpritePalette_StatusIcons).cast());
+    Table::of(&crate::data::party_menu::sSpritePalette_StatusIcons);
 static sSpriteSheet_HeldItem: Table<SpriteSheet> =
-    Table((&raw const crate::data::party_menu::sSpriteSheet_HeldItem).cast());
+    Table::of(&crate::data::party_menu::sSpriteSheet_HeldItem);
 static sSpriteSheet_MenuPokeball: Table<CompressedSpriteSheet> =
-    Table((&raw const crate::data::party_menu::sSpriteSheet_MenuPokeball).cast());
+    Table::of(&crate::data::party_menu::sSpriteSheet_MenuPokeball);
 static sSpriteSheet_MenuPokeballSmall: Table<CompressedSpriteSheet> =
-    Table((&raw const crate::data::party_menu::sSpriteSheet_MenuPokeballSmall).cast());
+    Table::of(&crate::data::party_menu::sSpriteSheet_MenuPokeballSmall);
 static sSpriteSheet_StatusIcons: Table<CompressedSpriteSheet> =
-    Table((&raw const crate::data::party_menu::sSpriteSheet_StatusIcons).cast());
+    Table::of(&crate::data::party_menu::sSpriteSheet_StatusIcons);
 static sSpriteTemplate_HeldItem: Table<SpriteTemplate> =
-    Table((&raw const crate::data::party_menu::sSpriteTemplate_HeldItem).cast());
+    Table::of(&crate::data::party_menu::sSpriteTemplate_HeldItem);
 static sSpriteTemplate_MenuPokeball: Table<SpriteTemplate> =
-    Table((&raw const crate::data::party_menu::sSpriteTemplate_MenuPokeball).cast());
+    Table::of(&crate::data::party_menu::sSpriteTemplate_MenuPokeball);
 static sSpriteTemplate_MenuPokeballSmall: Table<SpriteTemplate> =
-    Table((&raw const crate::data::party_menu::sSpriteTemplate_MenuPokeballSmall).cast());
+    Table::of(&crate::data::party_menu::sSpriteTemplate_MenuPokeballSmall);
 static sSpriteTemplate_StatusIcons: Table<SpriteTemplate> =
-    Table((&raw const crate::data::party_menu::sSpriteTemplate_StatusIcons).cast());
-static sTMHMMoves: Table<CArray<u16, 58>> =
-    Table((&raw const crate::data::party_menu::sTMHMMoves).cast());
+    Table::of(&crate::data::party_menu::sSpriteTemplate_StatusIcons);
+static sTMHMMoves: Table<CArray<u16, 58>> = Table::of(&crate::data::party_menu::sTMHMMoves);
 static sTutorLearnsets: Table<CArray<u32, 412>> =
-    Table((&raw const crate::data::party_menu::sTutorLearnsets).cast());
+    Table::of(&crate::data::party_menu::sTutorLearnsets);
 static sUnionRoomTradeMessages: Table<CArray<crate::global::Link<u8>, 9>> =
-    Table((&raw const crate::data::party_menu::sUnionRoomTradeMessages).cast());
+    Table::of(&crate::data::party_menu::sUnionRoomTradeMessages);
 static sWhichMoveMsgWindowTemplate: Table<WindowTemplate> =
-    Table((&raw const crate::data::party_menu::sWhichMoveMsgWindowTemplate).cast());
+    Table::of(&crate::data::party_menu::sWhichMoveMsgWindowTemplate);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sPartyMenuInternal: crate::global::Slot<PartyMenuInternal> =
@@ -1195,9 +1191,8 @@ fn RenderPartyMenuBox(slot: u8) {
 }
 fn DisplayPartyPokemonData(slot: u8) {
     if GetMonData2(crate::gl!(&gPlayerParty[slot]), MON_DATA_IS_EGG) != 0 {
-        (unsafe {
-            /* SAFETY: a pointer the game made itself, as in C. */
-            (*(*(*sPartyMenuBoxes.as_ptr()).at(slot)).infoRects)
+        ({
+            (*(*sPartyMenuBoxes.link().at(slot)).infoRects)
                 .blitFunc
                 .unwrap_or_else(|| crate::c::missing())
         })(
@@ -1214,9 +1209,8 @@ fn DisplayPartyPokemonData(slot: u8) {
             0,
         );
     } else {
-        (unsafe {
-            /* SAFETY: a pointer the game made itself, as in C. */
-            (*(*(*sPartyMenuBoxes.as_ptr()).at(slot)).infoRects)
+        ({
+            (*(*sPartyMenuBoxes.link().at(slot)).infoRects)
                 .blitFunc
                 .unwrap_or_else(|| crate::c::missing())
         })((*sPartyMenuBoxes.link().at(slot)).windowId, 0, 0, 0, 0, 0);
@@ -1253,9 +1247,8 @@ fn DisplayPartyPokemonData(slot: u8) {
 }
 fn DisplayPartyPokemonDescriptionData(slot: u8, stringID: u8) {
     let mon: &crate::global::Global<Pokemon> = crate::gl!(&gPlayerParty[slot]);
-    (unsafe {
-        /* SAFETY: a pointer the game made itself, as in C. */
-        (*(*(*sPartyMenuBoxes.as_ptr()).at(slot)).infoRects)
+    ({
+        (*(*sPartyMenuBoxes.link().at(slot)).infoRects)
             .blitFunc
             .unwrap_or_else(|| crate::c::missing())
     })(
@@ -2299,12 +2292,7 @@ fn ResetHPTaskData(taskId: u8, caseId: u8, hp: u32) {
         4 => {
             *data.at(4) = hp as i16;
         }
-        5 => {
-            SetTaskFuncWithFollowupFunc(taskId, Some(Task_PartyMenuModifyHP), unsafe {
-                /* SAFETY: a pointer of the same size, stored as a number. */
-                core::mem::transmute::<usize, Option<fn(u8)>>(hp as usize)
-            });
-        }
+        // C also takes a function here, as a number (case 5); nothing passes one.
         _ => {}
     }
 }

@@ -55,7 +55,7 @@ const _: () = {
 const MAX_DIMENSION: u8 = 64;
 
 static sPointillismPoints: Table<CArray<CArray<u8, 3>, 3200>> =
-    Table((&raw const crate::data::image_processing_effects::sPointillismPoints).cast());
+    Table::of(&crate::data::image_processing_effects::sPointillismPoints);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gCanvasColumnStart: crate::global::Global<u8> = crate::global::Global::new(0);

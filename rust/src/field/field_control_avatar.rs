@@ -1178,14 +1178,8 @@ pub fn GetObjectEventScriptPointerPlayerFacing() -> crate::global::Link<u8> {
     let mut position: MapPosition = zeroed();
     let direction: u8 = GetPlayerMovementDirection();
     GetInFrontOfPlayerPosition(crate::global::lend(&mut position));
-    GetInteractedObjectEventScript(
-        {
-            /* SAFETY: a local, which `GetInteractedObjectEventScript` doesn't keep. */
-            crate::global::cell(&raw mut position)
-        },
-        MapGridGetMetatileBehaviorAt(position.x as i32, position.y as i32) as u8,
-        direction,
-    )
+    let behavior = MapGridGetMetatileBehaviorAt(position.x as i32, position.y as i32) as u8;
+    GetInteractedObjectEventScript(crate::global::lend(&mut position), behavior, direction)
 }
 #[unsafe(no_mangle)]
 pub fn SetCableClubWarp() -> i32 {

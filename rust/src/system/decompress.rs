@@ -93,13 +93,7 @@ fn load_sheet(
     into: crate::global::Link<u8>,
 ) -> u16 {
     {
-        LZ77UnCompWram(
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                crate::global::Rom::new((*src).data)
-            },
-            into.cast(),
-        )
+        LZ77UnCompWram((*src).data, into.cast())
     };
     let sheet = SpriteSheet {
         data: into.rom(),
@@ -128,13 +122,7 @@ fn load_palette(
     into: crate::global::Link<u8>,
 ) {
     {
-        LZ77UnCompWram(
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                crate::global::Rom::new((*src).data)
-            },
-            into.cast(),
-        )
+        LZ77UnCompWram((*src).data, into.cast())
     };
     let palette = SpritePalette {
         data: into.rom(),
@@ -186,20 +174,14 @@ fn decompress_pic(
     species: i32,
 ) {
     let src = if species > NUM_SPECIES {
-        &raw const (*crate::c::view::<CompressedSpriteSheet, _>(
+        crate::global::Rom::of(&*crate::c::view::<CompressedSpriteSheet, _>(
             &crate::data::data_tables::gMonFrontPicTable,
         ))
     } else {
-        src.as_ptr()
+        src
     };
     {
-        LZ77UnCompWram(
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                crate::global::Rom::new((*src).data)
-            },
-            into.cast(),
-        )
+        LZ77UnCompWram((*src).data, into.cast())
     };
 }
 
@@ -273,23 +255,15 @@ fn load_special_pic(
             (letter as u16).wrapping_add(SPECIES_UNOWN_B - 1)
         };
         let table = if is_front_pic == 0 {
-            &raw const (*crate::c::view::<CompressedSpriteSheet, _>(
+            crate::global::Rom::of(&*crate::c::view::<CompressedSpriteSheet, _>(
                 &crate::data::data_tables::gMonBackPicTable,
             ))
         } else {
-            &raw const (*crate::c::view::<CompressedSpriteSheet, _>(
+            crate::global::Rom::of(&*crate::c::view::<CompressedSpriteSheet, _>(
                 &crate::data::data_tables::gMonFrontPicTable,
             ))
         };
-        table_entry(
-            {
-                unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    crate::global::Rom::new(table)
-                }
-            },
-            usize::from(index),
-        )
+        table_entry(table, usize::from(index))
     } else if species > NUM_SPECIES {
         crate::global::Rom::of(crate::c::view::<CompressedSpriteSheet, _>(
             &crate::data::data_tables::gMonFrontPicTable,
@@ -298,13 +272,7 @@ fn load_special_pic(
         src
     };
     {
-        LZ77UnCompWram(
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                crate::global::Rom::new((*src).data)
-            },
-            dest.cast(),
-        )
+        LZ77UnCompWram((*src).data, dest.cast())
     };
 }
 
@@ -421,12 +389,7 @@ pub fn GetDecompressedDataSize(ptr: crate::global::View<'_, u32>) -> u32 {
 pub fn LoadCompressedSpriteSheetUsingHeap(
     src: crate::global::View<'_, CompressedSpriteSheet>,
 ) -> u8 {
-    let size = {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            (*src).data.read()
-        }
-    } >> 8;
+    let size = { *(*src).data } >> 8;
     let heap = crate::global::Link::<u8>::heap(true, size);
     {
         load_sheet(src, heap)
@@ -441,12 +404,7 @@ pub fn LoadCompressedSpriteSheetUsingHeap(
 pub fn LoadCompressedSpritePaletteUsingHeap(
     src: crate::global::View<'_, CompressedSpritePalette>,
 ) -> u8 {
-    let size = {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            (*src).data.read()
-        }
-    } >> 8;
+    let size = { *(*src).data } >> 8;
     let heap = crate::global::Link::<u8>::heap(true, size);
     {
         load_palette(src, heap)

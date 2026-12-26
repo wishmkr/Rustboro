@@ -122,7 +122,7 @@ fn CreateTask(a0: Option<fn(u8)>, a1: u8) -> u8 {
 #[inline]
 fn StringCopy_Nickname<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringCopy_Nickname(a0 as _, a1.rom().cast()).cast()
 }
@@ -131,7 +131,7 @@ const sSpeedX: usize = 0;
 // Data tables (translate with cdata.py): sOpponentBufferCommands sUnused
 
 static sOpponentBufferCommands: Table<CArray<Option<fn()>, 57>> =
-    Table((&raw const crate::data::battle_controller_opponent::sOpponentBufferCommands).cast());
+    Table::of(&crate::data::battle_controller_opponent::sOpponentBufferCommands);
 
 pub(crate) fn OpponentDummy() {}
 pub fn SetControllerToOpponent() {

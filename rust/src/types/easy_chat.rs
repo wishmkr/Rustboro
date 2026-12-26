@@ -186,13 +186,11 @@ unsafe impl Sync for EasyChatGroupWordData {}
 impl EasyChatGroupWordData {
     #[inline(always)]
     pub fn valueList(&self) -> crate::global::Link<u16> {
-        // SAFETY: any bytes are a value of every member.
-        unsafe { self.valueList }
+        *crate::c::member::<crate::global::Link<u16>, _>(self)
     }
     #[inline(always)]
     pub fn words(&self) -> crate::global::Link<EasyChatWordInfo> {
-        // SAFETY: any bytes are a value of every member.
-        unsafe { self.words }
+        *crate::c::member::<crate::global::Link<EasyChatWordInfo>, _>(self)
     }
 }
 
@@ -330,3 +328,9 @@ const _: () = {
     assert!(offset_of!(EasyChatWordsByLetter, words) == 0);
     assert!(offset_of!(EasyChatWordsByLetter, numWords) == 4);
 };
+
+// SAFETY: a member, plain data.
+unsafe impl crate::c::Member<crate::global::Link<EasyChatWordInfo>> for EasyChatGroupWordData {}
+
+// SAFETY: a member, plain data.
+unsafe impl crate::c::Member<crate::global::Link<u16>> for EasyChatGroupWordData {}

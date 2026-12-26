@@ -40,7 +40,7 @@ use core::ptr::null_mut;
 const AI_ACTION_DONE: u8 = 1;
 
 static sContestAICmdTable: Table<CArray<Option<fn()>, 136>> =
-    Table((&raw const crate::data::contest_ai::sContestAICmdTable).cast());
+    Table::of(&crate::data::contest_ai::sContestAICmdTable);
 
 pub fn ContestAI_ResetAI(contestantAI: u8) {
     memset(crate::gl!((gContestResources.r()).aiData).cast(), 0, 68);
@@ -99,9 +99,8 @@ fn ContestAI_DoAIProcessing() {
             CONTESTAI_DO_NOT_PROCESS => {}
             CONTESTAI_SETTING_UP => {
                 gAIScriptPtr.set(crate::script!(
-                    gContestAI_ScriptsTable[unsafe {
-                        /* SAFETY: a pointer the game made itself, as in C. */
-                        (*crate::gl!((gContestResources.r()).aiData).r().as_ptr()).currentAIFlag
+                    gContestAI_ScriptsTable[{
+                        crate::gl!((crate::gl!((gContestResources.r()).aiData).r()).currentAIFlag)
                     }]
                 ));
                 if crate::gl!(
@@ -1473,47 +1472,48 @@ pub(crate) fn ContestAICmd_if_used_moves_effect_type_not_eq() {
     }
 }
 pub(crate) fn ContestAICmd_save_result() {
-    unsafe {
-        /* SAFETY: a pointer the game made itself, as in C. */
-        (*crate::gl!((gContestResources.r()).aiData).r().as_ptr()).vars
-            [gAIScriptPtr.get().byte(1)] =
-            crate::gl!((crate::gl!((gContestResources.r()).aiData).r()).scriptResult)
+    {
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).aiData).r()).vars[gAIScriptPtr.get().byte(1)] =
+                crate::gl!((crate::gl!((gContestResources.r()).aiData).r()).scriptResult)
+        )
     };
     gAIScriptPtr.set(gAIScriptPtr.get().at(2));
 }
 pub(crate) fn ContestAICmd_setvar() {
-    unsafe {
-        /* SAFETY: a pointer the game made itself, as in C. */
-        (*crate::gl!((gContestResources.r()).aiData).r().as_ptr()).vars
-            [gAIScriptPtr.get().byte(1)] = gAIScriptPtr.get().half(2) as i16
+    {
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).aiData).r()).vars[gAIScriptPtr.get().byte(1)] =
+                gAIScriptPtr.get().half(2) as i16
+        )
     };
     gAIScriptPtr.set(gAIScriptPtr.get().at(4));
 }
 pub(crate) fn ContestAICmd_add() {
-    unsafe {
-        /* SAFETY: a pointer the game made itself, as in C. */
-        (*crate::gl!((gContestResources.r()).aiData).r().as_ptr()).vars
-            [gAIScriptPtr.get().byte(1)] +=
-            gAIScriptPtr.get().byte(2) as i8 as i16 | (gAIScriptPtr.get().byte(3) as i16) << 8
+    {
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).aiData).r()).vars[gAIScriptPtr.get().byte(1)] +=
+                gAIScriptPtr.get().byte(2) as i8 as i16 | (gAIScriptPtr.get().byte(3) as i16) << 8
+        )
     };
     gAIScriptPtr.set(gAIScriptPtr.get().at(4));
 }
 pub(crate) fn ContestAICmd_addvar() {
-    unsafe {
-        /* SAFETY: a pointer the game made itself, as in C. */
-        (*crate::gl!((gContestResources.r()).aiData).r().as_ptr()).vars
-            [gAIScriptPtr.get().byte(1)] += crate::gl!(
-            (crate::gl!((gContestResources.r()).aiData).r()).vars[gAIScriptPtr.get().byte(2)]
+    {
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).aiData).r()).vars[gAIScriptPtr.get().byte(1)] += crate::gl!(
+                (crate::gl!((gContestResources.r()).aiData).r()).vars[gAIScriptPtr.get().byte(2)]
+            )
         )
     };
     gAIScriptPtr.set(gAIScriptPtr.get().at(3));
 }
 pub(crate) fn ContestAICmd_addvar_duplicate() {
-    unsafe {
-        /* SAFETY: a pointer the game made itself, as in C. */
-        (*crate::gl!((gContestResources.r()).aiData).r().as_ptr()).vars
-            [gAIScriptPtr.get().byte(1)] += crate::gl!(
-            (crate::gl!((gContestResources.r()).aiData).r()).vars[gAIScriptPtr.get().byte(2)]
+    {
+        crate::gl!(
+            (crate::gl!((gContestResources.r()).aiData).r()).vars[gAIScriptPtr.get().byte(1)] += crate::gl!(
+                (crate::gl!((gContestResources.r()).aiData).r()).vars[gAIScriptPtr.get().byte(2)]
+            )
         )
     };
     gAIScriptPtr.set(gAIScriptPtr.get().at(3));

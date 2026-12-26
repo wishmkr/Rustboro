@@ -181,7 +181,7 @@ fn ShowFieldAutoScrollMessage(a0: crate::global::Loan<'_, u8>) -> u8 {
 #[inline]
 fn StringAppend<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringAppend(a0 as _, a1.rom().cast()).cast()
 }
@@ -189,7 +189,7 @@ fn StringAppend<'a>(
 #[inline]
 fn StringCopy<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringCopy(a0 as _, a1.rom().cast()).cast()
 }
@@ -366,78 +366,77 @@ const WIN_INPUT_SELECT: u8 = 2;
 const WIN_MSG: u8 = 1;
 const WIN_TITLE: u8 = 0;
 
+#[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
+static EXIT_CALLBACKS: crate::task::TaskFns<fn()> = crate::task::TaskFns::new();
 static gEasyChatGroups: Table<CArray<EasyChatGroup, 22>> =
-    Table((&raw const crate::data::easy_chat::gEasyChatGroups).cast());
+    Table::of(&crate::data::easy_chat::gEasyChatGroups);
 static gEasyChatWordsByLetterPointers: Table<CArray<EasyChatWordsByLetter, 45>> =
-    Table((&raw const crate::data::easy_chat::gEasyChatWordsByLetterPointers).cast());
+    Table::of(&crate::data::easy_chat::gEasyChatWordsByLetterPointers);
 static sAlphabetGroupIdMap: Table<CArray<CArray<u8, 7>, 4>> =
-    Table((&raw const crate::data::easy_chat::sAlphabetGroupIdMap).cast());
+    Table::of(&crate::data::easy_chat::sAlphabetGroupIdMap);
 static sAlphabetKeyboardColumnOffsets: Table<CArray<u8, 7>> =
-    Table((&raw const crate::data::easy_chat::sAlphabetKeyboardColumnOffsets).cast());
+    Table::of(&crate::data::easy_chat::sAlphabetKeyboardColumnOffsets);
 static sBerryMasterWifePhrases: Table<CArray<CArray<u16, 2>, 5>> =
-    Table((&raw const crate::data::easy_chat::sBerryMasterWifePhrases).cast());
+    Table::of(&crate::data::easy_chat::sBerryMasterWifePhrases);
 static sCompressedSpriteSheets: Table<CArray<CompressedSpriteSheet, 4>> =
-    Table((&raw const crate::data::easy_chat::sCompressedSpriteSheets).cast());
+    Table::of(&crate::data::easy_chat::sCompressedSpriteSheets);
 static sDefaultBattleLostWords: Table<CArray<u16, 6>> =
-    Table((&raw const crate::data::easy_chat::sDefaultBattleLostWords).cast());
+    Table::of(&crate::data::easy_chat::sDefaultBattleLostWords);
 static sDefaultBattleStartWords: Table<CArray<u16, 6>> =
-    Table((&raw const crate::data::easy_chat::sDefaultBattleStartWords).cast());
+    Table::of(&crate::data::easy_chat::sDefaultBattleStartWords);
 static sDefaultBattleWonWords: Table<CArray<u16, 6>> =
-    Table((&raw const crate::data::easy_chat::sDefaultBattleWonWords).cast());
+    Table::of(&crate::data::easy_chat::sDefaultBattleWonWords);
 static sDefaultProfileWords: Table<CArray<u16, 4>> =
-    Table((&raw const crate::data::easy_chat::sDefaultProfileWords).cast());
+    Table::of(&crate::data::easy_chat::sDefaultProfileWords);
 static sEasyChatBgTemplates: Table<CArray<BgTemplate, 4>> =
-    Table((&raw const crate::data::easy_chat::sEasyChatBgTemplates).cast());
+    Table::of(&crate::data::easy_chat::sEasyChatBgTemplates);
 static sEasyChatGroupNamePointers: Table<CArray<crate::global::Link<u8>, 22>> =
-    Table((&raw const crate::data::easy_chat::sEasyChatGroupNamePointers).cast());
+    Table::of(&crate::data::easy_chat::sEasyChatGroupNamePointers);
 static sEasyChatKeyboardAlphabet: Table<CArray<crate::global::Link<u8>, 4>> =
-    Table((&raw const crate::data::easy_chat::sEasyChatKeyboardAlphabet).cast());
+    Table::of(&crate::data::easy_chat::sEasyChatKeyboardAlphabet);
 static sEasyChatScreenTemplates: Table<CArray<EasyChatScreenTemplate, 21>> =
-    Table((&raw const crate::data::easy_chat::sEasyChatScreenTemplates).cast());
+    Table::of(&crate::data::easy_chat::sEasyChatScreenTemplates);
 static sEasyChatWindowTemplates: Table<CArray<WindowTemplate, 4>> =
-    Table((&raw const crate::data::easy_chat::sEasyChatWindowTemplates).cast());
+    Table::of(&crate::data::easy_chat::sEasyChatWindowTemplates);
 static sEasyChatYesNoWindowTemplate: Table<WindowTemplate> =
-    Table((&raw const crate::data::easy_chat::sEasyChatYesNoWindowTemplate).cast());
+    Table::of(&crate::data::easy_chat::sEasyChatYesNoWindowTemplate);
 static sFooterOptionXOffsets: Table<CArray<CArray<u8, 4>, 3>> =
-    Table((&raw const crate::data::easy_chat::sFooterOptionXOffsets).cast());
+    Table::of(&crate::data::easy_chat::sFooterOptionXOffsets);
 static sFooterTextOptions: Table<CArray<CArray<crate::global::Link<u8>, 4>, 3>> =
-    Table((&raw const crate::data::easy_chat::sFooterTextOptions).cast());
+    Table::of(&crate::data::easy_chat::sFooterTextOptions);
 static sMysteryGiftPhrase: Table<CArray<u16, 4>> =
-    Table((&raw const crate::data::easy_chat::sMysteryGiftPhrase).cast());
+    Table::of(&crate::data::easy_chat::sMysteryGiftPhrase);
 static sPhraseFrameDimensions: Table<CArray<EasyChatPhraseFrameDimensions, 9>> =
-    Table((&raw const crate::data::easy_chat::sPhraseFrameDimensions).cast());
+    Table::of(&crate::data::easy_chat::sPhraseFrameDimensions);
 static sQuizLadyEasyChatScreens: Table<CArray<sQuizLadyEasyChatScreens_0_t, 4>> =
-    Table((&raw const crate::data::easy_chat::sQuizLadyEasyChatScreens).cast());
+    Table::of(&crate::data::easy_chat::sQuizLadyEasyChatScreens);
 static sRestrictedWordSpecies: Table<CArray<u16, 1>> =
-    Table((&raw const crate::data::easy_chat::sRestrictedWordSpecies).cast());
+    Table::of(&crate::data::easy_chat::sRestrictedWordSpecies);
 static sSpritePalettes: Table<CArray<SpritePalette, 5>> =
-    Table((&raw const crate::data::easy_chat::sSpritePalettes).cast());
+    Table::of(&crate::data::easy_chat::sSpritePalettes);
 static sSpriteSheets: Table<CArray<SpriteSheet, 4>> =
-    Table((&raw const crate::data::easy_chat::sSpriteSheets).cast());
+    Table::of(&crate::data::easy_chat::sSpriteSheets);
 static sSpriteTemplate_ButtonWindow: Table<SpriteTemplate> =
-    Table((&raw const crate::data::easy_chat::sSpriteTemplate_ButtonWindow).cast());
+    Table::of(&crate::data::easy_chat::sSpriteTemplate_ButtonWindow);
 static sSpriteTemplate_ModeWindow: Table<SpriteTemplate> =
-    Table((&raw const crate::data::easy_chat::sSpriteTemplate_ModeWindow).cast());
+    Table::of(&crate::data::easy_chat::sSpriteTemplate_ModeWindow);
 static sSpriteTemplate_RectangleCursor: Table<SpriteTemplate> =
-    Table((&raw const crate::data::easy_chat::sSpriteTemplate_RectangleCursor).cast());
+    Table::of(&crate::data::easy_chat::sSpriteTemplate_RectangleCursor);
 static sSpriteTemplate_ScrollIndicator: Table<SpriteTemplate> =
-    Table((&raw const crate::data::easy_chat::sSpriteTemplate_ScrollIndicator).cast());
+    Table::of(&crate::data::easy_chat::sSpriteTemplate_ScrollIndicator);
 static sSpriteTemplate_StartSelectButton: Table<SpriteTemplate> =
-    Table((&raw const crate::data::easy_chat::sSpriteTemplate_StartSelectButton).cast());
+    Table::of(&crate::data::easy_chat::sSpriteTemplate_StartSelectButton);
 static sSpriteTemplate_TriangleCursor: Table<SpriteTemplate> =
-    Table((&raw const crate::data::easy_chat::sSpriteTemplate_TriangleCursor).cast());
+    Table::of(&crate::data::easy_chat::sSpriteTemplate_TriangleCursor);
 static sTextInputFrameGreen_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::easy_chat::sTextInputFrameGreen_Pal).cast());
+    Table::of(&crate::data::easy_chat::sTextInputFrameGreen_Pal);
 static sTextInputFrameOrange_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::easy_chat::sTextInputFrameOrange_Pal).cast());
+    Table::of(&crate::data::easy_chat::sTextInputFrameOrange_Pal);
 static sTextInputFrame_Gfx: Table<CArray<u32, 50>> =
-    Table((&raw const crate::data::easy_chat::sTextInputFrame_Gfx).cast());
-static sText_Clear17: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::easy_chat::sText_Clear17).cast());
-static sText_Pal: Table<CArray<u16, 6>> =
-    Table((&raw const crate::data::easy_chat::sText_Pal).cast());
-static sTitleText_Pal: Table<CArray<u16, 4>> =
-    Table((&raw const crate::data::easy_chat::sTitleText_Pal).cast());
+    Table::of(&crate::data::easy_chat::sTextInputFrame_Gfx);
+static sText_Clear17: Table<CArray<u8, 4>> = Table::of(&crate::data::easy_chat::sText_Clear17);
+static sText_Pal: Table<CArray<u16, 6>> = Table::of(&crate::data::easy_chat::sText_Pal);
+static sTitleText_Pal: Table<CArray<u16, 4>> = Table::of(&crate::data::easy_chat::sTitleText_Pal);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sEasyChatScreen: crate::global::Slot<EasyChatScreen> = crate::global::Slot::new();
@@ -495,10 +494,12 @@ pub fn DoEasyChatScreen(
     task_set(taskId, tType, r#type as i16);
     task_set(taskId, tPersonType, displayedPersonType as i16);
     SetWordTaskArg(taskId, TASKIDX_WORDS, words.ptr() as usize as u32);
-    SetWordTaskArg(taskId, TASKIDX_EXIT_CALLBACK, unsafe {
-        /* SAFETY: a pointer of the same size, stored as a number. */
-        core::mem::transmute::<_, usize>(exitCallback)
-    } as u32);
+    EXIT_CALLBACKS.set(taskId, exitCallback);
+    SetWordTaskArg(
+        taskId,
+        TASKIDX_EXIT_CALLBACK,
+        exitCallback.map_or(0, |f| f as usize) as u32,
+    );
     SetMainCallback2(Some(CB2_EasyChatScreen));
 }
 pub(crate) fn CB2_EasyChatScreen() {
@@ -564,13 +565,7 @@ pub(crate) fn Task_EasyChatScreen(taskId: u8) {
         }
         MAINSTATE_EXIT => {
             if crate::gl!(gPaletteFade.active()) == 0 {
-                ExitEasyChatScreen(unsafe {
-                    /* SAFETY: a pointer of the same size, stored as a number. */
-                    core::mem::transmute::<usize, Option<fn()>>(GetWordTaskArg(
-                        taskId,
-                        TASKIDX_EXIT_CALLBACK,
-                    ) as usize)
-                });
+                ExitEasyChatScreen(EXIT_CALLBACKS.get(taskId));
             }
         }
         MAINSTATE_WAIT_FADE_IN if crate::gl!(gPaletteFade.active()) == 0 => {
@@ -591,45 +586,24 @@ fn InitEasyChatScreen(taskId: u8) -> u8 {
         }
         1 => {
             if InitEasyChatScreenWordData() == 0 {
-                ExitEasyChatScreen(unsafe {
-                    /* SAFETY: a pointer of the same size, stored as a number. */
-                    core::mem::transmute::<usize, Option<fn()>>(GetWordTaskArg(
-                        taskId,
-                        TASKIDX_EXIT_CALLBACK,
-                    ) as usize)
-                });
+                ExitEasyChatScreen(EXIT_CALLBACKS.get(taskId));
             }
         }
         2 => {
             if InitEasyChatScreenStruct(
                 *data.at(1) as u8,
-                unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new(
-                        GetWordTaskArg(taskId, TASKIDX_WORDS) as usize as *mut u16
-                    )
-                },
+                crate::global::Link::<u16>::mapped(
+                    (GetWordTaskArg(taskId, TASKIDX_WORDS)) as usize,
+                ),
                 *data.at(7) as u8,
             ) == 0
             {
-                ExitEasyChatScreen(unsafe {
-                    /* SAFETY: a pointer of the same size, stored as a number. */
-                    core::mem::transmute::<usize, Option<fn()>>(GetWordTaskArg(
-                        taskId,
-                        TASKIDX_EXIT_CALLBACK,
-                    ) as usize)
-                });
+                ExitEasyChatScreen(EXIT_CALLBACKS.get(taskId));
             }
         }
         3 => {
             if InitEasyChatScreenControl() == 0 {
-                ExitEasyChatScreen(unsafe {
-                    /* SAFETY: a pointer of the same size, stored as a number. */
-                    core::mem::transmute::<usize, Option<fn()>>(GetWordTaskArg(
-                        taskId,
-                        TASKIDX_EXIT_CALLBACK,
-                    ) as usize)
-                });
+                ExitEasyChatScreen(EXIT_CALLBACKS.get(taskId));
             }
         }
         4 => {
@@ -2087,13 +2061,7 @@ fn IsQuizQuestionEmpty() -> i32 {
     if crate::gl!((sEasyChatScreen.r()).r#type) == EASY_CHAT_TYPE_QUIZ_SET_QUESTION {
         return IsCurrentPhraseEmpty() as i32;
     }
-    let saveBlock1: &crate::global::Global<SaveBlock1> = unsafe {
-        /* SAFETY: a pointer the game made itself, as in C. */
-        (*(crate::load_save::gSaveBlock1Ptr.as_ptr().cast_const())
-            .cast::<crate::global::Link<SaveBlock1>>()
-            .cast_mut())
-        .r()
-    };
+    let saveBlock1: &crate::global::Global<SaveBlock1> = { crate::save_blocks::save_block1().r() };
     for i in 0..(QUIZ_QUESTION_LEN as i32) {
         if crate::gl!(saveBlock1.lilycoveLady.quiz.question[i]) != EC_EMPTY_WORD {
             return FALSE as i32;
@@ -2113,29 +2081,26 @@ fn IsQuizAnswerEmpty() -> i32 {
         FALSE as i32
     }
 }
+/// The name in the quiz's title, which the placeholders point at.
+#[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
+static sQuizPlayerName: crate::global::Global<CArray<u8, 32>> =
+    crate::global::Global::new(zeroed());
+
 fn GetQuizTitle(dst: crate::global::Link<u8>) {
-    let mut name: CArray<u8, 32> = zeroed();
-    let saveBlock1: &crate::global::Global<SaveBlock1> = unsafe {
-        /* SAFETY: a pointer the game made itself, as in C. */
-        (*(crate::load_save::gSaveBlock1Ptr.as_ptr().cast_const())
-            .cast::<crate::global::Link<SaveBlock1>>()
-            .cast_mut())
-        .r()
-    };
+    let name: crate::global::Link<u8> = crate::global::Loan::to(crate::gl!(&sQuizPlayerName[0]));
+    name.write_bytes(0, 32);
+    let saveBlock1: &crate::global::Global<SaveBlock1> = { crate::save_blocks::save_block1().r() };
     DynamicPlaceholderTextUtil_Reset();
     if StringLength(crate::global::Loan::to(crate::gl!(
         &saveBlock1.lilycoveLady.quiz.playerName[0]
     ))) != 0
     {
         TVShowConvertInternationalString(
-            crate::global::Loan::items(&mut name),
+            name,
             crate::global::Loan::to(crate::gl!(&saveBlock1.lilycoveLady.quiz.playerName[0])),
             crate::gl!(saveBlock1.lilycoveLady.quiz.language) as i32,
         );
-        DynamicPlaceholderTextUtil_SetPlaceholderPtr(0, unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(name.as_mut_ptr())
-        });
+        DynamicPlaceholderTextUtil_SetPlaceholderPtr(0, name);
     } else {
         DynamicPlaceholderTextUtil_SetPlaceholderPtr(
             0,
@@ -3331,10 +3296,7 @@ fn PrintCurrentPhrase() {
         }
         str = crate::global::Loan::to(crate::gl!(&(sScreenControl.r()).phrasePrintBuffer[0]));
         crate::gl!((sScreenControl.r()).phrasePrintBuffer[0] = EOS);
-        str = StringAppend(str, unsafe {
-            /* SAFETY: a local, which `StringAppend` doesn't keep. */
-            crate::global::Link::new(strClear.as_mut_ptr())
-        });
+        str = StringAppend(str, crate::global::Loan::items(&mut strClear));
         for j in 0..(numColumns as i32) {
             if *currentPhrase != EC_EMPTY_WORD {
                 str = CopyEasyChatWord(str, *currentPhrase);
@@ -3353,10 +3315,7 @@ fn PrintCurrentPhrase() {
             if isQuizQuestion != 0 {
                 strClear[2] = 3;
             }
-            str = StringAppend(str, unsafe {
-                /* SAFETY: a local, which `StringAppend` doesn't keep. */
-                crate::global::Link::new(strClear.as_mut_ptr())
-            });
+            str = StringAppend(str, crate::global::Loan::items(&mut strClear));
             if (frameId == FRAMEID_MAIL as i32
                 || frameId == FRAMEID_QUIZ_QUESTION
                 || frameId == FRAMEID_QUIZ_SET_QUESTION as i32)
@@ -4568,7 +4527,7 @@ fn GetEasyChatWord(groupId: u8, index: u16) -> crate::global::Link<u8> {
             );
         }
         _ => {
-            return crate::gl!((gEasyChatGroups[groupId].wordData.words.at(index).r()).text);
+            return crate::gl!((gEasyChatGroups[groupId].wordData.words().at(index).r()).text);
         }
     }
     #[allow(unreachable_code)]
@@ -5219,7 +5178,7 @@ fn IsEasyChatIndexAndGroupUnlocked(wordIndex: u16, groupId: u8) -> u8 {
             return IsTrendySayingUnlocked(wordIndex as u8);
         }
         _ => {
-            return crate::gl!((gEasyChatGroups[groupId].wordData.words.at(wordIndex).r()).enabled)
+            return crate::gl!((gEasyChatGroups[groupId].wordData.words().at(wordIndex).r()).enabled)
                 as u8;
         }
     }

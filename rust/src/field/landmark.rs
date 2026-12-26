@@ -17,15 +17,15 @@ fn list_entry(index: usize) -> crate::global::Rom<u8> {
     crate::global::Rom::<u8>::table(&sLandmarkLists).add(index * LIST_SIZE)
 }
 
-fn get_landmarks(map_section: u8, id: u8) -> *const *const u8 {
+fn get_landmarks(map_section: u8, id: u8) -> crate::global::Link<crate::global::Link<u8>> {
     let mut i = 0usize;
     loop {
         let section = { list_entry(i).get() };
         if section == MAPSEC_NONE {
-            return core::ptr::null();
+            return crate::global::Link::NULL;
         }
         if section > map_section {
-            return core::ptr::null();
+            return crate::global::Link::NULL;
         }
         if section == map_section {
             break;
@@ -35,11 +35,14 @@ fn get_landmarks(map_section: u8, id: u8) -> *const *const u8 {
     while { list_entry(i).get() } == map_section {
         let entry = { list_entry(i) };
         if { entry.at(1).get() } == id {
-            return entry.at(LIST_LANDMARKS).cast::<*const *const u8>().read();
+            return entry
+                .at(LIST_LANDMARKS)
+                .cast::<crate::global::Link<crate::global::Link<u8>>>()
+                .read();
         }
         i += 1;
     }
-    core::ptr::null()
+    crate::global::Link::NULL
 }
 
 /// The `count`th landmark (among those unlocked) at this map section and id.
@@ -50,18 +53,8 @@ pub fn GetLandmarkName(map_section: u8, id: u8, mut count: u8) -> crate::global:
         return crate::global::Rom::NULL;
     }
     loop {
-        let landmark = {
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                landmarks.read()
-            }
-        };
-        let flag = {
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                landmark.add(LANDMARK_FLAG).cast::<u16>().read()
-            }
-        };
+        let landmark = { landmarks.read() };
+        let flag = { landmark.add(LANDMARK_FLAG).cast::<u16>().read() };
         if flag == NO_FLAG || { FlagGet(flag) } == 1 {
             if count == 0 {
                 break;
@@ -69,21 +62,9 @@ pub fn GetLandmarkName(map_section: u8, id: u8, mut count: u8) -> crate::global:
             count -= 1;
         }
         landmarks = landmarks.wrapping_add(1);
-        if {
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                landmarks.read()
-            }
-        }
-        .is_null()
-        {
+        if { landmarks.read() }.is_null() {
             return crate::global::Rom::NULL;
         }
     }
-    {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            landmarks.read().cast::<crate::global::Rom<u8>>().read()
-        }
-    }
+    landmarks.read().cast::<crate::global::Rom<u8>>().read()
 }

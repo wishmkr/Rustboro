@@ -130,21 +130,20 @@ const WIN_GROUP_COUNTS: u8 = 2;
 const WIN_GROUP_NAMES: u8 = 1;
 const WIN_TITLE: u8 = 0;
 
-static sActivityGroupInfo: Table<CArray<CArray<u8, 3>, 31>> = Table(
-    (&raw const crate::data::wireless_communication_status_screen::sActivityGroupInfo).cast(),
-);
+static sActivityGroupInfo: Table<CArray<CArray<u8, 3>, 31>> =
+    Table::of(&crate::data::wireless_communication_status_screen::sActivityGroupInfo);
 static sBgTemplates: Table<CArray<BgTemplate, 2>> =
-    Table((&raw const crate::data::wireless_communication_status_screen::sBgTemplates).cast());
+    Table::of(&crate::data::wireless_communication_status_screen::sBgTemplates);
 static sBgTiles_Gfx: Table<CArray<u32, 132>> =
-    Table((&raw const crate::data::wireless_communication_status_screen::sBgTiles_Gfx).cast());
+    Table::of(&crate::data::wireless_communication_status_screen::sBgTiles_Gfx);
 static sBgTiles_Tilemap: Table<CArray<u32, 101>> =
-    Table((&raw const crate::data::wireless_communication_status_screen::sBgTiles_Tilemap).cast());
+    Table::of(&crate::data::wireless_communication_status_screen::sBgTiles_Tilemap);
 static sHeaderTexts: Table<CArray<crate::global::Link<u8>, 5>> =
-    Table((&raw const crate::data::wireless_communication_status_screen::sHeaderTexts).cast());
+    Table::of(&crate::data::wireless_communication_status_screen::sHeaderTexts);
 static sPalettes: Table<CArray<CArray<u16, 16>, 16>> =
-    Table((&raw const crate::data::wireless_communication_status_screen::sPalettes).cast());
+    Table::of(&crate::data::wireless_communication_status_screen::sPalettes);
 static sWindowTemplates: Table<CArray<WindowTemplate, 4>> =
-    Table((&raw const crate::data::wireless_communication_status_screen::sWindowTemplates).cast());
+    Table::of(&crate::data::wireless_communication_status_screen::sWindowTemplates);
 
 pub(crate) static sStatusScreen: crate::global::Slot<WirelessCommunicationStatusScreen> =
     crate::global::Slot::new();

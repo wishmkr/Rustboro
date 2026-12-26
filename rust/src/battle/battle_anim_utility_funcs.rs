@@ -116,11 +116,11 @@ const _: () = {
 };
 
 static sBattleAnimBgCntGet: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::battle_anim_utility_funcs::sBattleAnimBgCntGet).cast());
+    Table::of(&crate::data::battle_anim_utility_funcs::sBattleAnimBgCntGet);
 static sBattleAnimBgCntSet: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::battle_anim_utility_funcs::sBattleAnimBgCntSet).cast());
+    Table::of(&crate::data::battle_anim_utility_funcs::sBattleAnimBgCntSet);
 static sCurseLinesPalette: Table<CArray<u16, 1>> =
-    Table((&raw const crate::data::battle_anim_utility_funcs::sCurseLinesPalette).cast());
+    Table::of(&crate::data::battle_anim_utility_funcs::sCurseLinesPalette);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sAnimStatsChangeData: crate::global::Slot<AnimStatsChangeData> =

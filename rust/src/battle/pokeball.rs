@@ -117,11 +117,11 @@ const tCryTaskState: usize = 15;
 // Data tables (translate with cdata.py): gBallSpriteSheets gBallSpritePalettes sBallOamData sBallAnimSeq3 sBallAnimSeq5 sBallAnimSeq4 sBallAnimSeq6 sBallAnimSeq0 sBallAnimSeq1 sBallAnimSeq2 sBallAnimSequences sAffineAnim_BallRotate_0 sAffineAnim_BallRotate_Right sAffineAnim_BallRotate_Left sAffineAnim_BallRotate_3 sAffineAnim_BallRotate_4 sAffineAnim_BallRotate gBallSpriteTemplates
 
 static gBallSpritePalettes: Table<CArray<CompressedSpritePalette, 12>> =
-    Table((&raw const crate::data::pokeball::gBallSpritePalettes).cast());
+    Table::of(&crate::data::pokeball::gBallSpritePalettes);
 static gBallSpriteSheets: Table<CArray<CompressedSpriteSheet, 12>> =
-    Table((&raw const crate::data::pokeball::gBallSpriteSheets).cast());
+    Table::of(&crate::data::pokeball::gBallSpriteSheets);
 static gBallSpriteTemplates: Table<CArray<SpriteTemplate, 12>> =
-    Table((&raw const crate::data::pokeball::gBallSpriteTemplates).cast());
+    Table::of(&crate::data::pokeball::gBallSpriteTemplates);
 
 pub fn DoPokeballSendOutAnimation(pan: i16, kindOfThrow: u8) -> u8 {
     gDoingBattleAnim.set(TRUE);
@@ -464,11 +464,12 @@ pub(crate) fn Task_PlayCryWhenReleasedFromBall(taskId: u8) {
     let species: u16 = task_get(taskId, tCryTaskSpecies) as u16;
     let battler: u8 = task_get(taskId, tCryTaskBattler) as u8;
     let monSpriteId: u8 = task_get(taskId, tCryTaskMonSpriteId) as u8;
-    let mon: &crate::global::Global<Pokemon> = crate::global::cell(
+    let mon: &crate::global::Global<Pokemon> = crate::global::Link::<u8>::mapped(
         ((task_get(taskId, tCryTaskMonPtr1) as u32) << 16
-            | task_get(taskId, tCryTaskMonPtr2) as u16 as u32) as usize as *mut c_void
-            as *mut Pokemon,
-    );
+            | task_get(taskId, tCryTaskMonPtr2) as u16 as u32) as usize,
+    )
+    .cast::<Pokemon>()
+    .r();
     'l1: {
         let sw1: i16 = task_get(taskId, tCryTaskState);
         let matched = sw1 == 0

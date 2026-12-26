@@ -105,11 +105,11 @@ const _: () = {
 };
 
 static gRainDropSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::battle_anim_water::gRainDropSpriteTemplate).cast());
+    Table::of(&crate::data::battle_anim_water::gRainDropSpriteTemplate);
 static gSmallWaterOrbSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::battle_anim_water::gSmallWaterOrbSpriteTemplate).cast());
+    Table::of(&crate::data::battle_anim_water::gSmallWaterOrbSpriteTemplate);
 static gWaterPulseRingBubbleSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::battle_anim_water::gWaterPulseRingBubbleSpriteTemplate).cast());
+    Table::of(&crate::data::battle_anim_water::gWaterPulseRingBubbleSpriteTemplate);
 
 #[unsafe(no_mangle)]
 pub fn AnimTask_CreateRaindrops(taskId: u8) {

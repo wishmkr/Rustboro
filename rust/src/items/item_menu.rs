@@ -130,12 +130,12 @@ use core::ptr::null_mut;
 /// `gBagMenu_ReturnToStrings`: texts, whose addresses the data file keeps as plain pointers.
 pub(crate) static gBagMenu_ReturnToStrings: crate::c::Table<
     crate::c::CArray<crate::global::Link<u8>, 12>,
-> = crate::c::Table((&raw const crate::data::strings::gBagMenu_ReturnToStrings).cast());
+> = crate::c::Table::of(&crate::data::strings::gBagMenu_ReturnToStrings);
 
 /// `gPocketNamesStringsTable`: texts, whose addresses the data file keeps as plain pointers.
 pub(crate) static gPocketNamesStringsTable: crate::c::Table<
     crate::c::CArray<crate::global::Link<u8>, 5>,
-> = crate::c::Table((&raw const crate::data::strings::gPocketNamesStringsTable).cast());
+> = crate::c::Table::of(&crate::data::strings::gPocketNamesStringsTable);
 /// `BlitBitmapToWindow` with this module's view of its types.
 #[inline]
 fn BlitBitmapToWindow(a0: u8, a1: crate::global::Loan<'_, u8>, a2: u16, a3: u16, a4: u16, a5: u16) {
@@ -213,7 +213,7 @@ fn SetTaskFuncWithFollowupFunc(a0: u8, a1: Option<fn(u8)>, a2: Option<fn(u8)>) {
 #[inline]
 fn StringCopy<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringCopy(a0 as _, a1.rom().cast()).cast()
 }
@@ -221,7 +221,7 @@ fn StringCopy<'a>(
 #[inline]
 fn StringExpandPlaceholders<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringExpandPlaceholders(a0 as _, a1.rom().cast()).cast()
 }
@@ -314,51 +314,50 @@ const WIN_TMHM_INFO: u8 = 4;
 const WIN_TMHM_INFO_ICONS: u8 = 3;
 
 static sBagScrollArrowsTemplate: Table<ScrollArrowsTemplate> =
-    Table((&raw const crate::data::item_menu::sBagScrollArrowsTemplate).cast());
+    Table::of(&crate::data::item_menu::sBagScrollArrowsTemplate);
 static sBgTemplates_ItemMenu: Table<CArray<BgTemplate, 3>> =
-    Table((&raw const crate::data::item_menu::sBgTemplates_ItemMenu).cast());
+    Table::of(&crate::data::item_menu::sBgTemplates_ItemMenu);
 static sContextMenuFuncs: Table<CArray<Option<fn(u8)>, 12>> =
-    Table((&raw const crate::data::item_menu::sContextMenuFuncs).cast());
+    Table::of(&crate::data::item_menu::sContextMenuFuncs);
 static sContextMenuItems_Apprentice: Table<CArray<u8, 2>> =
-    Table((&raw const crate::data::item_menu::sContextMenuItems_Apprentice).cast());
+    Table::of(&crate::data::item_menu::sContextMenuItems_Apprentice);
 static sContextMenuItems_BallsPocket: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::item_menu::sContextMenuItems_BallsPocket).cast());
+    Table::of(&crate::data::item_menu::sContextMenuItems_BallsPocket);
 static sContextMenuItems_BattleUse: Table<CArray<u8, 2>> =
-    Table((&raw const crate::data::item_menu::sContextMenuItems_BattleUse).cast());
+    Table::of(&crate::data::item_menu::sContextMenuItems_BattleUse);
 static sContextMenuItems_BerriesPocket: Table<CArray<u8, 6>> =
-    Table((&raw const crate::data::item_menu::sContextMenuItems_BerriesPocket).cast());
+    Table::of(&crate::data::item_menu::sContextMenuItems_BerriesPocket);
 static sContextMenuItems_BerryBlenderCrush: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::item_menu::sContextMenuItems_BerryBlenderCrush).cast());
+    Table::of(&crate::data::item_menu::sContextMenuItems_BerryBlenderCrush);
 static sContextMenuItems_Cancel: Table<CArray<u8, 1>> =
-    Table((&raw const crate::data::item_menu::sContextMenuItems_Cancel).cast());
+    Table::of(&crate::data::item_menu::sContextMenuItems_Cancel);
 static sContextMenuItems_FavorLady: Table<CArray<u8, 2>> =
-    Table((&raw const crate::data::item_menu::sContextMenuItems_FavorLady).cast());
+    Table::of(&crate::data::item_menu::sContextMenuItems_FavorLady);
 static sContextMenuItems_Give: Table<CArray<u8, 2>> =
-    Table((&raw const crate::data::item_menu::sContextMenuItems_Give).cast());
+    Table::of(&crate::data::item_menu::sContextMenuItems_Give);
 static sContextMenuItems_ItemsPocket: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::item_menu::sContextMenuItems_ItemsPocket).cast());
+    Table::of(&crate::data::item_menu::sContextMenuItems_ItemsPocket);
 static sContextMenuItems_KeyItemsPocket: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::item_menu::sContextMenuItems_KeyItemsPocket).cast());
+    Table::of(&crate::data::item_menu::sContextMenuItems_KeyItemsPocket);
 static sContextMenuItems_QuizLady: Table<CArray<u8, 2>> =
-    Table((&raw const crate::data::item_menu::sContextMenuItems_QuizLady).cast());
+    Table::of(&crate::data::item_menu::sContextMenuItems_QuizLady);
 static sContextMenuItems_TmHmPocket: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::item_menu::sContextMenuItems_TmHmPocket).cast());
+    Table::of(&crate::data::item_menu::sContextMenuItems_TmHmPocket);
 static sContextMenuWindowTemplates: Table<CArray<WindowTemplate, 10>> =
-    Table((&raw const crate::data::item_menu::sContextMenuWindowTemplates).cast());
+    Table::of(&crate::data::item_menu::sContextMenuWindowTemplates);
 static sDefaultBagWindows: Table<CArray<WindowTemplate, 7>> =
-    Table((&raw const crate::data::item_menu::sDefaultBagWindows).cast());
+    Table::of(&crate::data::item_menu::sDefaultBagWindows);
 static sFontColorTable: Table<CArray<CArray<u8, 3>, 5>> =
-    Table((&raw const crate::data::item_menu::sFontColorTable).cast());
-static sItemListMenu: Table<ListMenuTemplate> =
-    Table((&raw const crate::data::item_menu::sItemListMenu).cast());
+    Table::of(&crate::data::item_menu::sFontColorTable);
+static sItemListMenu: Table<ListMenuTemplate> = Table::of(&crate::data::item_menu::sItemListMenu);
 static sItemMenuActions: Table<CArray<MenuAction, 15>> =
-    Table((&raw const crate::data::item_menu::sItemMenuActions).cast());
+    Table::of(&crate::data::item_menu::sItemMenuActions);
 static sRegisteredSelect_Gfx: Table<CArray<u8, 192>> =
-    Table((&raw const crate::data::item_menu::sRegisteredSelect_Gfx).cast());
+    Table::of(&crate::data::item_menu::sRegisteredSelect_Gfx);
 static sYesNoSellItemFunctions: Table<YesNoFuncTable> =
-    Table((&raw const crate::data::item_menu::sYesNoSellItemFunctions).cast());
+    Table::of(&crate::data::item_menu::sYesNoSellItemFunctions);
 static sYesNoTossFunctions: Table<YesNoFuncTable> =
-    Table((&raw const crate::data::item_menu::sYesNoTossFunctions).cast());
+    Table::of(&crate::data::item_menu::sYesNoTossFunctions);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub static gBagMenu: crate::global::Slot<BagMenu> = crate::global::Slot::new();
@@ -793,12 +792,7 @@ fn AllocateBagItemListBuffers() {
 }
 fn LoadBagItemListBuffers(pocketId: u8) {
     let mut i: u16 = 0;
-    let pocket: &crate::global::Global<BagPocket> = crate::global::cell(unsafe {
-        /* SAFETY: a pointer the game made itself, as in C. */
-        &raw mut (*(&raw const crate::item::gBagPockets)
-            .cast::<CArray<BagPocket, 0>>()
-            .cast_mut())[pocketId]
-    });
+    let pocket: &crate::global::Global<BagPocket> = crate::gl!(&gBagPockets[pocketId]);
     let mut subBuffer: crate::global::Loan<'_, ListMenuItem> = crate::global::Link::NULL;
     if crate::gl!((gBagMenu.r()).hideCloseBagText()) == 0 {
         i = 0;
@@ -1169,12 +1163,7 @@ pub(crate) fn Task_CloseBagMenu(taskId: u8) {
     }
 }
 pub fn UpdatePocketItemList(pocketId: u8) {
-    let pocket: &crate::global::Global<BagPocket> = crate::global::cell(unsafe {
-        /* SAFETY: a pointer the game made itself, as in C. */
-        &raw mut (*(&raw const crate::item::gBagPockets)
-            .cast::<CArray<BagPocket, 0>>()
-            .cast_mut())[pocketId]
-    });
+    let pocket: &crate::global::Global<BagPocket> = crate::gl!(&gBagPockets[pocketId]);
     match pocketId {
         TMHM_POCKET | BERRIES_POCKET => {
             SortBerriesOrTMHMs(pocket);
@@ -1255,14 +1244,7 @@ pub fn DisplayItemMessage(
         fontId,
         GetPlayerTextSpeedDelay(),
         str,
-        {
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(
-                    core::mem::transmute::<Option<fn(u8)>, *mut c_void>(callback).cast(),
-                )
-            }
-        },
+        callback,
     );
     ScheduleBgCopyTilemapToVram(1);
 }
@@ -1692,9 +1674,12 @@ fn DoItemSwap(taskId: u8) {
         CancelItemSwap(taskId);
     } else {
         MoveItemSlotInList(
-            unsafe {
-                /* SAFETY: the game is the only user, as in C. */
-                (gBagPockets[crate::gl!(gBagPosition.pocket)].itemSlots).r()
+            {
+                {
+                    let pocket = crate::gl!(gBagPosition.pocket);
+                    crate::gl!(gBagPockets[pocket].itemSlots)
+                }
+                .r()
             },
             *data.at(1) as u32,
             realPos as u32,
@@ -1990,21 +1975,17 @@ pub(crate) fn Task_ItemContext_SingleRow(taskId: u8) {
             MENU_NOTHING_CHOSEN => {}
             MENU_B_PRESSED => {
                 PlaySE(SE_SELECT);
-                (unsafe {
-                    /* SAFETY: the game is the only user, as in C. */
+                ({
                     sItemMenuActions[4]
                         .func
-                        .void_u8
                         .unwrap_or_else(|| crate::c::missing())
                 })(taskId);
             }
             _ => {
                 PlaySE(SE_SELECT);
-                (unsafe {
-                    /* SAFETY: the game is the only user, as in C. */
+                ({
                     sItemMenuActions[*crate::gl!((gBagMenu.r()).contextMenuItemsPtr).at(selection)]
                         .func
-                        .void_u8
                         .unwrap_or_else(|| crate::c::missing())
                 })(taskId);
             }
@@ -2042,20 +2023,16 @@ pub(crate) fn Task_ItemContext_MultipleRows(taskId: u8) {
             }
         } else if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0 {
             PlaySE(SE_SELECT);
-            (unsafe {
-                /* SAFETY: the game is the only user, as in C. */
+            ({
                 sItemMenuActions[*crate::gl!((gBagMenu.r()).contextMenuItemsPtr).at(cursorPos)]
                     .func
-                    .void_u8
                     .unwrap_or_else(|| crate::c::missing())
             })(taskId);
         } else if crate::gl!(gMain.newKeys) as i32 & B_BUTTON != 0 {
             PlaySE(SE_SELECT);
-            (unsafe {
-                /* SAFETY: the game is the only user, as in C. */
+            ({
                 sItemMenuActions[4]
                     .func
-                    .void_u8
                     .unwrap_or_else(|| crate::c::missing())
             })(taskId);
         }
@@ -2900,14 +2877,9 @@ fn PrintPocketNames(
     }
     CpuSet(
         {
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(
-                    (GetWindowAttribute(windowId as u8, WINDOW_TILE_DATA) as usize as *mut u8
-                        as *mut c_void)
-                        .cast(),
-                )
-            }
+            crate::global::Link::<u8>::mapped(
+                (GetWindowAttribute(windowId as u8, WINDOW_TILE_DATA)) as usize,
+            )
         },
         crate::global::Loan::to(crate::gl!(&(gBagMenu.r()).pocketNameBuffer[0])).cast(),
         0x4000100,
@@ -2920,10 +2892,8 @@ fn CopyPocketNameToWindow(mut a: u32) {
     }
     let mut tileDataBuffer: crate::global::Loan<'_, CArray<CArray<u8, 32>, 32>> =
         crate::global::Loan::to(crate::gl!(&(gBagMenu.r()).pocketNameBuffer)).cast();
-    let windowTileData: crate::global::Loan<'_, u8> = unsafe {
-        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-        crate::global::Link::new(GetWindowAttribute(2, WINDOW_TILE_DATA) as usize as *mut u8)
-    };
+    let windowTileData: crate::global::Loan<'_, u8> =
+        crate::global::Link::<u8>::mapped((GetWindowAttribute(2, WINDOW_TILE_DATA)) as usize);
     CpuSet(
         crate::global::Loan::of(&mut (*tileDataBuffer)[a]).cast(),
         windowTileData.cast(),

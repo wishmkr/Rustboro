@@ -112,57 +112,57 @@ const THUNDER_STATE_WAIT_CHANGE: u16 = 3;
 const WEATHER_CYCLE_LENGTH: i32 = 4;
 
 static gCloudsWeatherPalette: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::field_weather_effect::gCloudsWeatherPalette).cast());
+    Table::of(&crate::data::field_weather_effect::gCloudsWeatherPalette);
 static gSandstormWeatherPalette: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::field_weather_effect::gSandstormWeatherPalette).cast());
+    Table::of(&crate::data::field_weather_effect::gSandstormWeatherPalette);
 static gWeatherFogHorizontalTiles: Table<CArray<u8, 2048>> =
-    Table((&raw const crate::data::field_weather_effect::gWeatherFogHorizontalTiles).cast());
+    Table::of(&crate::data::field_weather_effect::gWeatherFogHorizontalTiles);
 static sAshSpriteSheet: Table<SpriteSheet> =
-    Table((&raw const crate::data::field_weather_effect::sAshSpriteSheet).cast());
+    Table::of(&crate::data::field_weather_effect::sAshSpriteSheet);
 static sAshSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::field_weather_effect::sAshSpriteTemplate).cast());
+    Table::of(&crate::data::field_weather_effect::sAshSpriteTemplate);
 static sBubbleSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::field_weather_effect::sBubbleSpriteTemplate).cast());
+    Table::of(&crate::data::field_weather_effect::sBubbleSpriteTemplate);
 static sBubbleStartCoords: Table<CArray<CArray<i16, 2>, 13>> =
-    Table((&raw const crate::data::field_weather_effect::sBubbleStartCoords).cast());
+    Table::of(&crate::data::field_weather_effect::sBubbleStartCoords);
 static sBubbleStartDelays: Table<CArray<u8, 8>> =
-    Table((&raw const crate::data::field_weather_effect::sBubbleStartDelays).cast());
+    Table::of(&crate::data::field_weather_effect::sBubbleStartDelays);
 static sCloudSpriteMapCoords: Table<CArray<Coords16, 3>> =
-    Table((&raw const crate::data::field_weather_effect::sCloudSpriteMapCoords).cast());
+    Table::of(&crate::data::field_weather_effect::sCloudSpriteMapCoords);
 static sCloudSpriteSheet: Table<SpriteSheet> =
-    Table((&raw const crate::data::field_weather_effect::sCloudSpriteSheet).cast());
+    Table::of(&crate::data::field_weather_effect::sCloudSpriteSheet);
 static sCloudSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::field_weather_effect::sCloudSpriteTemplate).cast());
+    Table::of(&crate::data::field_weather_effect::sCloudSpriteTemplate);
 static sFogDiagonalSpriteSheet: Table<SpriteSheet> =
-    Table((&raw const crate::data::field_weather_effect::sFogDiagonalSpriteSheet).cast());
+    Table::of(&crate::data::field_weather_effect::sFogDiagonalSpriteSheet);
 static sFogDiagonalSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::field_weather_effect::sFogDiagonalSpriteTemplate).cast());
+    Table::of(&crate::data::field_weather_effect::sFogDiagonalSpriteTemplate);
 static sFogHorizontalSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::field_weather_effect::sFogHorizontalSpriteTemplate).cast());
+    Table::of(&crate::data::field_weather_effect::sFogHorizontalSpriteTemplate);
 static sRainSpriteCoords: Table<CArray<Coords16, 24>> =
-    Table((&raw const crate::data::field_weather_effect::sRainSpriteCoords).cast());
+    Table::of(&crate::data::field_weather_effect::sRainSpriteCoords);
 static sRainSpriteFallingDurations: Table<CArray<CArray<u16, 2>, 2>> =
-    Table((&raw const crate::data::field_weather_effect::sRainSpriteFallingDurations).cast());
+    Table::of(&crate::data::field_weather_effect::sRainSpriteFallingDurations);
 static sRainSpriteMovement: Table<CArray<CArray<i16, 2>, 2>> =
-    Table((&raw const crate::data::field_weather_effect::sRainSpriteMovement).cast());
+    Table::of(&crate::data::field_weather_effect::sRainSpriteMovement);
 static sRainSpriteSheet: Table<SpriteSheet> =
-    Table((&raw const crate::data::field_weather_effect::sRainSpriteSheet).cast());
+    Table::of(&crate::data::field_weather_effect::sRainSpriteSheet);
 static sRainSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::field_weather_effect::sRainSpriteTemplate).cast());
+    Table::of(&crate::data::field_weather_effect::sRainSpriteTemplate);
 static sSandstormSpriteSheet: Table<SpriteSheet> =
-    Table((&raw const crate::data::field_weather_effect::sSandstormSpriteSheet).cast());
+    Table::of(&crate::data::field_weather_effect::sSandstormSpriteSheet);
 static sSandstormSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::field_weather_effect::sSandstormSpriteTemplate).cast());
+    Table::of(&crate::data::field_weather_effect::sSandstormSpriteTemplate);
 static sSnowflakeSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::field_weather_effect::sSnowflakeSpriteTemplate).cast());
+    Table::of(&crate::data::field_weather_effect::sSnowflakeSpriteTemplate);
 static sSwirlEntranceDelays: Table<CArray<u16, 6>> =
-    Table((&raw const crate::data::field_weather_effect::sSwirlEntranceDelays).cast());
+    Table::of(&crate::data::field_weather_effect::sSwirlEntranceDelays);
 static sWeatherBubbleSpriteSheet: Table<SpriteSheet> =
-    Table((&raw const crate::data::field_weather_effect::sWeatherBubbleSpriteSheet).cast());
+    Table::of(&crate::data::field_weather_effect::sWeatherBubbleSpriteSheet);
 static sWeatherCycleRoute119: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::field_weather_effect::sWeatherCycleRoute119).cast());
+    Table::of(&crate::data::field_weather_effect::sWeatherCycleRoute119);
 static sWeatherCycleRoute123: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::field_weather_effect::sWeatherCycleRoute123).cast());
+    Table::of(&crate::data::field_weather_effect::sWeatherCycleRoute123);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sCurrentAbnormalWeather: crate::global::Global<u8> =
@@ -787,17 +787,17 @@ fn CreateSnowflakeSprite() -> u8 {
     };
     InitSnowflakeSpriteMovement(crate::gl!(&gSprites[spriteId]));
     crate::gl!(gSprites[spriteId].set_coordOffsetEnabled(TRUE as u16));
-    unsafe {
-        /* SAFETY: a pointer the game made itself, as in C. */
-        (*crate::field_weather::weather().as_ptr())
+    let slot = {
+        let t1 = crate::gl!((crate::field_weather::weather()).snowflakeSpriteCount);
+        crate::gl!((crate::field_weather::weather()).snowflakeSpriteCount += 1);
+        t1
+    };
+    crate::gl!(
+        (crate::field_weather::weather())
             .sprites
             .s1
-            .snowflakeSprites[{
-            let t1 = crate::gl!((crate::field_weather::weather()).snowflakeSpriteCount);
-            crate::gl!((crate::field_weather::weather()).snowflakeSpriteCount += 1);
-            t1
-        }] = crate::global::Loan::to(crate::gl!(&gSprites[spriteId]))
-    };
+            .snowflakeSprites[slot] = crate::global::Loan::to(crate::gl!(&gSprites[spriteId]))
+    );
     TRUE
 }
 fn DestroySnowflakeSprite() -> u8 {

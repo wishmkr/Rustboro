@@ -164,60 +164,60 @@ const _: () = {
 const STEVEN_OTID: u32 = 61226;
 
 static gBattleFrontierHeldItems: Table<CArray<u16, 63>> =
-    Table((&raw const crate::data::battle_tower::gBattleFrontierHeldItems).cast());
+    Table::of(&crate::data::battle_tower::gBattleFrontierHeldItems);
 static gBattleFrontierMons: Table<CArray<FacilityMon, 882>> =
-    Table((&raw const crate::data::battle_tower::gBattleFrontierMons).cast());
+    Table::of(&crate::data::battle_tower::gBattleFrontierMons);
 static gBattleFrontierTrainers: Table<CArray<BattleFrontierTrainer, 300>> =
-    Table((&raw const crate::data::battle_tower::gBattleFrontierTrainers).cast());
+    Table::of(&crate::data::battle_tower::gBattleFrontierTrainers);
 static gFallarborBattleTentMons: Table<CArray<FacilityMon, 45>> =
-    Table((&raw const crate::data::battle_tower::gFallarborBattleTentMons).cast());
+    Table::of(&crate::data::battle_tower::gFallarborBattleTentMons);
 static gFallarborBattleTentTrainers: Table<CArray<BattleFrontierTrainer, 30>> =
-    Table((&raw const crate::data::battle_tower::gFallarborBattleTentTrainers).cast());
+    Table::of(&crate::data::battle_tower::gFallarborBattleTentTrainers);
 static gSlateportBattleTentMons: Table<CArray<FacilityMon, 70>> =
-    Table((&raw const crate::data::battle_tower::gSlateportBattleTentMons).cast());
+    Table::of(&crate::data::battle_tower::gSlateportBattleTentMons);
 static gSlateportBattleTentTrainers: Table<CArray<BattleFrontierTrainer, 30>> =
-    Table((&raw const crate::data::battle_tower::gSlateportBattleTentTrainers).cast());
+    Table::of(&crate::data::battle_tower::gSlateportBattleTentTrainers);
 static gTowerFemaleFacilityClasses: Table<CArray<u8, 20>> =
-    Table((&raw const crate::data::battle_tower::gTowerFemaleFacilityClasses).cast());
+    Table::of(&crate::data::battle_tower::gTowerFemaleFacilityClasses);
 static gTowerFemaleTrainerGfxIds: Table<CArray<u8, 20>> =
-    Table((&raw const crate::data::battle_tower::gTowerFemaleTrainerGfxIds).cast());
+    Table::of(&crate::data::battle_tower::gTowerFemaleTrainerGfxIds);
 static gTowerMaleFacilityClasses: Table<CArray<u8, 30>> =
-    Table((&raw const crate::data::battle_tower::gTowerMaleFacilityClasses).cast());
+    Table::of(&crate::data::battle_tower::gTowerMaleFacilityClasses);
 static gTowerMaleTrainerGfxIds: Table<CArray<u8, 30>> =
-    Table((&raw const crate::data::battle_tower::gTowerMaleTrainerGfxIds).cast());
+    Table::of(&crate::data::battle_tower::gTowerMaleTrainerGfxIds);
 static gVerdanturfBattleTentMons: Table<CArray<FacilityMon, 45>> =
-    Table((&raw const crate::data::battle_tower::gVerdanturfBattleTentMons).cast());
+    Table::of(&crate::data::battle_tower::gVerdanturfBattleTentMons);
 static gVerdanturfBattleTentTrainers: Table<CArray<BattleFrontierTrainer, 30>> =
-    Table((&raw const crate::data::battle_tower::gVerdanturfBattleTentTrainers).cast());
+    Table::of(&crate::data::battle_tower::gVerdanturfBattleTentTrainers);
 static sApprenticeChallengeThreshold: Table<CArray<u8, 10>> =
-    Table((&raw const crate::data::battle_tower::sApprenticeChallengeThreshold).cast());
+    Table::of(&crate::data::battle_tower::sApprenticeChallengeThreshold);
 static sBattleTowerFuncs: Table<CArray<Option<fn()>, 16>> =
-    Table((&raw const crate::data::battle_tower::sBattleTowerFuncs).cast());
+    Table::of(&crate::data::battle_tower::sBattleTowerFuncs);
 static sBattleTowerPartySizes: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::battle_tower::sBattleTowerPartySizes).cast());
+    Table::of(&crate::data::battle_tower::sBattleTowerPartySizes);
 static sBattleTowerPartySizes2: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::battle_tower::sBattleTowerPartySizes2).cast());
+    Table::of(&crate::data::battle_tower::sBattleTowerPartySizes2);
 static sFrontierTrainerIdRanges: Table<CArray<CArray<u16, 2>, 8>> =
-    Table((&raw const crate::data::battle_tower::sFrontierTrainerIdRanges).cast());
+    Table::of(&crate::data::battle_tower::sFrontierTrainerIdRanges);
 static sFrontierTrainerIdRangesHard: Table<CArray<CArray<u16, 2>, 8>> =
-    Table((&raw const crate::data::battle_tower::sFrontierTrainerIdRangesHard).cast());
+    Table::of(&crate::data::battle_tower::sFrontierTrainerIdRangesHard);
 static sPartnerApprenticeTextTables: Table<
     CArray<crate::global::Link<crate::global::Link<u8>>, 16>,
-> = Table((&raw const crate::data::battle_tower::sPartnerApprenticeTextTables).cast());
+> = Table::of(&crate::data::battle_tower::sPartnerApprenticeTextTables);
 static sPartnerTrainerTextTables: Table<CArray<sPartnerTrainerTextTables_0_t, 50>> =
-    Table((&raw const crate::data::battle_tower::sPartnerTrainerTextTables).cast());
+    Table::of(&crate::data::battle_tower::sPartnerTrainerTextTables);
 static sRecordTrainerSpeechLost: Table<CArray<u16, 6>> =
-    Table((&raw const crate::data::battle_tower::sRecordTrainerSpeechLost).cast());
+    Table::of(&crate::data::battle_tower::sRecordTrainerSpeechLost);
 static sRecordTrainerSpeechWon: Table<CArray<u16, 6>> =
-    Table((&raw const crate::data::battle_tower::sRecordTrainerSpeechWon).cast());
+    Table::of(&crate::data::battle_tower::sRecordTrainerSpeechWon);
 static sRubyFacilityClassToEmerald: Table<CArray<CArray<u8, 2>, 75>> =
-    Table((&raw const crate::data::battle_tower::sRubyFacilityClassToEmerald).cast());
+    Table::of(&crate::data::battle_tower::sRubyFacilityClassToEmerald);
 static sStevenMons: Table<CArray<sStevenMons_0_t, 3>> =
-    Table((&raw const crate::data::battle_tower::sStevenMons).cast());
+    Table::of(&crate::data::battle_tower::sStevenMons);
 static sWinStreakFlags: Table<CArray<CArray<u32, 2>, 4>> =
-    Table((&raw const crate::data::battle_tower::sWinStreakFlags).cast());
+    Table::of(&crate::data::battle_tower::sWinStreakFlags);
 static sWinStreakMasks: Table<CArray<CArray<u32, 2>, 4>> =
-    Table((&raw const crate::data::battle_tower::sWinStreakMasks).cast());
+    Table::of(&crate::data::battle_tower::sWinStreakMasks);
 
 #[unsafe(no_mangle)]
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
@@ -2431,14 +2431,7 @@ pub(crate) fn LoadLinkMultiOpponentsData() {
                 if IsLinkTaskFinished() != 0 {
                     SendBlock(
                         BitmaskAllOtherLinkPlayers(),
-                        {
-                            unsafe {
-                                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                                crate::global::Link::new(
-                                    (&raw mut challengeNum as *mut c_void).cast(),
-                                )
-                            }
-                        },
+                        crate::global::Loan::of(&mut challengeNum).cast(),
                         4,
                     );
                     gSpecialVar_Result.set(1);

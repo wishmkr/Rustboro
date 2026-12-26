@@ -121,16 +121,18 @@ static DUMMY_AFFINE_ANIM: RomBytes<AFFINE_CMD_SIZE> = RomBytes([0xff, 0x7f, 0, 0
 /// The table of a sprite without animations, as [`SpriteTemplate`]s take it.
 #[inline(always)]
 pub fn no_anims() -> &'static crate::c::CArray<crate::global::Rom<crate::types::AnimCmd>, 1> {
-    // SAFETY: `RomPtr` and `Rom` are both one pointer; it is to an end command.
-    unsafe { &*(&raw const gDummySpriteAnimTable).cast() }
+    static TABLE: crate::c::CArray<crate::global::Rom<crate::types::AnimCmd>, 1> =
+        crate::c::CArray([crate::global::Rom::of(&DUMMY_ANIM).cast()]);
+    &TABLE
 }
 
 /// [`no_anims`], for affine ones.
 #[inline(always)]
 pub fn no_affine_anims()
 -> &'static crate::c::CArray<crate::global::Rom<crate::types::AffineAnimCmd>, 1> {
-    // SAFETY: as above.
-    unsafe { &*(&raw const gDummySpriteAffineAnimTable).cast() }
+    static TABLE: crate::c::CArray<crate::global::Rom<crate::types::AffineAnimCmd>, 1> =
+        crate::c::CArray([crate::global::Rom::of(&DUMMY_AFFINE_ANIM).cast()]);
+    &TABLE
 }
 
 #[unsafe(no_mangle)]
@@ -240,8 +242,12 @@ fn is_affine(sprite: &crate::global::Global<Sprite>) -> bool {
 }
 
 fn dummy_oam() -> crate::types::OamData {
-    // SAFETY: both are the eight bytes of an OAM entry.
-    unsafe { core::mem::transmute(gDummyOamData.0) }
+    // both are the eight bytes of an OAM entry
+    let mut entry: crate::types::OamData = crate::c::zeroed();
+    crate::global::Loan::of(&mut entry)
+        .cast::<[u8; 8]>()
+        .write(gDummyOamData.0);
+    entry
 }
 
 /// `sSpriteTileAllocBitmap` helpers. Tiles past the last one don't exist:
@@ -828,12 +834,12 @@ fn request_sprite_frame_image_copy(
 ) {
     let image = images.at(index as usize).get();
     // SAFETY: an image of a `Rom` table, and the sprite\'s tiles in VRAM.
-    unsafe {
+    {
         RequestSpriteCopy(
-            crate::global::Rom::new(image.data.ptr().cast()),
+            image.data.rom().cast(),
             {
-                crate::global::Link::new(
-                    (OBJ_VRAM0 + TILE_SIZE_4BPP as usize * tile_num as usize) as *mut u8,
+                crate::global::Link::<u8>::vram(
+                    OBJ_VRAM0 + TILE_SIZE_4BPP as usize * tile_num as usize,
                 )
             },
             image.size,
@@ -870,9 +876,11 @@ const SPRITES_BYTES: usize = size_of::<Sprite>() * MAX_SPRITES;
 pub fn CopyFromSprites(dest: crate::global::Loan<'_, u8>) {
     // SAFETY: the caller's.
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            core::ptr::copy_nonoverlapping(gSprites.as_ptr().cast(), dest.ptr(), SPRITES_BYTES)
+        {
+            dest.copy_from(
+                crate::global::Loan::to(&gSprites).cast::<u8>().rom(),
+                SPRITES_BYTES,
+            )
         }
     };
 }
@@ -884,9 +892,10 @@ pub fn CopyFromSprites(dest: crate::global::Loan<'_, u8>) {
 pub fn CopyToSprites(src: crate::global::View<'_, u8>) {
     // SAFETY: the caller's.
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            core::ptr::copy_nonoverlapping(src.as_ptr(), gSprites.as_ptr().cast(), SPRITES_BYTES)
+        {
+            crate::global::Loan::to(&gSprites)
+                .cast::<u8>()
+                .copy_from(src, SPRITES_BYTES)
         }
     };
 }
@@ -1451,10 +1460,7 @@ pub fn LoadSpriteSheet(sheet: crate::global::View<'_, SpriteSheet>) -> u16 {
     {
         cpu_copy16(
             data.rom().cast(),
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(dest as *mut u8)
-            },
+            crate::global::Link::<u8>::vram(dest),
             size,
         )
     };

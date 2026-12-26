@@ -70,15 +70,14 @@ const WILD_CHECK_KEEN_EYE: u8 = 2;
 const WILD_CHECK_REPEL: i32 = 1;
 
 static gBattlePikeWildMonHeaders: Table<CArray<WildPokemonHeader, 5>> =
-    Table((&raw const crate::data::wild_encounter::gBattlePikeWildMonHeaders).cast());
+    Table::of(&crate::data::wild_encounter::gBattlePikeWildMonHeaders);
 static gBattlePyramidWildMonHeaders: Table<CArray<WildPokemonHeader, 8>> =
-    Table((&raw const crate::data::wild_encounter::gBattlePyramidWildMonHeaders).cast());
+    Table::of(&crate::data::wild_encounter::gBattlePyramidWildMonHeaders);
 static gWildMonHeaders: Table<CArray<WildPokemonHeader, 125>> =
-    Table((&raw const crate::data::wild_encounter::gWildMonHeaders).cast());
+    Table::of(&crate::data::wild_encounter::gWildMonHeaders);
 static sRoute119WaterTileData: Table<CArray<u16, 9>> =
-    Table((&raw const crate::data::wild_encounter::sRoute119WaterTileData).cast());
-static sWildFeebas: Table<WildPokemon> =
-    Table((&raw const crate::data::wild_encounter::sWildFeebas).cast());
+    Table::of(&crate::data::wild_encounter::sRoute119WaterTileData);
+static sWildFeebas: Table<WildPokemon> = Table::of(&crate::data::wild_encounter::sWildFeebas);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sWildEncountersDisabled: crate::global::Global<u8> =

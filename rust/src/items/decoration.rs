@@ -164,7 +164,7 @@ fn ScriptContext_SetupScript(a0: crate::global::Link<u8>) {
 #[inline]
 fn StringAppend<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringAppend(a0 as _, a1.rom().cast()).cast()
 }
@@ -172,7 +172,7 @@ fn StringAppend<'a>(
 #[inline]
 fn StringCopy<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringCopy(a0 as _, a1.rom().cast()).cast()
 }
@@ -180,7 +180,7 @@ fn StringCopy<'a>(
 #[inline]
 fn StringExpandPlaceholders<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringExpandPlaceholders(a0 as _, a1.rom().cast()).cast()
 }
@@ -344,57 +344,57 @@ const WINDOW_DECORATION_CATEGORY_SUMMARY: u8 = 2;
 const WINDOW_MAIN_MENU: u8 = 0;
 
 static gDecorIconTable: Table<CArray<CArray<crate::global::Link<u32>, 2>, 121>> =
-    Table((&raw const crate::data::decoration::gDecorIconTable).cast());
+    Table::of(&crate::data::decoration::gDecorIconTable);
 static gDecorations: Table<CArray<Decoration, 121>> =
-    Table((&raw const crate::data::decoration::gDecorations).cast());
+    Table::of(&crate::data::decoration::gDecorations);
 static sCancelDecoratingYesNoFunctions: Table<YesNoFuncTable> =
-    Table((&raw const crate::data::decoration::sCancelDecoratingYesNoFunctions).cast());
+    Table::of(&crate::data::decoration::sCancelDecoratingYesNoFunctions);
 static sDecorShapeSizes: Table<CArray<u16, 10>> =
-    Table((&raw const crate::data::decoration::sDecorShapeSizes).cast());
+    Table::of(&crate::data::decoration::sDecorShapeSizes);
 static sDecorTilemaps: Table<CArray<sDecorTilemaps_0_t, 10>> =
-    Table((&raw const crate::data::decoration::sDecorTilemaps).cast());
+    Table::of(&crate::data::decoration::sDecorTilemaps);
 static sDecorWhilePlacingSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::decoration::sDecorWhilePlacingSpriteTemplate).cast());
+    Table::of(&crate::data::decoration::sDecorWhilePlacingSpriteTemplate);
 static sDecorationCategoryNames: Table<CArray<crate::global::Link<u8>, 8>> =
-    Table((&raw const crate::data::decoration::sDecorationCategoryNames).cast());
+    Table::of(&crate::data::decoration::sDecorationCategoryNames);
 static sDecorationItemsListMenuTemplate: Table<ListMenuTemplate> =
-    Table((&raw const crate::data::decoration::sDecorationItemsListMenuTemplate).cast());
+    Table::of(&crate::data::decoration::sDecorationItemsListMenuTemplate);
 static sDecorationMainMenuActions: Table<CArray<MenuAction, 4>> =
-    Table((&raw const crate::data::decoration::sDecorationMainMenuActions).cast());
+    Table::of(&crate::data::decoration::sDecorationMainMenuActions);
 static sDecorationMenuPalette: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::decoration::sDecorationMenuPalette).cast());
+    Table::of(&crate::data::decoration::sDecorationMenuPalette);
 static sDecorationMovementInfo: Table<CArray<sDecorationMovementInfo_0_t, 10>> =
-    Table((&raw const crate::data::decoration::sDecorationMovementInfo).cast());
+    Table::of(&crate::data::decoration::sDecorationMovementInfo);
 static sDecorationSelectorSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::decoration::sDecorationSelectorSpriteTemplate).cast());
+    Table::of(&crate::data::decoration::sDecorationSelectorSpriteTemplate);
 static sDecorationSlideElevation: Table<CArray<u8, 8>> =
-    Table((&raw const crate::data::decoration::sDecorationSlideElevation).cast());
+    Table::of(&crate::data::decoration::sDecorationSlideElevation);
 static sDecorationStandElevations: Table<CArray<u8, 8>> =
-    Table((&raw const crate::data::decoration::sDecorationStandElevations).cast());
+    Table::of(&crate::data::decoration::sDecorationStandElevations);
 static sDecorationWindowTemplates: Table<CArray<WindowTemplate, 4>> =
-    Table((&raw const crate::data::decoration::sDecorationWindowTemplates).cast());
+    Table::of(&crate::data::decoration::sDecorationWindowTemplates);
 static sPlaceDecorationYesNoFunctions: Table<YesNoFuncTable> =
-    Table((&raw const crate::data::decoration::sPlaceDecorationYesNoFunctions).cast());
+    Table::of(&crate::data::decoration::sPlaceDecorationYesNoFunctions);
 static sPlacePutAwayYesNoFunctions: Table<CArray<YesNoFuncTable, 2>> =
-    Table((&raw const crate::data::decoration::sPlacePutAwayYesNoFunctions).cast());
+    Table::of(&crate::data::decoration::sPlacePutAwayYesNoFunctions);
 static sPuttingAwayCursorSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::decoration::sPuttingAwayCursorSpriteTemplate).cast());
+    Table::of(&crate::data::decoration::sPuttingAwayCursorSpriteTemplate);
 static sReturnDecorationYesNoFunctions: Table<YesNoFuncTable> =
-    Table((&raw const crate::data::decoration::sReturnDecorationYesNoFunctions).cast());
+    Table::of(&crate::data::decoration::sReturnDecorationYesNoFunctions);
 static sSecretBasePCMenuItemDescriptions: Table<CArray<crate::global::Link<u8>, 4>> =
-    Table((&raw const crate::data::decoration::sSecretBasePCMenuItemDescriptions).cast());
+    Table::of(&crate::data::decoration::sSecretBasePCMenuItemDescriptions);
 static sSecretBasePC_SelectedDecorationActions: Table<CArray<CArray<Option<fn(u8)>, 2>, 3>> =
-    Table((&raw const crate::data::decoration::sSecretBasePC_SelectedDecorationActions).cast());
+    Table::of(&crate::data::decoration::sSecretBasePC_SelectedDecorationActions);
 static sSpritePal_PlaceDecoration: Table<SpritePalette> =
-    Table((&raw const crate::data::decoration::sSpritePal_PlaceDecoration).cast());
+    Table::of(&crate::data::decoration::sSpritePal_PlaceDecoration);
 static sSpritePal_PuttingAwayCursorBrendan: Table<SpritePalette> =
-    Table((&raw const crate::data::decoration::sSpritePal_PuttingAwayCursorBrendan).cast());
+    Table::of(&crate::data::decoration::sSpritePal_PuttingAwayCursorBrendan);
 static sSpritePal_PuttingAwayCursorMay: Table<SpritePalette> =
-    Table((&raw const crate::data::decoration::sSpritePal_PuttingAwayCursorMay).cast());
+    Table::of(&crate::data::decoration::sSpritePal_PuttingAwayCursorMay);
 static sStopPuttingAwayDecorationsYesNoFunctions: Table<YesNoFuncTable> =
-    Table((&raw const crate::data::decoration::sStopPuttingAwayDecorationsYesNoFunctions).cast());
+    Table::of(&crate::data::decoration::sStopPuttingAwayDecorationsYesNoFunctions);
 static sTossDecorationYesNoFunctions: Table<YesNoFuncTable> =
-    Table((&raw const crate::data::decoration::sTossDecorationYesNoFunctions).cast());
+    Table::of(&crate::data::decoration::sTossDecorationYesNoFunctions);
 
 #[unsafe(no_mangle)]
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
@@ -622,11 +622,9 @@ pub(crate) fn HandleDecorationActionsMenuInput(taskId: u8) {
             }
             _ => {
                 PlaySE(SE_SELECT);
-                (unsafe {
-                    /* SAFETY: the game is the only user, as in C. */
+                ({
                     sDecorationMainMenuActions[sDecorationActionsCursorPos.get()]
                         .func
-                        .void_u8
                         .unwrap_or_else(|| crate::c::missing())
                 })(taskId);
             }

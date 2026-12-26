@@ -176,7 +176,7 @@ fn CreateTask(a0: Option<fn(u8)>, a1: u8) -> u8 {
 #[inline]
 fn StringCopy<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringCopy(a0 as _, a1.rom().cast()).cast()
 }
@@ -184,7 +184,7 @@ fn StringCopy<'a>(
 #[inline]
 fn StringCopy_Nickname<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringCopy_Nickname(a0 as _, a1.rom().cast()).cast()
 }
@@ -200,9 +200,9 @@ const tExpTask_frames: usize = 10;
 // Data tables (translate with cdata.py): sPlayerBufferCommands sTargetIdentities sUnused
 
 static sPlayerBufferCommands: Table<CArray<Option<fn()>, 57>> =
-    Table((&raw const crate::data::battle_controller_player::sPlayerBufferCommands).cast());
+    Table::of(&crate::data::battle_controller_player::sPlayerBufferCommands);
 static sTargetIdentities: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::battle_controller_player::sTargetIdentities).cast());
+    Table::of(&crate::data::battle_controller_player::sTargetIdentities);
 
 pub fn BattleControllerDummy() {}
 pub fn SetControllerToPlayer() {
@@ -5378,12 +5378,8 @@ pub(crate) fn PlayerHandleDMA3Transfer() {
             crate::gl!(&@at crate::battle_main::gBattleBufferA;[gActiveBattler.get()][7]),
         )
         .cast();
-        let mut _dest: crate::global::Loan<'_, u8> = {
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new((dstArg as usize as *mut c_void).cast())
-            }
-        };
+        let mut _dest: crate::global::Loan<'_, u8> =
+            { crate::global::Link::mapped(dstArg as usize) };
         let mut _size: u32 = sizeArg as u32;
         loop {
             if _size <= 0x1000 {

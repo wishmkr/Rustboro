@@ -40,14 +40,14 @@ const GAME_DATA_VALID_GIFT_TYPE_2: u32 = 512;
 const GAME_DATA_VALID_VAR: u32 = 257;
 
 static sReceivedGiftFlags: Table<CArray<u16, 20>> =
-    Table((&raw const crate::data::mystery_gift::sReceivedGiftFlags).cast());
+    Table::of(&crate::data::mystery_gift::sReceivedGiftFlags);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sStatsEnabled: crate::global::Global<u32> = crate::global::Global::new(0);
 
 unsafe extern "C" {
-    static RomHeaderGameCode: CArray<u8, 4>;
-    static RomHeaderSoftwareVersion: u8;
+    safe static RomHeaderGameCode: CArray<u8, 4>;
+    safe static RomHeaderSoftwareVersion: u8;
 }
 /// `CpuSet` with this module's view of its types.
 #[inline]
@@ -375,7 +375,7 @@ fn ValidateStamp(stamp: crate::global::Loan<'_, u16>) -> u32 {
     TRUE as u32
 }
 fn GetNumStampsInSavedCard() -> i32 {
-    let mut card: &crate::global::Global<WonderCard> = crate::global::cell(null_mut());
+    let mut card: &crate::global::Global<WonderCard> = crate::global::Link::<WonderCard>::NULL.r();
     if ValidateSavedWonderCard() == 0 {
         return 0;
     }
@@ -489,18 +489,10 @@ pub fn MysteryGift_LoadLinkGameData(
     }
     memcpy(
         crate::global::Loan::items(&mut (*data).romHeaderGameCode),
-        {
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(RomHeaderGameCode.as_ptr().cast_mut())
-            }
-        },
+        crate::global::View::items(&RomHeaderGameCode.0).link(),
         GAME_CODE_LENGTH,
     );
-    (*data).romHeaderSoftwareVersion = unsafe {
-        /* SAFETY: the game is the only user, as in C. */
-        RomHeaderSoftwareVersion
-    };
+    (*data).romHeaderSoftwareVersion = RomHeaderSoftwareVersion;
 }
 #[unsafe(no_mangle)]
 pub fn MysteryGift_ValidateLinkGameData(

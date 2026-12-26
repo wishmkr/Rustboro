@@ -112,13 +112,13 @@ const tState: usize = 10;
 const ANIM_SPRITE_INDEX_COUNT: i32 = 8;
 
 static gBattleAnimBackgroundTable: Table<CArray<BattleAnimBackground, 27>> =
-    Table((&raw const crate::data::battle_anim::gBattleAnimBackgroundTable).cast());
+    Table::of(&crate::data::battle_anim::gBattleAnimBackgroundTable);
 static gBattleAnimPaletteTable: Table<CArray<CompressedSpritePalette, 289>> =
-    Table((&raw const crate::data::battle_anim::gBattleAnimPaletteTable).cast());
+    Table::of(&crate::data::battle_anim::gBattleAnimPaletteTable);
 static gBattleAnimPicTable: Table<CArray<CompressedSpriteSheet, 289>> =
-    Table((&raw const crate::data::battle_anim::gBattleAnimPicTable).cast());
+    Table::of(&crate::data::battle_anim::gBattleAnimPicTable);
 static sScriptCmdTable: Table<CArray<Option<fn()>, 48>> =
-    Table((&raw const crate::data::battle_anim::sScriptCmdTable).cast());
+    Table::of(&crate::data::battle_anim::sScriptCmdTable);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sBattleAnimScriptPtr: crate::global::Global<crate::global::Script> =
@@ -214,15 +214,7 @@ pub fn DoMoveAnim(r#move: u16) {
     gBattleAnimAttacker.set(gBattlerAttacker.get());
     gBattleAnimTarget.set(gBattlerTarget.get());
     LaunchBattleAnimation(
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(
-                ((*crate::label!(gBattleAnims_Moves).cast::<CArray<crate::global::Link<u8>, 0>>())
-                    .as_ptr()
-                    .cast_mut())
-                .cast(),
-            )
-        },
+        crate::label!(gBattleAnims_Moves).link().cast(),
         r#move,
         TRUE,
     );
@@ -271,10 +263,7 @@ pub fn LaunchBattleAnimation(
     }
     crate::gl!(sMonAnimTaskIdArray[0] = TASK_NONE);
     crate::gl!(sMonAnimTaskIdArray[1] = TASK_NONE);
-    sBattleAnimScriptPtr.set(unsafe {
-        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-        crate::global::Script::new((*animsTable.at(tableId)).ptr().cast())
-    });
+    sBattleAnimScriptPtr.set((*animsTable.at(tableId)).cast::<crate::global::Op>().rom());
     gAnimScriptActive.set(TRUE);
     sAnimFramesToWait.set(0);
     crate::gl!(gAnimScriptCallback = Some(RunAnimScriptCommand));
@@ -373,9 +362,10 @@ pub(crate) fn Cmd_unloadspritegfx() {
 pub(crate) fn Cmd_createsprite() {
     let mut subpriority: i16 = 0;
     sBattleAnimScriptPtr.set(sBattleAnimScriptPtr.get().at(1));
-    let template: &crate::global::Global<SpriteTemplate> = crate::global::cell(
-        (sBattleAnimScriptPtr.get().word(0) as i32) as usize as *mut SpriteTemplate,
-    );
+    let template: &crate::global::Global<SpriteTemplate> =
+        crate::global::Link::<u8>::mapped((sBattleAnimScriptPtr.get().word(0) as i32) as usize)
+            .cast::<SpriteTemplate>()
+            .r();
     sBattleAnimScriptPtr.set(sBattleAnimScriptPtr.get().at(4));
     let mut argVar: u8 = sBattleAnimScriptPtr.get().byte(0);
     sBattleAnimScriptPtr.set(sBattleAnimScriptPtr.get().at(1));
@@ -417,12 +407,7 @@ pub(crate) fn Cmd_createsprite() {
 pub(crate) fn Cmd_createvisualtask() {
     let mut taskFunc: Option<fn(u8)> = None;
     sBattleAnimScriptPtr.set(sBattleAnimScriptPtr.get().at(1));
-    taskFunc = unsafe {
-        /* SAFETY: a pointer of the same size, stored as a number. */
-        core::mem::transmute::<usize, Option<fn(u8)>>(
-            (sBattleAnimScriptPtr.get().word(0) as i32) as usize,
-        )
-    };
+    taskFunc = sBattleAnimScriptPtr.get().code(0);
     sBattleAnimScriptPtr.set(sBattleAnimScriptPtr.get().at(4));
     let taskPriority: u8 = sBattleAnimScriptPtr.get().byte(0);
     sBattleAnimScriptPtr.set(sBattleAnimScriptPtr.get().at(1));
@@ -1533,12 +1518,7 @@ pub(crate) fn Task_WaitAndPlaySE(taskId: u8) {
 pub(crate) fn Cmd_createsoundtask() {
     let mut func: Option<fn(u8)> = None;
     sBattleAnimScriptPtr.set(sBattleAnimScriptPtr.get().at(1));
-    func = unsafe {
-        /* SAFETY: a pointer of the same size, stored as a number. */
-        core::mem::transmute::<usize, Option<fn(u8)>>(
-            (sBattleAnimScriptPtr.get().word(0) as i32) as usize,
-        )
-    };
+    func = sBattleAnimScriptPtr.get().code(0);
     sBattleAnimScriptPtr.set(sBattleAnimScriptPtr.get().at(4));
     let numArgs: u8 = sBattleAnimScriptPtr.get().byte(0);
     sBattleAnimScriptPtr.set(sBattleAnimScriptPtr.get().at(1));

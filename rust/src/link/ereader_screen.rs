@@ -260,11 +260,13 @@ fn ValidateEReaderConnection() -> u32 {
         crate::global::Link::<u16>::io(67109384_).read_volatile()
     );
     crate::global::Link::<u16>::io(67109384_).write_volatile(0);
-    unsafe {
-        /* SAFETY: a pointer the game made itself, as in C. */
-        *(handshakes.as_mut_ptr() as *mut u64) =
-            *(crate::gl!(&raw gLink.handshakeBuffer[0]) as *mut u64)
-    };
+    crate::global::Loan::items(&mut handshakes)
+        .cast::<u64>()
+        .write(
+            crate::global::Loan::to(crate::gl!(&gLink.handshakeBuffer[0]))
+                .cast::<u64>()
+                .read(),
+        );
     crate::global::Link::<u16>::io(67109384_).write_volatile(crate::c::load(&backupIME));
     if handshakes[0] == SLAVE_HANDSHAKE
         && handshakes[1] == EREADER_HANDSHAKE

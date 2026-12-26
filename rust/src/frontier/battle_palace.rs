@@ -127,38 +127,19 @@ fn init_palace_challenge() {
     let battle_mode = { battle_mode() };
 
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            sb2().ptr().add(SB2_CHALLENGE_STATUS).write(0)
-        }
+        sb2().add(SB2_CHALLENGE_STATUS).write(0)
     };
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            sb2_u16(SB2_CUR_CHALLENGE_BATTLE_NUM).ptr().write(0)
-        }
+        sb2_u16(SB2_CUR_CHALLENGE_BATTLE_NUM).write(0)
     };
-    let flags = { sb2().ptr().wrapping_add(SB2_FRONTIER_FLAGS) };
+    let flags = { sb2().wrapping_add(SB2_FRONTIER_FLAGS) };
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            flags.write(flags.read() & !(CHALLENGE_PAUSED_BIT | DISABLE_RECORD_BATTLE_BIT))
-        }
+        flags.write(flags.read() & !(CHALLENGE_PAUSED_BIT | DISABLE_RECORD_BATTLE_BIT))
     };
-    let active = {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            win_streak_active_flags().ptr().read()
-        }
-    };
+    let active = { win_streak_active_flags().read() };
     if active & streak_flag(battle_mode, lvl_mode) == 0 {
         {
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                streak(SB2_PALACE_WIN_STREAKS, battle_mode, lvl_mode)
-                    .ptr()
-                    .write(0)
-            }
+            streak(SB2_PALACE_WIN_STREAKS, battle_mode, lvl_mode).write(0)
         };
     }
 
@@ -175,10 +156,7 @@ fn init_palace_challenge() {
         SetDynamicWarp(0, map_group, map_num, WARP_ID_NONE)
     };
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            (gTrainerBattleOpponent_A.as_ptr()).write(0)
-        }
+        crate::global::Loan::to(&gTrainerBattleOpponent_A).write(0)
     };
 }
 
@@ -258,12 +236,10 @@ fn buffer_opponent_intro_speech() {
     let opponent = { gTrainerBattleOpponent_A.get() };
     if opponent < FRONTIER_TRAINERS_COUNT {
         let trainers = {
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                (&raw const (*(crate::battle_tower::gFacilityTrainers.as_ptr().cast_const())
-                    .cast::<crate::global::Rom<u8>>()))
-                    .read()
-            }
+            crate::battle_tower::gFacilityTrainers
+                .link()
+                .rom()
+                .cast::<u8>()
         };
         let trainer = trainers.add(usize::from(opponent) * FRONTIER_TRAINER_SIZE);
         {

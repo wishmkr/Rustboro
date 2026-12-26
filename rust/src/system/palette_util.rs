@@ -96,16 +96,18 @@ fn RouletteFlash_FadePalette(pal: &crate::global::Global<RouletteFlashPalette>) 
     let mut returnval: u8 = 0;
     let mut i: u8 = 0;
     while i < crate::gl!(pal.settings.numColors) {
-        let faded: &crate::global::Global<PlttData> = crate::global::cell({
+        let faded: &crate::global::Global<PlttData> = {
             let gl_i0 = crate::gl!(pal.settings.paletteOffset) as i32 + i as i32;
-            crate::gl!(&raw gPlttBufferFaded[gl_i0])
-        }
-            as *mut PlttData);
-        let unfaded: &crate::global::Global<PlttData> = crate::global::cell({
+            crate::global::Loan::to(crate::gl!(&gPlttBufferFaded[gl_i0]))
+                .cast::<PlttData>()
+                .r()
+        };
+        let unfaded: &crate::global::Global<PlttData> = {
             let gl_i1 = crate::gl!(pal.settings.paletteOffset) as i32 + i as i32;
-            crate::gl!(&raw gPlttBufferUnfaded[gl_i1])
-        }
-            as *mut PlttData);
+            crate::global::Loan::to(crate::gl!(&gPlttBufferUnfaded[gl_i1]))
+                .cast::<PlttData>()
+                .r()
+        };
         match crate::gl!(pal.state()) {
             1 => {
                 if crate::gl!(faded.r()) as i32 + crate::gl!(pal.colorDelta) as i32 >= 0

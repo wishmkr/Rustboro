@@ -34,62 +34,50 @@ static REG_IE_SHADOW: crate::global::Global<u16> = crate::global::Global::new(0)
 fn buffered(reg_offset: u8) -> u16 {
     let i = (reg_offset as usize).min(GPU_REG_BUF_SIZE - 2);
     // SAFETY: a global. (Volatile: the vblank interrupt shares it.)
-    unsafe {
-        GPU_REG_BUFFER
-            .as_ptr()
-            .cast::<u8>()
-            .add(i)
-            .cast::<u16>()
-            .read_volatile()
-    }
+    crate::global::Loan::to(&GPU_REG_BUFFER)
+        .cast::<u8>()
+        .add(i)
+        .cast::<u16>()
+        .read_volatile()
 }
 
 fn set_buffered(reg_offset: u8, value: u16) {
     let i = (reg_offset as usize).min(GPU_REG_BUF_SIZE - 2);
     // SAFETY: a global. (Volatile: the vblank interrupt shares it.)
-    unsafe {
-        GPU_REG_BUFFER
-            .as_ptr()
-            .cast::<u8>()
-            .add(i)
-            .cast::<u16>()
-            .write_volatile(value)
-    };
+    crate::global::Loan::to(&GPU_REG_BUFFER)
+        .cast::<u8>()
+        .add(i)
+        .cast::<u16>()
+        .write_volatile(value);
 }
 
 fn waiting(index: usize) -> u8 {
     let index = index.min(GPU_REG_BUF_SIZE - 1);
     // SAFETY: a global. (Volatile: the vblank interrupt shares it.)
-    unsafe {
-        GPU_REG_WAITING_LIST
-            .as_ptr()
-            .cast::<u8>()
-            .add(index)
-            .read_volatile()
-    }
+    crate::global::Loan::to(&GPU_REG_WAITING_LIST)
+        .cast::<u8>()
+        .add(index)
+        .read_volatile()
 }
 
 fn set_waiting(index: usize, value: u8) {
     if index < GPU_REG_BUF_SIZE {
         // SAFETY: a global. (Volatile: the vblank interrupt shares it.)
-        unsafe {
-            GPU_REG_WAITING_LIST
-                .as_ptr()
-                .cast::<u8>()
-                .add(index)
-                .write_volatile(value)
-        };
+        crate::global::Loan::to(&GPU_REG_WAITING_LIST)
+            .cast::<u8>()
+            .add(index)
+            .write_volatile(value);
     }
 }
 
 fn set_locked(locked: bool) {
     // SAFETY: a global. (Volatile: the vblank interrupt shares it.)
-    unsafe { GPU_REG_BUFFER_LOCKED.as_ptr().write_volatile(locked) };
+    crate::global::Loan::to(&GPU_REG_BUFFER_LOCKED).write_volatile(locked);
 }
 
 fn is_locked() -> bool {
     // SAFETY: a global. (Volatile: the vblank interrupt shares it.)
-    unsafe { GPU_REG_BUFFER_LOCKED.as_ptr().read_volatile() }
+    crate::global::Loan::to(&GPU_REG_BUFFER_LOCKED).read_volatile()
 }
 
 /// A display or interrupt register. The ones this module writes can't break

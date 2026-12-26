@@ -101,7 +101,7 @@ fn RequestDma3Copy(
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct Pokenav_MainMenu {
-    pub loopTask: Option<fn(u32)>,
+    pub loopTask: Option<fn(i32)>,
     pub isLoopTaskActiveFunc: Option<fn() -> u32>,
     pub unused: u32,
     pub currentTaskId: u32,
@@ -152,30 +152,29 @@ const _: () = {
 };
 
 static gPokenavMainMenuBgTemplates: Table<CArray<BgTemplate, 1>> =
-    Table((&raw const crate::data::pokenav_main_menu::gPokenavMainMenuBgTemplates).cast());
+    Table::of(&crate::data::pokenav_main_menu::gPokenavMainMenuBgTemplates);
 static sHelpBarTextColors: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::pokenav_main_menu::sHelpBarTextColors).cast());
+    Table::of(&crate::data::pokenav_main_menu::sHelpBarTextColors);
 static sHelpBarTexts: Table<CArray<crate::global::Link<u8>, 12>> =
-    Table((&raw const crate::data::pokenav_main_menu::sHelpBarTexts).cast());
+    Table::of(&crate::data::pokenav_main_menu::sHelpBarTexts);
 static sHelpBarWindowTemplate: Table<CArray<WindowTemplate, 2>> =
-    Table((&raw const crate::data::pokenav_main_menu::sHelpBarWindowTemplate).cast());
+    Table::of(&crate::data::pokenav_main_menu::sHelpBarWindowTemplate);
 static sLeftHeaderSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::pokenav_main_menu::sLeftHeaderSpriteTemplate).cast());
+    Table::of(&crate::data::pokenav_main_menu::sLeftHeaderSpriteTemplate);
 static sMenuLeftHeaderSpriteSheet: Table<CompressedSpriteSheet> =
-    Table((&raw const crate::data::pokenav_main_menu::sMenuLeftHeaderSpriteSheet).cast());
+    Table::of(&crate::data::pokenav_main_menu::sMenuLeftHeaderSpriteSheet);
 static sMenuLeftHeaderSpriteSheets: Table<CArray<CompressedSpriteSheet, 6>> =
-    Table((&raw const crate::data::pokenav_main_menu::sMenuLeftHeaderSpriteSheets).cast());
-static sPokenavSubMenuLeftHeaderSpriteSheets: Table<CArray<CompressedSpriteSheetNoSize, 7>> = Table(
-    (&raw const crate::data::pokenav_main_menu::sPokenavSubMenuLeftHeaderSpriteSheets).cast(),
-);
+    Table::of(&crate::data::pokenav_main_menu::sMenuLeftHeaderSpriteSheets);
+static sPokenavSubMenuLeftHeaderSpriteSheets: Table<CArray<CompressedSpriteSheetNoSize, 7>> =
+    Table::of(&crate::data::pokenav_main_menu::sPokenavSubMenuLeftHeaderSpriteSheets);
 static sSpinningNavgearPalettes: Table<CArray<SpritePalette, 2>> =
-    Table((&raw const crate::data::pokenav_main_menu::sSpinningNavgearPalettes).cast());
+    Table::of(&crate::data::pokenav_main_menu::sSpinningNavgearPalettes);
 static sSpinningPokenavSpriteSheet: Table<CArray<CompressedSpriteSheet, 1>> =
-    Table((&raw const crate::data::pokenav_main_menu::sSpinningPokenavSpriteSheet).cast());
+    Table::of(&crate::data::pokenav_main_menu::sSpinningPokenavSpriteSheet);
 static sSpinningPokenavSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::pokenav_main_menu::sSpinningPokenavSpriteTemplate).cast());
+    Table::of(&crate::data::pokenav_main_menu::sSpinningPokenavSpriteTemplate);
 static sSubmenuLeftHeaderSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::pokenav_main_menu::sSubmenuLeftHeaderSpriteTemplate).cast());
+    Table::of(&crate::data::pokenav_main_menu::sSubmenuLeftHeaderSpriteTemplate);
 
 /// `CpuSet` with this module's view of its types.
 #[inline]
@@ -296,30 +295,20 @@ pub(crate) fn LoopedTask_InitPokenavMenu(state: i32) -> u32 {
     }
 }
 pub fn SetActiveMenuLoopTasks(
-    createLoopTask: crate::global::Loan<'_, u8>,
-    isLoopTaskActive: crate::global::Loan<'_, u8>,
+    createLoopTask: Option<fn(i32)>,
+    isLoopTaskActive: Option<fn() -> u32>,
 ) {
     let menu: &crate::global::Global<Pokenav_MainMenu> =
         crate::global::Link::<Pokenav_MainMenu>::substruct(POKENAV_SUBSTRUCT_MAIN_MENU).r();
-    crate::gl!(
-        menu.loopTask = unsafe {
-            /* SAFETY: a pointer of the same size, stored as a number. */
-            core::mem::transmute::<_, Option<fn(u32)>>(createLoopTask)
-        }
-    );
-    crate::gl!(
-        menu.isLoopTaskActiveFunc = unsafe {
-            /* SAFETY: a pointer of the same size, stored as a number. */
-            core::mem::transmute::<_, Option<fn() -> u32>>(isLoopTaskActive)
-        }
-    );
+    crate::gl!(menu.loopTask = createLoopTask);
+    crate::gl!(menu.isLoopTaskActiveFunc = isLoopTaskActive);
     crate::gl!(menu.unused = 0);
 }
 pub fn RunMainMenuLoopedTask(state: u32) {
     let menu: &crate::global::Global<Pokenav_MainMenu> =
         crate::global::Link::<Pokenav_MainMenu>::substruct(POKENAV_SUBSTRUCT_MAIN_MENU).r();
     crate::gl!(menu.unused = 0);
-    crate::gl!(menu.loopTask).unwrap_or_else(|| crate::c::missing())(state);
+    crate::gl!(menu.loopTask).unwrap_or_else(|| crate::c::missing())(state as i32);
 }
 pub fn IsActiveMenuLoopTaskActive() -> u32 {
     let menu: &crate::global::Global<Pokenav_MainMenu> =

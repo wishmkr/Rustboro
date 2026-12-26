@@ -349,27 +349,27 @@ const NEWS_WIN_TITLE: i32 = 0;
 const TAG_STAMP_SHADOW: u16 = 32768;
 
 static sCardGraphics: Table<CArray<WonderGraphics, 8>> =
-    Table((&raw const crate::data::mystery_gift_view::sCardGraphics).cast());
+    Table::of(&crate::data::mystery_gift_view::sCardGraphics);
 static sCard_FooterTextOffsets: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::mystery_gift_view::sCard_FooterTextOffsets).cast());
+    Table::of(&crate::data::mystery_gift_view::sCard_FooterTextOffsets);
 static sCard_TextColorTable: Table<CArray<CArray<u8, 3>, 2>> =
-    Table((&raw const crate::data::mystery_gift_view::sCard_TextColorTable).cast());
+    Table::of(&crate::data::mystery_gift_view::sCard_TextColorTable);
 static sCard_WindowTemplates: Table<CArray<WindowTemplate, 3>> =
-    Table((&raw const crate::data::mystery_gift_view::sCard_WindowTemplates).cast());
+    Table::of(&crate::data::mystery_gift_view::sCard_WindowTemplates);
 static sNewsGraphics: Table<CArray<WonderGraphics, 8>> =
-    Table((&raw const crate::data::mystery_gift_view::sNewsGraphics).cast());
+    Table::of(&crate::data::mystery_gift_view::sNewsGraphics);
 static sNews_ArrowsTemplate: Table<ScrollArrowsTemplate> =
-    Table((&raw const crate::data::mystery_gift_view::sNews_ArrowsTemplate).cast());
+    Table::of(&crate::data::mystery_gift_view::sNews_ArrowsTemplate);
 static sNews_TextColorTable: Table<CArray<CArray<u8, 3>, 2>> =
-    Table((&raw const crate::data::mystery_gift_view::sNews_TextColorTable).cast());
+    Table::of(&crate::data::mystery_gift_view::sNews_TextColorTable);
 static sNews_WindowTemplates: Table<CArray<WindowTemplate, 2>> =
-    Table((&raw const crate::data::mystery_gift_view::sNews_WindowTemplates).cast());
+    Table::of(&crate::data::mystery_gift_view::sNews_WindowTemplates);
 static sSpritePalettes_StampShadow: Table<CArray<SpritePalette, 8>> =
-    Table((&raw const crate::data::mystery_gift_view::sSpritePalettes_StampShadow).cast());
+    Table::of(&crate::data::mystery_gift_view::sSpritePalettes_StampShadow);
 static sSpriteSheet_StampShadow: Table<CompressedSpriteSheet> =
-    Table((&raw const crate::data::mystery_gift_view::sSpriteSheet_StampShadow).cast());
+    Table::of(&crate::data::mystery_gift_view::sSpriteSheet_StampShadow);
 static sSpriteTemplate_StampShadow: Table<SpriteTemplate> =
-    Table((&raw const crate::data::mystery_gift_view::sSpriteTemplate_StampShadow).cast());
+    Table::of(&crate::data::mystery_gift_view::sSpriteTemplate_StampShadow);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sWonderCardData: crate::global::Slot<WonderCardData> = crate::global::Slot::new();
@@ -810,15 +810,10 @@ fn DrawCardWindow(whichWindow: u8) {
                         FONT_NORMAL,
                         166,
                         17,
-                        unsafe {
-                            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                            crate::global::Link::new(
-                                sCard_TextColorTable
-                                    [(*crate::gl!((sWonderCardData.r()).gfx)).titleTextPal()]
-                                .as_ptr()
-                                .cast_mut(),
-                            )
-                        },
+                        crate::global::Link::first(
+                            &sCard_TextColorTable
+                                [(*crate::gl!((sWonderCardData.r()).gfx)).titleTextPal()],
+                        ),
                         0,
                         crate::global::Loan::to(crate::gl!(&(sWonderCardData.r()).idNumberText[0])),
                     );
@@ -832,15 +827,10 @@ fn DrawCardWindow(whichWindow: u8) {
                         FONT_SHORT_COPY_1,
                         0,
                         16 * i as u8 + 2,
-                        unsafe {
-                            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                            crate::global::Link::new(
-                                sCard_TextColorTable
-                                    [(*crate::gl!((sWonderCardData.r()).gfx)).bodyTextPal()]
-                                .as_ptr()
-                                .cast_mut(),
-                            )
-                        },
+                        crate::global::Link::first(
+                            &sCard_TextColorTable
+                                [(*crate::gl!((sWonderCardData.r()).gfx)).bodyTextPal()],
+                        ),
                         0,
                         crate::global::Loan::to(crate::gl!(&(sWonderCardData.r()).bodyText[i][0])),
                     );
@@ -867,15 +857,10 @@ fn DrawCardWindow(whichWindow: u8) {
                         0,
                         16 + sCard_FooterTextOffsets
                             [crate::gl!((sWonderCardData.r()).card.r#type())],
-                        unsafe {
-                            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                            crate::global::Link::new(
-                                sCard_TextColorTable
-                                    [(*crate::gl!((sWonderCardData.r()).gfx)).footerTextPal()]
-                                .as_ptr()
-                                .cast_mut(),
-                            )
-                        },
+                        crate::global::Link::first(
+                            &sCard_TextColorTable
+                                [(*crate::gl!((sWonderCardData.r()).gfx)).footerTextPal()],
+                        ),
                         0,
                         crate::global::Loan::to(crate::gl!(&(sWonderCardData.r()).giftText[0])),
                     );
@@ -893,15 +878,10 @@ fn DrawCardWindow(whichWindow: u8) {
                             FONT_SHORT_COPY_1,
                             x as u8,
                             y as u8,
-                            unsafe {
-                                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                                crate::global::Link::new(
-                                    sCard_TextColorTable
-                                        [(*crate::gl!((sWonderCardData.r()).gfx)).footerTextPal()]
-                                    .as_ptr()
-                                    .cast_mut(),
-                                )
-                            },
+                            crate::global::Link::first(
+                                &sCard_TextColorTable
+                                    [(*crate::gl!((sWonderCardData.r()).gfx)).footerTextPal()],
+                            ),
                             0,
                             crate::global::Loan::to(crate::gl!(
                                 &(sWonderCardData.r()).statTextData[i].statText[0]

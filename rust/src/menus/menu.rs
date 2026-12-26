@@ -129,7 +129,7 @@ fn LoadBgTiles(a0: u8, a1: crate::global::Link<u8>, a2: u16, a3: u16) -> u16 {
 #[inline]
 fn StringCopy<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringCopy(a0 as _, a1.rom().cast()).cast()
 }
@@ -137,7 +137,7 @@ fn StringCopy<'a>(
 #[inline]
 fn StringExpandPlaceholders<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringExpandPlaceholders(a0 as _, a1.rom().cast()).cast()
 }
@@ -209,19 +209,17 @@ const STD_WINDOW_BASE_TILE_NUM: u16 = 532;
 const STD_WINDOW_PALETTE_NUM: u8 = 14;
 
 static gStandardMenuPalette: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::menu::gStandardMenuPalette).cast());
-static sHofPC_TopBar_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::menu::sHofPC_TopBar_Pal).cast());
+    Table::of(&crate::data::menu::gStandardMenuPalette);
+static sHofPC_TopBar_Pal: Table<CArray<u16, 16>> = Table::of(&crate::data::menu::sHofPC_TopBar_Pal);
 static sMenuInfoIcons: Table<CArray<MenuInfoIcon, 26>> =
-    Table((&raw const crate::data::menu::sMenuInfoIcons).cast());
+    Table::of(&crate::data::menu::sMenuInfoIcons);
 static sStandardTextBox_WindowTemplates: Table<CArray<WindowTemplate, 2>> =
-    Table((&raw const crate::data::menu::sStandardTextBox_WindowTemplates).cast());
-static sTextColors: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::menu::sTextColors).cast());
+    Table::of(&crate::data::menu::sStandardTextBox_WindowTemplates);
+static sTextColors: Table<CArray<u8, 3>> = Table::of(&crate::data::menu::sTextColors);
 static sTextSpeedFrameDelays: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::menu::sTextSpeedFrameDelays).cast());
+    Table::of(&crate::data::menu::sTextSpeedFrameDelays);
 static sYesNo_WindowTemplates: Table<WindowTemplate> =
-    Table((&raw const crate::data::menu::sYesNo_WindowTemplates).cast());
+    Table::of(&crate::data::menu::sYesNo_WindowTemplates);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sStartMenuWindowId: crate::global::Global<u8> = crate::global::Global::new(0);
@@ -246,7 +244,7 @@ pub(crate) static sScheduledBgCopiesToVram: crate::global::Global<Aligned<CArray
 pub(crate) static sTempTileDataBufferIdx: crate::global::Global<u16> =
     crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sTempTileDataBuffer: crate::global::Global<CArray<*mut c_void, 32>> =
+pub(crate) static sTempTileDataBuffer: crate::global::Global<CArray<crate::global::Link<u8>, 32>> =
     crate::global::Global::new(zeroed());
 
 /// `AddTextPrinterParameterized` with this module's view of its types.
@@ -710,14 +708,7 @@ pub fn DisplayItemMessageOnField(
         FONT_NORMAL,
         GetPlayerTextSpeedDelay(),
         string,
-        {
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(
-                    core::mem::transmute::<Option<fn(u8)>, *mut c_void>(callback).cast(),
-                )
-            }
-        },
+        callback,
     );
     CopyWindowToVram(0, COPYWIN_FULL);
 }
@@ -2335,7 +2326,7 @@ pub fn DoScheduledBgTilemapCopiesToVram() {
 #[unsafe(no_mangle)]
 pub fn ResetTempTileDataBuffers() {
     for i in 0..32i32 {
-        crate::gl!(sTempTileDataBuffer[i] = null_mut());
+        crate::gl!(sTempTileDataBuffer[i] = crate::global::Link::NULL);
     }
     sTempTileDataBufferIdx.set(0);
 }
@@ -2346,10 +2337,8 @@ pub fn FreeTempTileDataBuffersIfPossible() -> u8 {
         if sTempTileDataBufferIdx.get() != 0 {
             i = 0;
             while i < sTempTileDataBufferIdx.get() as i32 {
-                Free(unsafe {
-                    crate::global::Link::new(crate::gl!(sTempTileDataBuffer[i]).cast())
-                });
-                crate::gl!(sTempTileDataBuffer[i] = null_mut());
+                Free(crate::gl!(sTempTileDataBuffer[i]));
+                crate::gl!(sTempTileDataBuffer[i] = crate::global::Link::NULL);
                 i += 1;
             }
             sTempTileDataBufferIdx.set(0);
@@ -2373,7 +2362,7 @@ pub fn DecompressAndCopyTileDataToVram(
 ) -> crate::global::Link<u8> {
     let mut sizeOut: u32 = 0;
     if sTempTileDataBufferIdx.get() < 32 {
-        let ptr: crate::global::Loan<'_, u8> =
+        let ptr: crate::global::Link<u8> =
             malloc_and_decompress(src, crate::global::Loan::of(&mut sizeOut));
         if size == 0 {
             size = sizeOut;
@@ -2387,7 +2376,7 @@ pub fn DecompressAndCopyTileDataToVram(
                     sTempTileDataBufferIdx.set(sTempTileDataBufferIdx.get() + 1);
                     t1
                 };
-                crate::gl!(sTempTileDataBuffer[gl_i0] = gl_v.ptr().cast())
+                crate::gl!(sTempTileDataBuffer[gl_i0] = gl_v)
             };
         }
         return ptr;
@@ -2402,7 +2391,7 @@ pub fn DecompressAndLoadBgGfxUsingHeap(
     mode: u8,
 ) {
     let mut sizeOut: u32 = 0;
-    let ptr: crate::global::Loan<'_, u8> =
+    let ptr: crate::global::Link<u8> =
         malloc_and_decompress(src, crate::global::Loan::of(&mut sizeOut));
     if size == 0 {
         size = sizeOut;
@@ -2419,9 +2408,9 @@ pub fn DecompressAndLoadBgGfxUsingHeap(
 }
 pub fn task_free_buf_after_copying_tile_data_to_vram(taskId: u8) {
     if CheckForSpaceForDma3Request(task_get(taskId, 0)) == 0 {
-        Free(unsafe {
-            crate::global::Link::new((GetWordTaskArg(taskId, 1) as usize as *mut c_void).cast())
-        });
+        Free(crate::global::Link::mapped(
+            (GetWordTaskArg(taskId, 1)) as usize,
+        ));
         DestroyTask(taskId);
     }
 }
@@ -2532,19 +2521,16 @@ pub fn BgDmaFill(bg: u32, value: u8, offset: i32, size: i32) {
         64
     };
     let addr: crate::global::Loan<'_, u8> = {
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(
-                ((GetBgAttribute(bg as u8, BG_ATTR_CHARBASEINDEX) as i32 * 0x4000
-                    + (GetBgAttribute(bg as u8, BG_ATTR_BASETILE) as i32 + offset) * temp)
-                    as usize as *mut c_void)
-                    .cast(),
-            )
-        }
+        crate::global::Link::vram(
+            (0x6000000
+                + GetBgAttribute(bg as u8, BG_ATTR_CHARBASEINDEX) as i32 * 0x4000
+                + (GetBgAttribute(bg as u8, BG_ATTR_BASETILE) as i32 + offset) * temp)
+                as usize,
+        )
     };
     RequestDma3Fill(
         (value as i32) << 24 | (value as i32) << 16 | (value as i32) << 8 | value as i32,
-        addr.cast::<u8>().at(0x6000000).cast(),
+        addr.cast(),
         size as u16 * temp as u16,
         1,
     );
@@ -2698,10 +2684,7 @@ fn UnusedBlitBitmapRect(
             if pixelsDst.ptr() as usize as u32 & 1 != 0 {
                 pixelsDst = pixelsDst.at(-1);
                 if loopDstX & 1 != 0 {
-                    toOrr = unsafe {
-                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                        (pixelsDst.ptr() as *mut u16).read_volatile()
-                    };
+                    toOrr = pixelsDst.cast::<u16>().read_volatile();
                     toOrr &= 0x0fff;
                     if loopSrcX & 1 != 0 {
                         toOrr |= (*pixelsSrc as u16 & 0xf0) << 8;
@@ -2709,10 +2692,7 @@ fn UnusedBlitBitmapRect(
                         toOrr |= (*pixelsSrc as u16 & 0x0f) << 12;
                     }
                 } else {
-                    toOrr = unsafe {
-                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                        (pixelsDst.ptr() as *mut u16).read_volatile()
-                    };
+                    toOrr = pixelsDst.cast::<u16>().read_volatile();
                     toOrr &= 0xf0ff;
                     if loopSrcX & 1 != 0 {
                         toOrr |= (*pixelsSrc as u16 & 0xf0) << 4;
@@ -2722,10 +2702,7 @@ fn UnusedBlitBitmapRect(
                 }
             } else {
                 if loopDstX & 1 != 0 {
-                    toOrr = unsafe {
-                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                        (pixelsDst.ptr() as *mut u16).read_volatile()
-                    };
+                    toOrr = pixelsDst.cast::<u16>().read_volatile();
                     toOrr &= 0xff0f;
                     if loopSrcX & 1 != 0 {
                         toOrr |= *pixelsSrc as u16 & 0xf0;
@@ -2733,10 +2710,7 @@ fn UnusedBlitBitmapRect(
                         toOrr |= (*pixelsSrc as u16 & 0x0f) << 4;
                     }
                 } else {
-                    toOrr = unsafe {
-                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                        (pixelsDst.ptr() as *mut u16).read_volatile()
-                    };
+                    toOrr = pixelsDst.cast::<u16>().read_volatile();
                     toOrr &= 0xfff0;
                     if loopSrcX & 1 != 0 {
                         toOrr |= ((*pixelsSrc as i32 & 0xf0) >> 4) as u16;
@@ -2745,10 +2719,7 @@ fn UnusedBlitBitmapRect(
                     }
                 }
             }
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                volatile_write(pixelsDst.ptr() as *mut u16, toOrr)
-            };
+            pixelsDst.cast::<u16>().write_volatile(toOrr);
             loopSrcX += 1;
             loopDstX += 1;
         }

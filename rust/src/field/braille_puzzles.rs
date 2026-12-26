@@ -54,7 +54,7 @@ const tNumShakes: usize = 6;
 // Data tables (translate with cdata.py): sRegicePathCoords
 
 static sRegicePathCoords: Table<CArray<CArray<u8, 2>, 36>> =
-    Table((&raw const crate::data::braille_puzzles::sRegicePathCoords).cast());
+    Table::of(&crate::data::braille_puzzles::sRegicePathCoords);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sIsRegisteelPuzzle: crate::global::Global<u8> = crate::global::Global::new(0);
@@ -253,6 +253,7 @@ pub fn FldEff_UsePuzzleEffect() -> u8 {
             9,
             UseRegisteelHm_Callback as *const () as usize as u32 as i16,
         );
+        crate::fldeff_rocksmash::FIELD_MOVE_FUNCS.set(taskId, Some(UseRegisteelHm_Callback));
     } else {
         task_set(
             taskId,
@@ -264,6 +265,7 @@ pub fn FldEff_UsePuzzleEffect() -> u8 {
             9,
             UseRegirockHm_Callback as *const () as usize as u32 as i16,
         );
+        crate::fldeff_rocksmash::FIELD_MOVE_FUNCS.set(taskId, Some(UseRegirockHm_Callback));
     }
     FALSE
 }

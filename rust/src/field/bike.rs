@@ -57,18 +57,17 @@ use core::ptr::null_mut;
 // Data tables (translate with cdata.py): sMachBikeTransitions sMachBikeSpeedCallbacks sAcroBikeTransitions sAcroBikeInputHandlers sMachBikeSpeeds sAcroBikeJumpTimerList sAcroBikeTricksList
 
 static sAcroBikeInputHandlers: Table<
-    CArray<Option<fn(crate::global::Link<u8>, u16, u16) -> u8>, 7>,
-> = Table((&raw const crate::data::bike::sAcroBikeInputHandlers).cast());
+    CArray<Option<fn(crate::global::Loan<'_, u8>, u16, u16) -> u8>, 7>,
+> = Table::of(&crate::data::bike::sAcroBikeInputHandlers);
 static sAcroBikeTransitions: Table<CArray<Option<fn(u8)>, 13>> =
-    Table((&raw const crate::data::bike::sAcroBikeTransitions).cast());
+    Table::of(&crate::data::bike::sAcroBikeTransitions);
 static sAcroBikeTricksList: Table<CArray<BikeHistoryInputInfo, 4>> =
-    Table((&raw const crate::data::bike::sAcroBikeTricksList).cast());
+    Table::of(&crate::data::bike::sAcroBikeTricksList);
 static sMachBikeSpeedCallbacks: Table<CArray<Option<fn(u8)>, 3>> =
-    Table((&raw const crate::data::bike::sMachBikeSpeedCallbacks).cast());
-static sMachBikeSpeeds: Table<CArray<u16, 3>> =
-    Table((&raw const crate::data::bike::sMachBikeSpeeds).cast());
+    Table::of(&crate::data::bike::sMachBikeSpeedCallbacks);
+static sMachBikeSpeeds: Table<CArray<u16, 3>> = Table::of(&crate::data::bike::sMachBikeSpeeds);
 static sMachBikeTransitions: Table<CArray<Option<fn(u8)>, 4>> =
-    Table((&raw const crate::data::bike::sMachBikeTransitions).cast());
+    Table::of(&crate::data::bike::sMachBikeTransitions);
 
 pub fn MovePlayerOnBike(direction: u8, newKeys: u16, heldKeys: u16) {
     if crate::gl!(gPlayerAvatar.flags) as i32 & PLAYER_AVATAR_FLAG_MACH_BIKE as i32 != 0 {
@@ -198,18 +197,15 @@ pub(crate) fn MachBikeTransition_TrySlowDown(direction: u8) {
     }
 }
 fn MovePlayerOnAcroBike(mut newDirection: u8, newKeys: u16, heldKeys: u16) {
-    sAcroBikeTransitions[CheckMovementInputAcroBike(
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(&raw mut newDirection)
-        },
+    let transition = CheckMovementInputAcroBike(
+        crate::global::Loan::of(&mut newDirection),
         newKeys,
         heldKeys,
-    )]
-    .unwrap_or_else(|| crate::c::missing())(newDirection);
+    );
+    sAcroBikeTransitions[transition].unwrap_or_else(|| crate::c::missing())(newDirection);
 }
 fn CheckMovementInputAcroBike(
-    newDirection: crate::global::Link<u8>,
+    newDirection: crate::global::Loan<'_, u8>,
     newKeys: u16,
     heldKeys: u16,
 ) -> u8 {
@@ -217,7 +213,7 @@ fn CheckMovementInputAcroBike(
         .unwrap_or_else(|| crate::c::missing())(newDirection, newKeys, heldKeys)
 }
 pub(crate) fn AcroBikeHandleInputNormal(
-    mut newDirection: crate::global::Link<u8>,
+    mut newDirection: crate::global::Loan<'_, u8>,
     newKeys: u16,
     heldKeys: u16,
 ) -> u8 {
@@ -321,7 +317,7 @@ pub(crate) fn AcroBikeHandleInputWheelieStanding(
     ACRO_TRANS_WHEELIE_IDLE
 }
 pub(crate) fn AcroBikeHandleInputBunnyHop(
-    mut newDirection: crate::global::Link<u8>,
+    mut newDirection: crate::global::Loan<'_, u8>,
     newKeys: u16,
     heldKeys: u16,
 ) -> u8 {
@@ -353,7 +349,7 @@ pub(crate) fn AcroBikeHandleInputBunnyHop(
     ACRO_TRANS_WHEELIE_HOPPING_MOVING
 }
 pub(crate) fn AcroBikeHandleInputWheelieMoving(
-    mut newDirection: crate::global::Link<u8>,
+    mut newDirection: crate::global::Loan<'_, u8>,
     newKeys: u16,
     heldKeys: u16,
 ) -> u8 {

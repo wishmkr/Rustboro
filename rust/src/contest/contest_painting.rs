@@ -91,44 +91,43 @@ fn LZDecompressVram(a0: crate::global::Loan<'_, u32>, a1: crate::global::Loan<'_
 }
 // Data tables (translate with cdata.py): sPictureFramePalettes sPictureFrameTiles_Cool sPictureFrameTiles_Beauty sPictureFrameTiles_Cute sPictureFrameTiles_Smart sPictureFrameTiles_Tough sPictureFrameTiles_HallLobby sPictureFrameTilemap_Cool sPictureFrameTilemap_Beauty sPictureFrameTilemap_Cute sPictureFrameTilemap_Smart sPictureFrameTilemap_Tough sPictureFrameTilemap_HallLobby sContestCategoryNames_Unused sContestRankNames sBgTemplates sWindowTemplate sMuseumCaptions sContestPaintingMonOamData sBgPalette
 
-static sBgPalette: Table<CArray<u16, 2>> =
-    Table((&raw const crate::data::contest_painting::sBgPalette).cast());
+static sBgPalette: Table<CArray<u16, 2>> = Table::of(&crate::data::contest_painting::sBgPalette);
 static sBgTemplates: Table<CArray<BgTemplate, 1>> =
-    Table((&raw const crate::data::contest_painting::sBgTemplates).cast());
+    Table::of(&crate::data::contest_painting::sBgTemplates);
 static sContestPaintingMonOamData: Table<OamData> =
-    Table((&raw const crate::data::contest_painting::sContestPaintingMonOamData).cast());
+    Table::of(&crate::data::contest_painting::sContestPaintingMonOamData);
 static sContestRankNames: Table<CArray<crate::global::Link<u8>, 5>> =
-    Table((&raw const crate::data::contest_painting::sContestRankNames).cast());
+    Table::of(&crate::data::contest_painting::sContestRankNames);
 static sMuseumCaptions: Table<CArray<crate::global::Link<u8>, 15>> =
-    Table((&raw const crate::data::contest_painting::sMuseumCaptions).cast());
+    Table::of(&crate::data::contest_painting::sMuseumCaptions);
 static sPictureFramePalettes: Table<CArray<u16, 256>> =
-    Table((&raw const crate::data::contest_painting::sPictureFramePalettes).cast());
+    Table::of(&crate::data::contest_painting::sPictureFramePalettes);
 static sPictureFrameTilemap_Beauty: Table<CArray<u32, 323>> =
-    Table((&raw const crate::data::contest_painting::sPictureFrameTilemap_Beauty).cast());
+    Table::of(&crate::data::contest_painting::sPictureFrameTilemap_Beauty);
 static sPictureFrameTilemap_Cool: Table<CArray<u32, 323>> =
-    Table((&raw const crate::data::contest_painting::sPictureFrameTilemap_Cool).cast());
+    Table::of(&crate::data::contest_painting::sPictureFrameTilemap_Cool);
 static sPictureFrameTilemap_Cute: Table<CArray<u32, 323>> =
-    Table((&raw const crate::data::contest_painting::sPictureFrameTilemap_Cute).cast());
+    Table::of(&crate::data::contest_painting::sPictureFrameTilemap_Cute);
 static sPictureFrameTilemap_HallLobby: Table<CArray<u32, 324>> =
-    Table((&raw const crate::data::contest_painting::sPictureFrameTilemap_HallLobby).cast());
+    Table::of(&crate::data::contest_painting::sPictureFrameTilemap_HallLobby);
 static sPictureFrameTilemap_Smart: Table<CArray<u32, 323>> =
-    Table((&raw const crate::data::contest_painting::sPictureFrameTilemap_Smart).cast());
+    Table::of(&crate::data::contest_painting::sPictureFrameTilemap_Smart);
 static sPictureFrameTilemap_Tough: Table<CArray<u32, 323>> =
-    Table((&raw const crate::data::contest_painting::sPictureFrameTilemap_Tough).cast());
+    Table::of(&crate::data::contest_painting::sPictureFrameTilemap_Tough);
 static sPictureFrameTiles_Beauty: Table<CArray<u32, 780>> =
-    Table((&raw const crate::data::contest_painting::sPictureFrameTiles_Beauty).cast());
+    Table::of(&crate::data::contest_painting::sPictureFrameTiles_Beauty);
 static sPictureFrameTiles_Cool: Table<CArray<u32, 1057>> =
-    Table((&raw const crate::data::contest_painting::sPictureFrameTiles_Cool).cast());
+    Table::of(&crate::data::contest_painting::sPictureFrameTiles_Cool);
 static sPictureFrameTiles_Cute: Table<CArray<u32, 718>> =
-    Table((&raw const crate::data::contest_painting::sPictureFrameTiles_Cute).cast());
+    Table::of(&crate::data::contest_painting::sPictureFrameTiles_Cute);
 static sPictureFrameTiles_HallLobby: Table<CArray<u32, 385>> =
-    Table((&raw const crate::data::contest_painting::sPictureFrameTiles_HallLobby).cast());
+    Table::of(&crate::data::contest_painting::sPictureFrameTiles_HallLobby);
 static sPictureFrameTiles_Smart: Table<CArray<u32, 1006>> =
-    Table((&raw const crate::data::contest_painting::sPictureFrameTiles_Smart).cast());
+    Table::of(&crate::data::contest_painting::sPictureFrameTiles_Smart);
 static sPictureFrameTiles_Tough: Table<CArray<u32, 1100>> =
-    Table((&raw const crate::data::contest_painting::sPictureFrameTiles_Tough).cast());
+    Table::of(&crate::data::contest_painting::sPictureFrameTiles_Tough);
 static sWindowTemplate: Table<WindowTemplate> =
-    Table((&raw const crate::data::contest_painting::sWindowTemplate).cast());
+    Table::of(&crate::data::contest_painting::sWindowTemplate);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gContestMonPixels: crate::global::Global<

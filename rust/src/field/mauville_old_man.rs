@@ -120,15 +120,14 @@ const SOUND_STATE_START: u8 = 0;
 const SOUND_STATE_WAIT: u8 = 4;
 
 static sDefaultBardSongLyrics: Table<CArray<u16, 6>> =
-    Table((&raw const crate::data::mauville_old_man::sDefaultBardSongLyrics).cast());
+    Table::of(&crate::data::mauville_old_man::sDefaultBardSongLyrics);
 static sGiddyAdjectives: Table<CArray<crate::global::Link<u8>, 8>> =
-    Table((&raw const crate::data::mauville_old_man::sGiddyAdjectives).cast());
+    Table::of(&crate::data::mauville_old_man::sGiddyAdjectives);
 static sGiddyQuestions: Table<CArray<crate::global::Link<u8>, 8>> =
-    Table((&raw const crate::data::mauville_old_man::sGiddyQuestions).cast());
-static sNumStories: Table<i32> =
-    Table((&raw const crate::data::mauville_old_man::sNumStories).cast());
+    Table::of(&crate::data::mauville_old_man::sGiddyQuestions);
+static sNumStories: Table<i32> = Table::of(&crate::data::mauville_old_man::sNumStories);
 static sStorytellerStories: Table<CArray<Story, 36>> =
-    Table((&raw const crate::data::mauville_old_man::sStorytellerStories).cast());
+    Table::of(&crate::data::mauville_old_man::sStorytellerStories);
 
 pub(crate) static sSelectedStory: crate::global::Global<u8> = crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
@@ -147,7 +146,7 @@ pub(crate) static sStorytellerWindowId: crate::global::Global<u8> = crate::globa
 fn AddTextPrinterParameterized(
     a0: u8,
     a1: u8,
-    a2: crate::global::Link<u8>,
+    a2: crate::global::Loan<'_, u8>,
     a3: u8,
     a4: u8,
     a5: u8,

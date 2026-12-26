@@ -10,7 +10,6 @@ use crate::event_data::EnableNationalPokedex;
 use crate::event_data::EnableResetRTC;
 use crate::ffi::{POKEMON_SIZE, VarSet, gStringVar1, gStringVar2, gStringVar4};
 use crate::gift_ribbon::GiveGiftRibbonToParty;
-use crate::load_save::{gSaveBlock1Ptr, gSaveBlock2Ptr};
 use crate::mail_data::ItemIsMail;
 use crate::pokedex::GetSetPokedexFlag;
 use crate::pokemon::CalculatePlayerPartyCount;
@@ -157,12 +156,7 @@ fn read_pointer(ctx: crate::global::Link<u8>) -> crate::global::Link<u8> {
     let raw = { ScriptReadWord(ctx) };
     let base = { data(ctx, SCRIPT_BASE).read() };
     let offset = { data(ctx, OFFSET).read() };
-    {
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(raw.wrapping_sub(offset).wrapping_add(base) as usize as *mut u8)
-        }
-    }
+    crate::global::Link::<u8>::mapped((raw.wrapping_sub(offset).wrapping_add(base)) as usize)
 }
 
 #[inline]
@@ -254,15 +248,9 @@ pub fn SetMysteryEventScriptStatus(status: u32) {
 #[inline]
 fn gift() -> crate::global::Link<u8> {
     {
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(
-                (gSaveBlock1Ptr.as_ptr().cast_const())
-                    .read()
-                    .cast::<u8>()
-                    .add(SB1_RECORD_MIXING_GIFT),
-            )
-        }
+        crate::save_blocks::save_block1()
+            .cast::<u8>()
+            .add(SB1_RECORD_MIXING_GIFT)
     }
 }
 
@@ -275,10 +263,7 @@ fn gift_checksum() -> i32 {
 
 fn clear_record_mixing_gift() {
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            gift().ptr().write_bytes(0, GIFT_SIZE)
-        }
+        gift().write_bytes(0, GIFT_SIZE)
     };
 }
 
@@ -394,10 +379,8 @@ pub fn MEScrCmd_setenigmaberry(ctx: crate::global::Link<u8>) -> u8 {
     let had_berry = { IsEnigmaBerryValid() } != 0;
     let berry = { read_pointer(ctx) };
     let name = {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            (gSaveBlock1Ptr.as_ptr().cast_const())
-                .read()
+        {
+            crate::save_blocks::save_block1()
                 .cast::<u8>()
                 .add(SB1_ENIGMA_BERRY_NAME)
         }
@@ -405,47 +388,30 @@ pub fn MEScrCmd_setenigmaberry(ctx: crate::global::Link<u8>) -> u8 {
     let var1 = crate::global::Loan::to(crate::gl!(&gStringVar1)).cast::<u8>();
     let var2 = crate::global::Loan::to(crate::gl!(&gStringVar2)).cast::<u8>();
     {
-        StringCopyN(
-            var1,
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                crate::global::Rom::new(name)
-            },
-            BERRY_NAME_LENGTH + 1,
-        )
+        StringCopyN(var1, name.rom(), BERRY_NAME_LENGTH + 1)
     };
     {
         SetEnigmaBerry(berry)
     };
     {
-        StringCopyN(
-            var2,
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                crate::global::Rom::new(name)
-            },
-            BERRY_NAME_LENGTH + 1,
-        )
+        StringCopyN(var2, name.rom(), BERRY_NAME_LENGTH + 1)
     };
 
     let message = if !had_berry {
-        &raw const (*crate::c::view::<u8, _>(
+        crate::global::Rom::of(&*crate::c::view::<u8, _>(
             &crate::data::mystery_event_msg::gText_MysteryEventBerry,
         ))
     } else if { StringCompare(var1.rom(), var2.rom()) } != 0 {
-        &raw const (*crate::c::view::<u8, _>(
+        crate::global::Rom::of(&*crate::c::view::<u8, _>(
             &crate::data::mystery_event_msg::gText_MysteryEventBerryTransform,
         ))
     } else {
-        &raw const (*crate::c::view::<u8, _>(
+        crate::global::Rom::of(&*crate::c::view::<u8, _>(
             &crate::data::mystery_event_msg::gText_MysteryEventBerryObtained,
         ))
     };
     {
-        expand(unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            crate::global::Rom::new(message)
-        })
+        expand(message)
     };
     {
         set_status(ctx, MEVENT_STATUS_SUCCESS)
@@ -561,10 +527,7 @@ pub fn MEScrCmd_givepokemon(ctx: crate::global::Link<u8>) -> u8 {
     let mut pokemon = crate::ffi::Align4([0u8; POKEMON_SIZE]);
     let mut mail = crate::ffi::Align4([0u8; MAIL_SIZE]);
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            core::ptr::copy_nonoverlapping(source.ptr(), pokemon.0.as_mut_ptr(), POKEMON_SIZE)
-        }
+        crate::global::Loan::items(&mut pokemon.0[..]).copy_from(source.rom(), POKEMON_SIZE)
     };
     let species = {
         GetMonData2(
@@ -573,17 +536,18 @@ pub fn MEScrCmd_givepokemon(ctx: crate::global::Link<u8>) -> u8 {
         )
     } as u16;
     let name = if species == SPECIES_EGG {
-        &raw const (*crate::c::view::<u8, _>(&crate::data::strings::gText_EggNickname))
+        crate::global::Rom::of(&*crate::c::view::<u8, _>(
+            &crate::data::strings::gText_EggNickname,
+        ))
     } else {
-        &raw const (*crate::c::view::<u8, _>(&crate::data::strings::gText_Pokemon))
+        crate::global::Rom::of(&*crate::c::view::<u8, _>(
+            &crate::data::strings::gText_Pokemon,
+        ))
     };
     {
         StringCopyN(
             crate::global::Loan::to(crate::gl!(&gStringVar1)).cast(),
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                crate::global::Rom::new(name)
-            },
+            name,
             POKEMON_NAME_LENGTH + 1,
         )
     };
@@ -607,20 +571,11 @@ pub fn MEScrCmd_givepokemon(ctx: crate::global::Link<u8>) -> u8 {
             .add((PARTY_SIZE as usize - 1) * POKEMON_SIZE)
     };
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            core::ptr::copy_nonoverlapping(source.ptr(), last.ptr(), POKEMON_SIZE)
-        }
+        last.copy_from(source.rom(), POKEMON_SIZE)
     };
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            core::ptr::copy_nonoverlapping(
-                source.add(POKEMON_SIZE).ptr(),
-                mail.0.as_mut_ptr(),
-                MAIL_SIZE,
-            )
-        }
+        crate::global::Loan::items(&mut mail.0[..])
+            .copy_from(source.add(POKEMON_SIZE).rom(), MAIL_SIZE)
     };
     if species != SPECIES_EGG {
         let dex = { SpeciesToNationalPokedexNum(species) };
@@ -658,19 +613,14 @@ pub fn MEScrCmd_givepokemon(ctx: crate::global::Link<u8>) -> u8 {
 pub fn MEScrCmd_addtrainer(ctx: crate::global::Link<u8>) -> u8 {
     let source = { read_pointer(ctx) };
     let dest = {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            (gSaveBlock2Ptr.as_ptr().cast_const())
-                .read()
+        {
+            crate::save_blocks::save_block2()
                 .cast::<u8>()
                 .add(SB2_EREADER_TRAINER)
         }
     };
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            core::ptr::copy_nonoverlapping(source.ptr(), dest, EREADER_TRAINER_SIZE)
-        }
+        dest.copy_from(source.rom(), EREADER_TRAINER_SIZE)
     };
     {
         ValidateEReaderTrainer()

@@ -219,15 +219,15 @@ const STATE_WAIT_LINK: u8 = 2;
 const STATE_WAIT_SET_BEFORE_ACTION: u8 = 7;
 
 static sCenterToCornerVecXs: Table<CArray<i8, 8>> =
-    Table((&raw const crate::data::battle_main::sCenterToCornerVecXs).cast());
+    Table::of(&crate::data::battle_main::sCenterToCornerVecXs);
 static sEndTurnFuncsTable: Table<CArray<Option<fn()>, 11>> =
-    Table((&raw const crate::data::battle_main::sEndTurnFuncsTable).cast());
+    Table::of(&crate::data::battle_main::sEndTurnFuncsTable);
 static sIntroScanlineParams16Bit: Table<ScanlineEffectParams> =
-    Table((&raw const crate::data::battle_main::sIntroScanlineParams16Bit).cast());
+    Table::of(&crate::data::battle_main::sIntroScanlineParams16Bit);
 static sText_ShedinjaJpnName: Table<CArray<u8, 5>> =
-    Table((&raw const crate::data::battle_main::sText_ShedinjaJpnName).cast());
+    Table::of(&crate::data::battle_main::sText_ShedinjaJpnName);
 static sTurnActionsFuncsTable: Table<CArray<Option<fn()>, 14>> =
-    Table((&raw const crate::data::battle_main::sTurnActionsFuncsTable).cast());
+    Table::of(&crate::data::battle_main::sTurnActionsFuncsTable);
 
 #[unsafe(no_mangle)]
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
@@ -896,9 +896,10 @@ fn SetAllPlayersBerryData() {
                 numPlayers = 4;
             }
             for i in 0..numPlayers {
-                src = crate::global::cell(
-                    crate::gl!(&raw gBlockRecvBuffer[i][0]).at(2) as *mut BattleEnigmaBerry
-                );
+                src = crate::global::Loan::to(crate::gl!(&gBlockRecvBuffer[i][0]))
+                    .at(2)
+                    .cast::<BattleEnigmaBerry>()
+                    .r();
                 battler = crate::gl!(gLinkPlayers[i].id) as u8;
                 j = 0;
                 while j < BERRY_NAME_LENGTH {
@@ -918,9 +919,10 @@ fn SetAllPlayersBerryData() {
             }
         } else {
             for i in 0..2i32 {
-                src = crate::global::cell(
-                    crate::gl!(&raw gBlockRecvBuffer[i][0]).at(2) as *mut BattleEnigmaBerry
-                );
+                src = crate::global::Loan::to(crate::gl!(&gBlockRecvBuffer[i][0]))
+                    .at(2)
+                    .cast::<BattleEnigmaBerry>()
+                    .r();
                 j = 0;
                 while j < BERRY_NAME_LENGTH {
                     crate::gl!(gEnigmaBerries[i].name[j] = crate::gl!(src.name[j]));
@@ -1740,14 +1742,14 @@ pub(crate) fn CB2_PreInitMultiBattle() {
     let mut numPlayers: i32 = MAX_BATTLERS_COUNT as i32;
     let mut blockMask: u8 = 0xF;
     let mut savedBattleTypeFlags: crate::global::Loan<'_, u32> = crate::global::Link::NULL;
-    let mut savedCallback: *mut Option<fn()> = null_mut();
+    let mut savedCallback = crate::global::Link::<Option<fn()>>::NULL;
     if gBattleTypeFlags.get() & BATTLE_TYPE_BATTLE_TOWER != 0 {
         numPlayers = 2;
         blockMask = 3;
     }
     let playerMultiplierId: u8 = GetMultiplayerId();
     crate::gl!(gBattleScripting.multiplayerId = playerMultiplierId);
-    savedCallback = crate::gl!(&raw(gBattleStruct.r()).savedCallback);
+    savedCallback = crate::global::Loan::to(crate::gl!(&(gBattleStruct.r()).savedCallback)).cast();
     savedBattleTypeFlags =
         crate::global::Loan::to(crate::gl!(&(gBattleStruct.r()).savedBattleTypeFlags));
     RunTasks();
@@ -1801,8 +1803,7 @@ pub(crate) fn CB2_PreInitMultiBattle() {
                     }
                 }
                 crate::gl!(gBattleCommunication[0] += 1);
-                unsafe {
-                    /* SAFETY: a pointer the game made itself, as in C. */
+                {
                     *savedCallback = crate::gl!(gMain.savedCallback)
                 };
                 *savedBattleTypeFlags = gBattleTypeFlags.get();
@@ -1824,24 +1825,14 @@ pub(crate) fn CB2_PreInitMultiBattle() {
             if gWirelessCommType.get() != 0 {
                 if IsLinkRfuTaskFinished() != 0 {
                     gBattleTypeFlags.set(*savedBattleTypeFlags);
-                    crate::gl!(
-                        gMain.savedCallback = unsafe {
-                            /* SAFETY: a pointer the game made itself, as in C. */
-                            *savedCallback
-                        }
-                    );
+                    crate::gl!(gMain.savedCallback = { *savedCallback });
                     SetMainCallback2(Some(CB2_InitBattleInternal));
                     Free(sMultiPartnerPartyBuffer.link().cast());
                     sMultiPartnerPartyBuffer.clear();
                 }
             } else if gReceivedRemoteLinkPlayers.get() == 0 {
                 gBattleTypeFlags.set(*savedBattleTypeFlags);
-                crate::gl!(
-                    gMain.savedCallback = unsafe {
-                        /* SAFETY: a pointer the game made itself, as in C. */
-                        *savedCallback
-                    }
-                );
+                crate::gl!(gMain.savedCallback = { *savedCallback });
                 SetMainCallback2(Some(CB2_InitBattleInternal));
                 Free(sMultiPartnerPartyBuffer.link().cast());
                 sMultiPartnerPartyBuffer.clear();
@@ -1852,8 +1843,8 @@ pub(crate) fn CB2_PreInitMultiBattle() {
 }
 pub(crate) fn CB2_PreInitIngamePlayerPartnerBattle() {
     let mut savedBattleTypeFlags: crate::global::Loan<'_, u32> = crate::global::Link::NULL;
-    let mut savedCallback: *mut Option<fn()> = null_mut();
-    savedCallback = crate::gl!(&raw(gBattleStruct.r()).savedCallback);
+    let mut savedCallback = crate::global::Link::<Option<fn()>>::NULL;
+    savedCallback = crate::global::Loan::to(crate::gl!(&(gBattleStruct.r()).savedCallback)).cast();
     savedBattleTypeFlags =
         crate::global::Loan::to(crate::gl!(&(gBattleStruct.r()).savedBattleTypeFlags));
     RunTasks();
@@ -1864,8 +1855,7 @@ pub(crate) fn CB2_PreInitIngamePlayerPartnerBattle() {
             sMultiPartnerPartyBuffer.alloc(96);
             SetMultiPartnerMenuParty(MULTI_PARTY_SIZE as u8);
             crate::gl!(gBattleCommunication[0] += 1);
-            unsafe {
-                /* SAFETY: a pointer the game made itself, as in C. */
+            {
                 *savedCallback = crate::gl!(gMain.savedCallback)
             };
             *savedBattleTypeFlags = gBattleTypeFlags.get();
@@ -1875,12 +1865,7 @@ pub(crate) fn CB2_PreInitIngamePlayerPartnerBattle() {
         1 if crate::gl!(gPaletteFade.active()) == 0 => {
             crate::gl!(gBattleCommunication[0] = 2);
             gBattleTypeFlags.set(*savedBattleTypeFlags);
-            crate::gl!(
-                gMain.savedCallback = unsafe {
-                    /* SAFETY: a pointer the game made itself, as in C. */
-                    *savedCallback
-                }
-            );
+            crate::gl!(gMain.savedCallback = { *savedCallback });
             SetMainCallback2(Some(CB2_InitBattleInternal));
             Free(sMultiPartnerPartyBuffer.link().cast());
             sMultiPartnerPartyBuffer.clear();
@@ -3296,10 +3281,7 @@ fn TryCorrectShedinjaLanguage(mon: &crate::global::Global<Pokemon>) {
             crate::global::Loan::items(&mut nickname),
         );
         if StringCompareWithoutExtCtrlCodes(
-            unsafe {
-                /* SAFETY: a local, which `StringCompareWithoutExtCtrlCodes` doesn't keep. */
-                crate::global::Rom::new(nickname.as_mut_ptr())
-            },
+            crate::global::Loan::items(&mut nickname).rom(),
             crate::global::Rom::first(&sText_ShedinjaJpnName),
         ) == 0
         {
@@ -3312,14 +3294,13 @@ fn TryCorrectShedinjaLanguage(mon: &crate::global::Global<Pokemon>) {
     }
 }
 pub fn GetBattleWindowTemplatePixelWidth(windowsType: u32, tableId: u32) -> u32 {
-    (unsafe {
-        /* SAFETY: a pointer the game made itself, as in C. */
-        (*(*crate::c::view::<CArray<*mut WindowTemplate, 0>, _>(
+    ((*crate::global::Link::<WindowTemplate>::mapped(
+        (*crate::c::view::<CArray<*mut WindowTemplate, 0>, _>(
             &crate::data::battle_bg::gBattleWindowTemplates,
-        ))[windowsType]
-            .at(tableId))
-        .width
-    }) as u32
+        ))[windowsType] as usize,
+    )
+    .at(tableId))
+    .width) as u32
         * 8
 }
 pub fn SpriteCB_WildMon(sprite: &crate::global::Global<Sprite>) {
@@ -5589,10 +5570,10 @@ pub(crate) fn HandleTurnActionSelectionState() {
                             }
                                 == B_ACTION_USE_MOVE
                             {
-                                unsafe {
-                                    /* SAFETY: a pointer the game made itself, as in C. */
-                                    (*crate::random::gRngValue.as_ptr().cast::<u32>()) =
-                                        gBattlePalaceMoveSelectionRngValue.get()
+                                {
+                                    crate::global::Loan::to(&crate::random::gRngValue)
+                                        .cast::<u32>()
+                                        .write(gBattlePalaceMoveSelectionRngValue.get())
                                 };
                                 RecordedBattle_ClearBattlerAction(
                                     GetBattlerAtPosition(

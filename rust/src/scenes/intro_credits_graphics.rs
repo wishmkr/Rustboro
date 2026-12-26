@@ -125,79 +125,79 @@ const _: () = {
 };
 
 static sAnims_Clouds: Table<CArray<crate::global::Rom<AnimCmd>, 4>> =
-    Table((&raw const crate::data::intro_credits_graphics::sAnims_Clouds).cast());
+    Table::of(&crate::data::intro_credits_graphics::sAnims_Clouds);
 static sAnims_HouseSilhouette: Table<CArray<crate::global::Rom<AnimCmd>, 1>> =
-    Table((&raw const crate::data::intro_credits_graphics::sAnims_HouseSilhouette).cast());
+    Table::of(&crate::data::intro_credits_graphics::sAnims_HouseSilhouette);
 static sAnims_Trees: Table<CArray<crate::global::Rom<AnimCmd>, 3>> =
-    Table((&raw const crate::data::intro_credits_graphics::sAnims_Trees).cast());
+    Table::of(&crate::data::intro_credits_graphics::sAnims_Trees);
 static sCloudsBgSunset_Pal: Table<CArray<u16, 48>> =
-    Table((&raw const crate::data::intro_credits_graphics::sCloudsBgSunset_Pal).cast());
+    Table::of(&crate::data::intro_credits_graphics::sCloudsBgSunset_Pal);
 static sCloudsBg_Gfx: Table<CArray<u32, 375>> =
-    Table((&raw const crate::data::intro_credits_graphics::sCloudsBg_Gfx).cast());
+    Table::of(&crate::data::intro_credits_graphics::sCloudsBg_Gfx);
 static sCloudsBg_Pal: Table<CArray<u16, 48>> =
-    Table((&raw const crate::data::intro_credits_graphics::sCloudsBg_Pal).cast());
+    Table::of(&crate::data::intro_credits_graphics::sCloudsBg_Pal);
 static sCloudsBg_Tilemap: Table<CArray<u32, 180>> =
-    Table((&raw const crate::data::intro_credits_graphics::sCloudsBg_Tilemap).cast());
+    Table::of(&crate::data::intro_credits_graphics::sCloudsBg_Tilemap);
 static sCloudsSunset_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::intro_credits_graphics::sCloudsSunset_Pal).cast());
+    Table::of(&crate::data::intro_credits_graphics::sCloudsSunset_Pal);
 static sClouds_Gfx: Table<CArray<u32, 79>> =
-    Table((&raw const crate::data::intro_credits_graphics::sClouds_Gfx).cast());
+    Table::of(&crate::data::intro_credits_graphics::sClouds_Gfx);
 static sClouds_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::intro_credits_graphics::sClouds_Pal).cast());
+    Table::of(&crate::data::intro_credits_graphics::sClouds_Pal);
 static sGrassNight_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::intro_credits_graphics::sGrassNight_Pal).cast());
+    Table::of(&crate::data::intro_credits_graphics::sGrassNight_Pal);
 static sGrassSunset_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::intro_credits_graphics::sGrassSunset_Pal).cast());
+    Table::of(&crate::data::intro_credits_graphics::sGrassSunset_Pal);
 static sGrass_Gfx: Table<CArray<u32, 288>> =
-    Table((&raw const crate::data::intro_credits_graphics::sGrass_Gfx).cast());
+    Table::of(&crate::data::intro_credits_graphics::sGrass_Gfx);
 static sGrass_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::intro_credits_graphics::sGrass_Pal).cast());
+    Table::of(&crate::data::intro_credits_graphics::sGrass_Pal);
 static sGrass_Tilemap: Table<CArray<u32, 79>> =
-    Table((&raw const crate::data::intro_credits_graphics::sGrass_Tilemap).cast());
+    Table::of(&crate::data::intro_credits_graphics::sGrass_Tilemap);
 static sHouseSilhouette_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::intro_credits_graphics::sHouseSilhouette_Pal).cast());
+    Table::of(&crate::data::intro_credits_graphics::sHouseSilhouette_Pal);
 static sHouses_Gfx: Table<CArray<u32, 123>> =
-    Table((&raw const crate::data::intro_credits_graphics::sHouses_Gfx).cast());
+    Table::of(&crate::data::intro_credits_graphics::sHouses_Gfx);
 static sHouses_Pal: Table<CArray<u16, 32>> =
-    Table((&raw const crate::data::intro_credits_graphics::sHouses_Pal).cast());
+    Table::of(&crate::data::intro_credits_graphics::sHouses_Pal);
 static sHouses_Tilemap: Table<CArray<u32, 171>> =
-    Table((&raw const crate::data::intro_credits_graphics::sHouses_Tilemap).cast());
+    Table::of(&crate::data::intro_credits_graphics::sHouses_Tilemap);
 static sSpriteMetadata_Clouds: Table<CArray<IntroCreditsSpriteMetadata, 9>> =
-    Table((&raw const crate::data::intro_credits_graphics::sSpriteMetadata_Clouds).cast());
+    Table::of(&crate::data::intro_credits_graphics::sSpriteMetadata_Clouds);
 static sSpriteMetadata_HouseSilhouette: Table<CArray<IntroCreditsSpriteMetadata, 6>> =
-    Table((&raw const crate::data::intro_credits_graphics::sSpriteMetadata_HouseSilhouette).cast());
+    Table::of(&crate::data::intro_credits_graphics::sSpriteMetadata_HouseSilhouette);
 static sSpriteMetadata_Trees: Table<CArray<IntroCreditsSpriteMetadata, 12>> =
-    Table((&raw const crate::data::intro_credits_graphics::sSpriteMetadata_Trees).cast());
+    Table::of(&crate::data::intro_credits_graphics::sSpriteMetadata_Trees);
 static sSpriteSheet_Clouds: Table<CArray<CompressedSpriteSheet, 2>> =
-    Table((&raw const crate::data::intro_credits_graphics::sSpriteSheet_Clouds).cast());
+    Table::of(&crate::data::intro_credits_graphics::sSpriteSheet_Clouds);
 static sSpriteSheet_HouseSilhouette: Table<CArray<CompressedSpriteSheet, 2>> =
-    Table((&raw const crate::data::intro_credits_graphics::sSpriteSheet_HouseSilhouette).cast());
+    Table::of(&crate::data::intro_credits_graphics::sSpriteSheet_HouseSilhouette);
 static sSpriteSheet_TreesSmall: Table<CArray<CompressedSpriteSheet, 2>> =
-    Table((&raw const crate::data::intro_credits_graphics::sSpriteSheet_TreesSmall).cast());
+    Table::of(&crate::data::intro_credits_graphics::sSpriteSheet_TreesSmall);
 static sSpriteTemplate_Brendan: Table<SpriteTemplate> =
-    Table((&raw const crate::data::intro_credits_graphics::sSpriteTemplate_Brendan).cast());
+    Table::of(&crate::data::intro_credits_graphics::sSpriteTemplate_Brendan);
 static sSpriteTemplate_BrendanBicycle: Table<SpriteTemplate> =
-    Table((&raw const crate::data::intro_credits_graphics::sSpriteTemplate_BrendanBicycle).cast());
+    Table::of(&crate::data::intro_credits_graphics::sSpriteTemplate_BrendanBicycle);
 static sSpriteTemplate_FlygonLatias: Table<SpriteTemplate> =
-    Table((&raw const crate::data::intro_credits_graphics::sSpriteTemplate_FlygonLatias).cast());
+    Table::of(&crate::data::intro_credits_graphics::sSpriteTemplate_FlygonLatias);
 static sSpriteTemplate_FlygonLatios: Table<SpriteTemplate> =
-    Table((&raw const crate::data::intro_credits_graphics::sSpriteTemplate_FlygonLatios).cast());
+    Table::of(&crate::data::intro_credits_graphics::sSpriteTemplate_FlygonLatios);
 static sSpriteTemplate_May: Table<SpriteTemplate> =
-    Table((&raw const crate::data::intro_credits_graphics::sSpriteTemplate_May).cast());
+    Table::of(&crate::data::intro_credits_graphics::sSpriteTemplate_May);
 static sSpriteTemplate_MayBicycle: Table<SpriteTemplate> =
-    Table((&raw const crate::data::intro_credits_graphics::sSpriteTemplate_MayBicycle).cast());
+    Table::of(&crate::data::intro_credits_graphics::sSpriteTemplate_MayBicycle);
 static sSpriteTemplate_MovingScenery: Table<SpriteTemplate> =
-    Table((&raw const crate::data::intro_credits_graphics::sSpriteTemplate_MovingScenery).cast());
+    Table::of(&crate::data::intro_credits_graphics::sSpriteTemplate_MovingScenery);
 static sTreesSmall_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::intro_credits_graphics::sTreesSmall_Pal).cast());
+    Table::of(&crate::data::intro_credits_graphics::sTreesSmall_Pal);
 static sTreesSunset_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::intro_credits_graphics::sTreesSunset_Pal).cast());
+    Table::of(&crate::data::intro_credits_graphics::sTreesSunset_Pal);
 static sTrees_Gfx: Table<CArray<u32, 418>> =
-    Table((&raw const crate::data::intro_credits_graphics::sTrees_Gfx).cast());
+    Table::of(&crate::data::intro_credits_graphics::sTrees_Gfx);
 static sTrees_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::intro_credits_graphics::sTrees_Pal).cast());
+    Table::of(&crate::data::intro_credits_graphics::sTrees_Pal);
 static sTrees_Tilemap: Table<CArray<u32, 193>> =
-    Table((&raw const crate::data::intro_credits_graphics::sTrees_Tilemap).cast());
+    Table::of(&crate::data::intro_credits_graphics::sTrees_Tilemap);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub static gIntroCredits_MovingSceneryVBase: crate::global::Global<u16> =

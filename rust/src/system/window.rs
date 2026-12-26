@@ -10,7 +10,7 @@ use crate::blit::{
     BlitBitmapRect4Bit, BlitBitmapRect4BitTo8Bit, FillBitmapRect4Bit, FillBitmapRect8Bit,
 };
 use crate::c::CArray;
-use crate::ffi::{Alloc, AllocZeroed, CpuSet, Free};
+use crate::ffi::{CpuSet, Free};
 use crate::gl;
 use crate::global::{Global, Ref};
 use crate::types::{Window, WindowTemplate};
@@ -69,8 +69,9 @@ pub static gTransparentTileNumber: crate::global::Global<u8> = crate::global::Gl
 
 #[unsafe(no_mangle)]
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
-pub static gWindowBgTilemapBuffers: crate::global::Global<[*mut u8; NUM_BACKGROUNDS]> =
-    crate::global::Global::new([core::ptr::null_mut(); NUM_BACKGROUNDS]);
+pub static gWindowBgTilemapBuffers: crate::global::Global<
+    [crate::global::Link<u8>; NUM_BACKGROUNDS],
+> = crate::global::Global::new([crate::global::Link::NULL; NUM_BACKGROUNDS]);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 static WINDOW_PTR: crate::global::Global<crate::global::Link<u8>> =
@@ -96,24 +97,18 @@ fn LZ77UnCompWram(a0: crate::global::View<'_, u32>, a1: crate::global::Loan<'_, 
 /// The buffer slot for a background is either NULL, a real allocation, or the
 /// address of this function used purely as a "do not free me" marker. That is
 /// what the original does, oddly enough.
-fn dummy_window_bg_tilemap() {}
-
-fn dummy_window_bg_tilemap_8bit() {}
+/// (A byte of its own here, since nothing calls the function.)
+static DUMMY_TILEMAP: crate::global::Global<u8> = crate::global::Global::new(0);
+static DUMMY_TILEMAP_8BIT: crate::global::Global<u8> = crate::global::Global::new(0);
 
 #[inline]
 fn dummy_marker() -> crate::global::Link<u8> {
-    unsafe {
-        // SAFETY: only compared, never read.
-        crate::global::Link::new(dummy_window_bg_tilemap as *const () as *mut u8)
-    }
+    crate::global::Loan::to(&DUMMY_TILEMAP)
 }
 
 #[inline]
 fn dummy_marker_8bit() -> crate::global::Link<u8> {
-    unsafe {
-        // SAFETY: only compared, never read.
-        crate::global::Link::new(dummy_window_bg_tilemap_8bit as *const () as *mut u8)
-    }
+    crate::global::Loan::to(&DUMMY_TILEMAP_8BIT)
 }
 
 fn window(window_id: u8) -> Ref<Window> {
@@ -156,18 +151,15 @@ fn clear_template(window_id: u8) {
 
 fn buffer(bg: usize) -> crate::global::Link<u8> {
     if bg < NUM_BACKGROUNDS {
-        unsafe {
-            // SAFETY: a global.
-            crate::global::Link::new(gl!(gWindowBgTilemapBuffers[bg]))
-        }
+        gl!(gWindowBgTilemapBuffers[bg])
     } else {
         crate::global::Link::NULL
     }
 }
 
-fn set_buffer(bg: usize, value: crate::global::Loan<'_, u8>) {
+fn set_buffer(bg: usize, value: crate::global::Link<u8>) {
     if bg < NUM_BACKGROUNDS {
-        gl!(gWindowBgTilemapBuffers[bg] = value.ptr());
+        gl!(gWindowBgTilemapBuffers[bg] = value);
     }
 }
 
@@ -187,11 +179,7 @@ fn ensure_bg_tilemap_buffer(bg: usize, zeroed: bool) -> bool {
         return true;
     }
 
-    let allocated = if zeroed {
-        AllocZeroed(u32::from(attribute))
-    } else {
-        Alloc(u32::from(attribute))
-    };
+    let allocated = crate::global::Link::<u8>::heap(zeroed, u32::from(attribute));
     if allocated.is_null() {
         return false;
     }
@@ -200,14 +188,11 @@ fn ensure_bg_tilemap_buffer(bg: usize, zeroed: bool) -> bool {
     // SAFETY: the block just allocated, with that many bytes: the map of the
     // layer. It is freed when the last window goes, or by whoever ends the
     // screen, and the layer is set up anew after that.
-    unsafe {
-        core::ptr::write_bytes(allocated, 0, attribute as usize);
-        SetBgTilemapBuffer(bg as u8, crate::global::Link::new(allocated));
+    {
+        allocated.write_bytes(0, attribute as usize);
+        SetBgTilemapBuffer(bg as u8, allocated);
     }
-    set_buffer(bg, unsafe {
-        // SAFETY: memory just taken from the heap.
-        crate::global::Link::new(allocated)
-    });
+    set_buffer(bg, allocated);
     true
 }
 
@@ -265,12 +250,10 @@ pub fn InitWindows(templates: crate::global::View<'_, WindowTemplate>) -> u16 {
 
         // SAFETY: from the heap.
         let pixels = {
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(AllocZeroed(
-                    (TILE_SIZE_4BPP as u32 * tiles as u32) as u16 as u32,
-                ))
-            }
+            crate::global::Link::<u8>::heap(
+                true,
+                (TILE_SIZE_4BPP as u32 * tiles as u32) as u16 as u32,
+            )
         };
         if pixels.is_null() {
             {
@@ -306,7 +289,7 @@ pub fn InitWindows(templates: crate::global::View<'_, WindowTemplate>) -> u16 {
 fn release_bg_buffer_if_unused(
     bg: usize,
     marker: crate::global::Loan<'_, u8>,
-    replacement: crate::global::Loan<'_, u8>,
+    replacement: crate::global::Link<u8>,
 ) {
     if { active_windows_on_bg(bg as u8) } == 0 && { buffer(bg) } != marker {
         {
@@ -356,12 +339,7 @@ pub fn AddWindow(template: &WindowTemplate) -> u16 {
 
     // SAFETY: from the heap.
     let pixels = {
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(AllocZeroed(
-                (TILE_SIZE_4BPP as u32 * tiles as u32) as u16 as u32,
-            ))
-        }
+        crate::global::Link::<u8>::heap(true, (TILE_SIZE_4BPP as u32 * tiles as u32) as u16 as u32)
     };
     if pixels.is_null() {
         {
@@ -655,14 +633,14 @@ impl BitmapArm {
     }
 
     #[inline]
-    fn as_ptr(&self) -> crate::global::Rom<u8> {
+    fn as_ptr(&self) -> crate::global::View<'_, u8> {
         // SAFETY: the bitmap's own bytes; callers use it while it lives.
-        unsafe { crate::global::Rom::new(self.0.as_ptr()) }
+        crate::global::View::items(&self.0)
     }
 
     #[inline]
-    fn as_mut_ptr(&mut self) -> crate::global::Link<u8> {
-        unsafe { crate::global::Link::new(self.0.as_mut_ptr()) }
+    fn as_mut_ptr(&mut self) -> crate::global::Loan<'_, u8> {
+        crate::global::Loan::items(&mut self.0)
     }
 }
 
@@ -813,11 +791,13 @@ pub fn ScrollWindow(window_id: u8, direction: u8, distance: u8, fill_value: u8) 
                     let dest = i + row;
                     let src = source_offset(i, distance_loop);
                     let value = if src < size {
-                        unsafe { base.ptr().offset(src as isize).cast::<u32>().read() }
+                        base.at(src as i32).cast::<u32>().read()
                     } else {
                         fill_word
                     };
-                    unsafe { base.ptr().offset(dest as isize).cast::<u32>().write(value) };
+                    {
+                        base.at(dest as i32).cast::<u32>().write(value)
+                    };
                     distance_loop += 1;
                     row += 4;
                 }
@@ -826,7 +806,7 @@ pub fn ScrollWindow(window_id: u8, direction: u8, distance: u8, fill_value: u8) 
         }
         1 => {
             // Upward scrolling walks the buffer backwards from the last row.
-            let base = base.ptr().wrapping_offset((size - 4) as isize);
+            let base = base.at(size - 4);
             let mut i = 0i32;
             while i < size {
                 let mut distance_loop = u32::from(distance);
@@ -835,11 +815,13 @@ pub fn ScrollWindow(window_id: u8, direction: u8, distance: u8, fill_value: u8) 
                     let dest = i + row;
                     let src = source_offset(i, distance_loop);
                     let value = if src < size {
-                        unsafe { base.offset(-(src as isize)).cast::<u32>().read() }
+                        base.at(-(src as i32)).cast::<u32>().read()
                     } else {
                         fill_word
                     };
-                    unsafe { base.offset(-(dest as isize)).cast::<u32>().write(value) };
+                    {
+                        base.at(-(dest as i32)).cast::<u32>().write(value)
+                    };
                     distance_loop += 1;
                     row += 4;
                 }
@@ -891,10 +873,7 @@ pub fn SetWindowAttribute(window_id: u8, attribute_id: u8, value: u32) -> u8 {
         WINDOW_TILE_DATA => {
             {
                 set_tile_data(window_id, {
-                    unsafe {
-                        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                        crate::global::Link::new(value as usize as *mut u8)
-                    }
+                    crate::global::Link::<u8>::mapped(value as usize)
                 })
             };
             1
@@ -951,12 +930,7 @@ pub fn AddWindow8Bit(template: &WindowTemplate) -> u16 {
     let height = template.height;
     let bytes = (TILE_SIZE_8BPP as u32 * u32::from(width) * u32::from(height)) as u16 as u32;
     // SAFETY: from the heap.
-    let pixels = {
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(Alloc(bytes))
-        }
-    };
+    let pixels = { crate::global::Link::<u8>::heap(false, bytes) };
 
     if pixels.is_null() {
         // Unlike the 4bpp path this one stores a plain NULL back.
@@ -1057,10 +1031,7 @@ pub fn BlitBitmapRectToWindow4BitTo8Bit(
 
 #[unsafe(no_mangle)]
 pub fn CopyWindowToVram8Bit(window_id: u8, mode: u8) {
-    WINDOW_PTR.set(unsafe {
-        // SAFETY: a global.
-        crate::global::Link::new(window(window_id).as_ptr().cast())
-    });
+    WINDOW_PTR.set(crate::global::Loan::to(window(window_id)).cast());
     let width = { tmpl_u8(window_id, TMPL_WIDTH) };
     let height = { tmpl_u8(window_id, TMPL_HEIGHT) };
     let size = (TILE_SIZE_8BPP as u32 * u32::from(width) * u32::from(height)) as u16;

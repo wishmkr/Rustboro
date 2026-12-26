@@ -123,7 +123,7 @@ const _: () = {
 };
 
 static sTilesPerImage: Table<CArray<CArray<u8, 4>, 4>> =
-    Table((&raw const crate::data::digit_obj_util::sTilesPerImage).cast());
+    Table::of(&crate::data::digit_obj_util::sTilesPerImage);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sOamWork: crate::global::Slot<DigitPrinterAlloc> = crate::global::Slot::new();

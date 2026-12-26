@@ -86,8 +86,8 @@ pub struct TextPrinterTemplate<'a> {
     pub currentY: u8,
     pub letterSpacing: u8,
     pub lineSpacing: u8,
-    bits_12: u8,
-    bits_13: u8,
+    pub(crate) bits_12: u8,
+    pub(crate) bits_13: u8,
 }
 
 // SAFETY: every field is `Zeroed`.

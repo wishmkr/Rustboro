@@ -118,7 +118,7 @@ fn LoadCompressedSpriteSheet(a0: &crate::global::Global<CompressedSpriteSheet>) 
 #[inline]
 fn StringCopy<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringCopy(a0 as _, a1.rom().cast()).cast()
 }
@@ -126,7 +126,7 @@ fn StringCopy<'a>(
 #[inline]
 fn StringExpandPlaceholders<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringExpandPlaceholders(a0 as _, a1.rom().cast()).cast()
 }
@@ -168,15 +168,15 @@ const WIN_DESC: u8 = 2;
 const WIN_SIZE_FIRM: u8 = 1;
 
 static sBackgroundTemplates: Table<CArray<BgTemplate, 4>> =
-    Table((&raw const crate::data::berry_tag_screen::sBackgroundTemplates).cast());
+    Table::of(&crate::data::berry_tag_screen::sBackgroundTemplates);
 static sBerryFirmnessStrings: Table<CArray<crate::global::Link<u8>, 5>> =
-    Table((&raw const crate::data::berry_tag_screen::sBerryFirmnessStrings).cast());
+    Table::of(&crate::data::berry_tag_screen::sBerryFirmnessStrings);
 static sFontPalette: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::berry_tag_screen::sFontPalette).cast());
+    Table::of(&crate::data::berry_tag_screen::sFontPalette);
 static sTextColors: Table<CArray<CArray<u8, 3>, 2>> =
-    Table((&raw const crate::data::berry_tag_screen::sTextColors).cast());
+    Table::of(&crate::data::berry_tag_screen::sTextColors);
 static sWindowTemplates: Table<CArray<WindowTemplate, 5>> =
-    Table((&raw const crate::data::berry_tag_screen::sWindowTemplates).cast());
+    Table::of(&crate::data::berry_tag_screen::sWindowTemplates);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sBerryTag: crate::global::Slot<BerryTagScreenStruct> = crate::global::Slot::new();

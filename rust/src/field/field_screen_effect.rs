@@ -104,9 +104,9 @@ const tState: usize = 0;
 // Data tables (translate with cdata.py): sFlashLevelToRadius gMaxFlashLevel sFlashEffectParams
 
 static sFlashEffectParams: Table<ScanlineEffectParams> =
-    Table((&raw const crate::data::field_screen_effect::sFlashEffectParams).cast());
+    Table::of(&crate::data::field_screen_effect::sFlashEffectParams);
 static sFlashLevelToRadius: Table<CArray<u16, 9>> =
-    Table((&raw const crate::data::field_screen_effect::sFlashLevelToRadius).cast());
+    Table::of(&crate::data::field_screen_effect::sFlashLevelToRadius);
 
 /// `CpuFastSet` with this module's view of its types.
 #[inline]

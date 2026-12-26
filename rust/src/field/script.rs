@@ -216,9 +216,7 @@ pub fn RunScriptCommand(ctx: crate::global::Link<u8>) -> u8 {
 #[inline]
 fn halt() {
     #[cfg(target_arch = "arm")]
-    unsafe {
-        core::arch::asm!("svc 2")
-    };
+    crate::syscall::Halt();
 }
 
 fn script_push(ctx: crate::global::Link<u8>, ptr: crate::global::Rom<u8>) -> bool {
@@ -411,9 +409,13 @@ pub fn RunScriptImmediately(ptr: crate::global::Rom<u8>) {
 #[inline]
 fn read_unaligned_ptr(ptr: crate::global::View<'_, u8>) -> crate::global::Link<u8> {
     {
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(ptr.cast::<u32>().as_ptr().read_unaligned() as usize as *mut u8)
+        {
+            crate::global::Link::<u8>::mapped(u32::from_le_bytes([
+                *ptr,
+                *ptr.at(1),
+                *ptr.at(2),
+                *ptr.at(3),
+            ]) as usize)
         }
     }
 }
@@ -455,33 +457,18 @@ pub fn MapHeaderRunScriptType(tag: u8) {
 /// Finds the first entry of a frame/warp table whose two vars are equal.
 #[unsafe(no_mangle)]
 pub fn MapHeaderCheckScriptTable(tag: u8) -> crate::global::Link<u8> {
-    let mut ptr = { MapHeaderGetScriptTable(tag) }.ptr().cast_const();
+    let mut ptr = MapHeaderGetScriptTable(tag).rom();
     if ptr.is_null() {
         return crate::global::Link::NULL;
     }
     loop {
-        let var1 = {
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                ptr.cast::<u16>().read_unaligned()
-            }
-        };
+        let var1 = { u16::from_le_bytes([*ptr, *ptr.at(1)]) };
         if var1 == 0 {
             return crate::global::Link::NULL;
         }
-        let var2 = {
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                ptr.add(2).cast::<u16>().read_unaligned()
-            }
-        };
+        let var2 = { u16::from_le_bytes([*ptr.at(2), *ptr.at(3)]) };
         if { VarGet(var1) } == { VarGet(var2) } {
-            return {
-                read_unaligned_ptr(unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    crate::global::Rom::new(ptr.add(4))
-                })
-            };
+            return read_unaligned_ptr(ptr.add(4));
         }
         ptr = ptr.wrapping_add(8);
     }
@@ -547,15 +534,9 @@ pub fn TryRunOnWarpIntoMapScript() {
 #[inline]
 fn ram_script() -> crate::global::Link<u8> {
     {
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(
-                (gSaveBlock1Ptr.as_ptr().cast_const())
-                    .read()
-                    .cast::<u8>()
-                    .add(SB1_RAM_SCRIPT),
-            )
-        }
+        crate::save_blocks::save_block1()
+            .cast::<u8>()
+            .add(SB1_RAM_SCRIPT)
     }
 }
 
@@ -580,10 +561,7 @@ pub fn CalculateRamScriptChecksum() -> u32 {
 #[unsafe(no_mangle)]
 pub fn ClearRamScript() {
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            ram_script().ptr().write_bytes(0, RAM_SCRIPT_SIZE)
-        }
+        ram_script().write_bytes(0, RAM_SCRIPT_SIZE)
     };
 }
 
@@ -607,13 +585,9 @@ pub fn InitRamScript(
         data.add(DATA_MAP_GROUP).write(map_group);
         data.add(DATA_MAP_NUM).write(map_num);
         data.add(DATA_LOCAL_ID).write(local_id);
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            core::ptr::copy_nonoverlapping(
-                script.as_ptr(),
-                data.add(DATA_SCRIPT).ptr(),
-                usize::from(script_size),
-            )
+        {
+            data.add(DATA_SCRIPT)
+                .copy_from(script.link().rom(), usize::from(script_size))
         };
         ram_script()
             .cast::<u32>()
@@ -627,39 +601,25 @@ pub fn InitRamScript(
 #[unsafe(no_mangle)]
 pub fn GetRamScript(local_id: u8, script: crate::global::Rom<u8>) -> crate::global::Rom<u8> {
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            (&raw mut (*(crate::gl!(&raw @at crate::scrcmd::gRamScriptRetAddr;).cast_const())
-                .cast::<*const u8>()
-                .cast_mut()))
-                .write(core::ptr::null())
+        {
+            crate::global::Loan::to(crate::gl!(&@at crate::scrcmd::gRamScriptRetAddr;))
+                .cast::<crate::global::Rom<u8>>()
+                .write(crate::global::Rom::NULL)
         }
     };
     let data = { ram_script_data() };
     let sb1 = { gSaveBlock1Ptr.link().cast::<u8>() };
     let matches = {
-        (unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            data.ptr().add(DATA_MAGIC).read()
-        }) == RAM_SCRIPT_MAGIC
-            && unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                data.ptr().add(DATA_MAP_GROUP).read()
-            } == {
+        (data.add(DATA_MAGIC).read()) == RAM_SCRIPT_MAGIC
+            && data.add(DATA_MAP_GROUP).read() == {
                 /* SAFETY: runs in the game's own order, its state is set up, as in C. */
                 sb1.add(SB1_LOCATION_MAP_GROUP).read()
             }
-            && unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                data.ptr().add(DATA_MAP_NUM).read()
-            } == {
+            && data.add(DATA_MAP_NUM).read() == {
                 /* SAFETY: runs in the game's own order, its state is set up, as in C. */
                 sb1.add(SB1_LOCATION_MAP_NUM).read()
             }
-            && unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                data.ptr().add(DATA_LOCAL_ID).read()
-            } == local_id
+            && data.add(DATA_LOCAL_ID).read() == local_id
     };
     if !matches {
         return script;
@@ -671,12 +631,10 @@ pub fn GetRamScript(local_id: u8, script: crate::global::Rom<u8>) -> crate::glob
         return script;
     }
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            (&raw mut (*(crate::gl!(&raw @at crate::scrcmd::gRamScriptRetAddr;).cast_const())
-                .cast::<*const u8>()
-                .cast_mut()))
-                .write(script.as_ptr())
+        {
+            crate::global::Loan::to(crate::gl!(&@at crate::scrcmd::gRamScriptRetAddr;))
+                .cast::<crate::global::Rom<u8>>()
+                .write(script)
         }
     };
     data.add(DATA_SCRIPT).rom()

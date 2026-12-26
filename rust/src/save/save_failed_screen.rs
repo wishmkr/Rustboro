@@ -148,7 +148,7 @@ fn AddTextPrinterParameterized4(
 #[inline]
 fn ReadFlash(a0: u16, a1: u32, a2: crate::global::Loan<'_, u8>, a3: u32) {
     {
-        crate::agb_flash::ReadFlash(a0, a1, a2.ptr() as _, a3);
+        crate::agb_flash::ReadFlash(a0, a1, a2, a3);
     }
 }
 /// `CpuFastSet` with this module's view of its types.
@@ -233,13 +233,7 @@ fn vblank_cb() {
 
 fn cb2_save_failed_screen() {
     let state = { main_state() };
-    if {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            state.read()
-        }
-    } == 1
-    {
+    if { state.read() } == 1 {
         if { UpdatePaletteFade() } == 0 {
             {
                 SetMainCallback2(cb2_wipe_save)
@@ -312,18 +306,12 @@ fn cb2_save_failed_screen() {
         crate::global::Rom::of(&BG_TEMPLATES).cast(),
         BG_TEMPLATES.len() as u8,
     );
-    let buffer = (crate::gl!(&raw gDecompressionBuffer)).cast::<u8>();
+    let buffer = crate::global::Loan::to(crate::gl!(&gDecompressionBuffer)).cast::<u8>();
     {
-        SetBgTilemapBuffer(0, unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(buffer.add(0x2000))
-        })
+        SetBgTilemapBuffer(0, buffer.add(0x2000))
     };
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            buffer.add(0x2000).write_bytes(0, 0x800)
-        }
+        buffer.add(0x2000).write_bytes(0, 0x800)
     };
     {
         LoadBgTiles(
@@ -341,7 +329,7 @@ fn cb2_save_failed_screen() {
         SetWindowAttribute(
             text_window,
             WINDOW_TILE_DATA,
-            buffer.wrapping_add(0x2800) as usize as u32,
+            buffer.wrapping_add(0x2800).ptr() as usize as u32,
         )
     };
     let clock_window = { AddWindowWithoutTileMap(&CLOCK_WINDOW) } as u8;
@@ -349,7 +337,7 @@ fn cb2_save_failed_screen() {
         SetWindowAttribute(
             clock_window,
             WINDOW_TILE_DATA,
-            buffer.wrapping_add(0x3d00) as usize as u32,
+            buffer.wrapping_add(0x3d00).ptr() as usize as u32,
         )
     };
     {
@@ -448,10 +436,7 @@ fn cb2_save_failed_screen() {
         ShowBg(3)
     };
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            state.write(state.read().wrapping_add(1))
-        }
+        state.write(state.read().wrapping_add(1))
     };
 }
 
@@ -461,10 +446,9 @@ fn cb2_wipe_save() {
         set_clock_info(CLOCK_RUNNING, 1)
     };
     let damaged = || {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            (&raw const (*crate::save::gDamagedSaveSectors.as_ptr().cast::<u32>())).read_volatile()
-        }
+        crate::global::Loan::to(&crate::save::gDamagedSaveSectors)
+            .cast::<u32>()
+            .read_volatile()
     };
     while damaged() != 0 && wipe_tries < 3 {
         if wipe_sectors(damaged()) {
@@ -589,10 +573,7 @@ fn vblank_cb_update_clock_graphics() {
     let n = ((counter >> 3) & 7) as usize;
     let oam = { main.wrapping_add(MAIN_OAM_BUFFER) };
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            core::ptr::copy_nonoverlapping(CLOCK_OAM.0.as_ptr(), oam.ptr(), 8)
-        }
+        oam.copy_from(crate::global::View::items(&CLOCK_OAM.0[..]).link().rom(), 8)
     };
     {
         crate::ffi::set_oam_x(oam, 112)
@@ -605,33 +586,14 @@ fn vblank_cb_update_clock_graphics() {
             .cast::<u16>()
             .read()
     } != 0;
-    let frame = { sClockFrames.as_ptr().wrapping_add(n * 3) };
-    let tile = if running {
-        {
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                frame.read()
-            }
-        }
-    } else {
-        1
-    };
+    let frame = { crate::global::View::items(&sClockFrames.0).wrapping_add(n * 3) };
+    let tile = if running { frame.read() } else { 1 };
     {
         crate::ffi::set_oam_tile_num(oam, u16::from(tile))
     };
     if running {
-        let h_flip = {
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                frame.add(1).read()
-            }
-        };
-        let v_flip = {
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                frame.add(2).read()
-            }
-        };
+        let h_flip = { frame.add(1).read() };
+        let v_flip = { frame.add(2).read() };
         let matrix = (v_flip << 4) | (h_flip << 3);
         let attr1 = { oam.add(2).cast::<u16>().read() };
         let attr1 = (attr1 & !(0x1f << 9)) | (u16::from(matrix & 0x1f) << 9);

@@ -37,17 +37,14 @@ pub static gBattlePalaceNatureToMoveTarget: crate::ffi::RomBytes<25> = crate::ff
 ]);
 
 static SMOKESCREEN_SHEET: CompressedSpriteSheet = CompressedSpriteSheet {
-    data: (&raw const (*crate::c::view::<u32, _>(&crate::data::graphics::gSmokescreenImpactTiles)))
-        .cast(),
+    data: crate::global::Link::<u32>::table(&crate::data::graphics::gSmokescreenImpactTiles).rom(),
     size: 0x180,
     tag: TAG_SMOKESCREEN,
 };
 
 static SMOKESCREEN_PALETTE: CompressedSpritePalette = CompressedSpritePalette {
-    data: (&raw const (*crate::c::view::<u32, _>(
-        &crate::data::graphics::gSmokescreenImpactPalette,
-    )))
-        .cast(),
+    data: crate::global::Link::<u32>::table(&crate::data::graphics::gSmokescreenImpactPalette)
+        .rom(),
     tag: TAG_SMOKESCREEN,
 };
 
@@ -90,8 +87,7 @@ static SMOKESCREEN_TEMPLATE: SpriteTemplate = SpriteTemplate {
 
 #[unsafe(no_mangle)]
 pub static gSpriteSheet_EnemyShadow: CompressedSpriteSheet = CompressedSpriteSheet {
-    data: (&raw const (*crate::c::view::<u32, _>(&crate::data::graphics::gEnemyMonShadow_Gfx)))
-        .cast(),
+    data: crate::global::Link::<u32>::table(&crate::data::graphics::gEnemyMonShadow_Gfx).rom(),
     size: 0x80,
     tag: GFXTAG_SHADOW,
 };

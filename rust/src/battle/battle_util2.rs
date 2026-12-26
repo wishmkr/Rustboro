@@ -13,7 +13,7 @@ use crate::battle_util::BattleScriptPushCursor;
 use crate::battle_util::MarkBattlerForControllerExec;
 use crate::event_data::VarGet;
 use crate::ffi::POKEMON_SIZE;
-use crate::malloc::{AllocZeroed, Free};
+use crate::malloc::Free;
 use crate::party_menu::GetPartyIdFromBattlePartyId;
 use crate::party_menu::SwitchPartyMonSlots;
 use crate::trainer_hill::FreeTrainerHillBattleStruct;
@@ -131,29 +131,13 @@ pub fn AllocateBattleResources() {
     }
 
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            (&raw mut (*(crate::battle_main::gBattleStruct.as_ptr().cast_const())
-                .cast::<crate::global::Link<u8>>()
-                .cast_mut()))
-                .write(crate::global::Link::new(AllocZeroed(BATTLE_STRUCT_SIZE)))
-        }
+        crate::battle_main::gBattleStruct.alloc_zeroed(BATTLE_STRUCT_SIZE)
     };
     // SAFETY: from the heap.
-    let resources: crate::global::Loan<'_, crate::global::Link<u8>> = {
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(AllocZeroed(RESOURCES_SIZE).cast())
-        }
-    };
+    let resources: crate::global::Loan<'_, crate::global::Link<u8>> =
+        { crate::global::Link::<u8>::heap(true, RESOURCES_SIZE).cast() };
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            (&raw mut (*(crate::battle_main::gBattleResources.as_ptr().cast_const())
-                .cast::<crate::global::Link<crate::global::Link<u8>>>()
-                .cast_mut()))
-                .write(resources)
-        }
+        crate::battle_main::gBattleResources.follow(resources.cast())
     };
     for (i, size) in RESOURCE_SIZES.into_iter().enumerate() {
         {
@@ -182,15 +166,7 @@ pub fn AllocateBattleResources() {
 
     if battle_type_has(BATTLE_TYPE_SECRET_BASE) {
         let id = usize::from(VarGet(VAR_CURRENT_SECRET_BASE));
-        let sb1 = {
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                (&raw const (*(crate::load_save::gSaveBlock1Ptr.as_ptr().cast_const())
-                    .cast::<crate::global::Link<u8>>()
-                    .cast_mut()))
-                    .read()
-            }
-        };
+        let sb1 = { crate::load_save::gSaveBlock1Ptr.link().cast::<u8>() };
         {
             CreateSecretBaseEnemyParty(sb1.add(SB1_SECRET_BASES + id * SECRET_BASE_SIZE))
         };
@@ -215,13 +191,9 @@ pub fn FreeBattleResources() {
     }
 
     let resources = {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            (&raw const (*(crate::battle_main::gBattleResources.as_ptr().cast_const())
-                .cast::<crate::global::Link<crate::global::Link<u8>>>()
-                .cast_mut()))
-                .read()
-        }
+        crate::battle_main::gBattleResources
+            .link()
+            .cast::<crate::global::Link<u8>>()
     };
     if resources.is_null() {
         return;
@@ -234,15 +206,8 @@ pub fn FreeBattleResources() {
         };
     }
     {
-        free_and_clear(unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(
-                (&raw mut (*(crate::battle_main::gBattleResources.as_ptr().cast_const())
-                    .cast::<crate::global::Link<crate::global::Link<u8>>>()
-                    .cast_mut()))
-                    .cast(),
-            )
-        })
+        Free(resources.ptr().cast());
+        crate::battle_main::gBattleResources.clear()
     };
     {
         free_and_clear(crate::global::Loan::to(crate::gl!(&gLinkBattleSendBuffer)))
@@ -296,14 +261,10 @@ pub fn SwitchPartyOrderInGameMulti(battler: u8, arg1: u8) {
         return;
     }
     let orders = {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            (&raw const (*(crate::battle_main::gBattleStruct.as_ptr().cast_const())
-                .cast::<crate::global::Link<u8>>()
-                .cast_mut()))
-                .read()
-                .add(BATTLE_STRUCT_PARTY_ORDERS)
-        }
+        crate::battle_main::gBattleStruct
+            .link()
+            .cast::<u8>()
+            .add(BATTLE_STRUCT_PARTY_ORDERS)
     };
     let current =
         crate::global::Loan::to(crate::gl!(&@at crate::party_menu::gBattlePartyCurrentOrder;))

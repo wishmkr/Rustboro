@@ -51,12 +51,10 @@ fn PadNameString(a0: crate::global::Loan<'_, u8>, a1: u8) {
 #[inline]
 fn mail_slot(index: usize) -> crate::global::Link<u8> {
     {
-        unsafe {
-            /* SAFETY: a pointer the game made itself, as in C. */
-            (*(crate::load_save::gSaveBlock1Ptr.as_ptr().cast_const())
-                .cast::<crate::global::Link<u8>>()
-                .cast_mut())
-            .add(SAVE1_MAIL_OFFSET + index * MAIL_SIZE)
+        {
+            crate::save_blocks::save_block1()
+                .cast::<u8>()
+                .add(SAVE1_MAIL_OFFSET + index * MAIL_SIZE)
         }
     }
 }
@@ -123,8 +121,8 @@ pub fn ItemIsMail(item_id: u16) -> u8 {
 
 #[unsafe(no_mangle)]
 pub fn MonHasMail(mon: crate::global::Loan<'_, u8>) -> u8 {
-    let held_item = { GetMonData2(mon.ptr(), MON_DATA_HELD_ITEM) } as u16;
-    let has_mail = { ItemIsMail(held_item) } != 0 && { GetMonData2(mon.ptr(), MON_DATA_MAIL) }
+    let held_item = { GetMonData2(mon, MON_DATA_HELD_ITEM) } as u16;
+    let has_mail = { ItemIsMail(held_item) } != 0 && { GetMonData2(mon, MON_DATA_MAIL) }
         != u32::from(MAIL_NONE);
     u8::from(has_mail)
 }
@@ -207,8 +205,8 @@ pub fn GiveMailToMonByItemId(mon: crate::global::Loan<'_, u8>, item_id: u16) -> 
         }
 
         // `&mon->box` is the Pokemon pointer itself; box data starts at byte 0.
-        let species = { GetBoxMonData2(mon.ptr(), MON_DATA_SPECIES) } as u16;
-        let personality = { GetBoxMonData2(mon.ptr(), MON_DATA_PERSONALITY) };
+        let species = { GetBoxMonData2(mon, MON_DATA_SPECIES) } as u16;
+        let personality = { GetBoxMonData2(mon, MON_DATA_PERSONALITY) };
         mail.add(MAIL_SPECIES_OFFSET)
             .cast::<u16>()
             .write(SpeciesToMailSpecies(species, personality));
@@ -247,14 +245,7 @@ pub fn GiveMailToMon(mon: crate::global::Loan<'_, u8>, mail: crate::global::Loan
     }
 
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            core::ptr::copy_nonoverlapping(
-                mail.ptr().cast_const(),
-                (mail_slot(mail_id as usize)).ptr(),
-                MAIL_SIZE,
-            )
-        }
+        (mail_slot(mail_id as usize)).copy_from(mail.rom(), MAIL_SIZE)
     };
     {
         SetMonData(
@@ -282,7 +273,7 @@ pub fn TakeMailFromMon(mon: crate::global::Loan<'_, u8>) {
         return;
     }
 
-    let mail_id = { GetMonData2(mon.ptr(), MON_DATA_MAIL) } as u8;
+    let mail_id = { GetMonData2(mon, MON_DATA_MAIL) } as u8;
     {
         set_mail_item_id(mail_slot(mail_id as usize), ITEM_NONE)
     };
@@ -318,19 +309,12 @@ pub fn TakeMailFromMonAndSave(mon: crate::global::Loan<'_, u8>) -> u8 {
     while i < MAIL_COUNT {
         let destination = { mail_slot(i) };
         if { mail_item_id(destination) } == ITEM_NONE {
-            let source_id = { GetMonData2(mon.ptr(), MON_DATA_MAIL) } as usize;
+            let source_id = { GetMonData2(mon, MON_DATA_MAIL) } as usize;
             {
-                unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    core::ptr::copy_nonoverlapping(
-                        mail_slot(source_id).ptr().cast_const(),
-                        destination.ptr(),
-                        MAIL_SIZE,
-                    )
-                }
+                destination.copy_from(mail_slot(source_id).rom(), MAIL_SIZE)
             };
             // The original re-reads MON_DATA_MAIL here rather than caching it.
-            let source_id = { GetMonData2(mon.ptr(), MON_DATA_MAIL) } as usize;
+            let source_id = { GetMonData2(mon, MON_DATA_MAIL) } as usize;
             {
                 set_mail_item_id(mail_slot(source_id), ITEM_NONE)
             };

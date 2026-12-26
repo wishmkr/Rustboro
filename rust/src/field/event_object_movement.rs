@@ -155,61 +155,37 @@ const MOVE_SPEED_NORMAL: u8 = 0;
 const OBJ_EVENT_PAL_TAG_NONE: u16 = 4607;
 
 static bikeTireTracks_Transitions_0: Table<CArray<CArray<u8, 4>, 4>> =
-    Table((&raw const crate::data::event_object_movement::bikeTireTracks_Transitions_0).cast());
-static gAcroEndWheelieFaceDirectionMovementActions: Table<CArray<u8, 5>> = Table(
-    (&raw const crate::data::event_object_movement::gAcroEndWheelieFaceDirectionMovementActions)
-        .cast(),
-);
-static gAcroEndWheelieMoveDirectionMovementActions: Table<CArray<u8, 5>> = Table(
-    (&raw const crate::data::event_object_movement::gAcroEndWheelieMoveDirectionMovementActions)
-        .cast(),
-);
-static gAcroPopWheelieFaceDirectionMovementActions: Table<CArray<u8, 5>> = Table(
-    (&raw const crate::data::event_object_movement::gAcroPopWheelieFaceDirectionMovementActions)
-        .cast(),
-);
-static gAcroPopWheelieMoveDirectionMovementActions: Table<CArray<u8, 5>> = Table(
-    (&raw const crate::data::event_object_movement::gAcroPopWheelieMoveDirectionMovementActions)
-        .cast(),
-);
-static gAcroWheelieFaceDirectionMovementActions: Table<CArray<u8, 5>> = Table(
-    (&raw const crate::data::event_object_movement::gAcroWheelieFaceDirectionMovementActions)
-        .cast(),
-);
-static gAcroWheelieHopDirectionMovementActions: Table<CArray<u8, 5>> = Table(
-    (&raw const crate::data::event_object_movement::gAcroWheelieHopDirectionMovementActions).cast(),
-);
-static gAcroWheelieHopFaceDirectionMovementActions: Table<CArray<u8, 5>> = Table(
-    (&raw const crate::data::event_object_movement::gAcroWheelieHopFaceDirectionMovementActions)
-        .cast(),
-);
-static gAcroWheelieInPlaceDirectionMovementActions: Table<CArray<u8, 5>> = Table(
-    (&raw const crate::data::event_object_movement::gAcroWheelieInPlaceDirectionMovementActions)
-        .cast(),
-);
-static gAcroWheelieJumpDirectionMovementActions: Table<CArray<u8, 5>> = Table(
-    (&raw const crate::data::event_object_movement::gAcroWheelieJumpDirectionMovementActions)
-        .cast(),
-);
-static gAcroWheelieMoveDirectionMovementActions: Table<CArray<u8, 5>> = Table(
-    (&raw const crate::data::event_object_movement::gAcroWheelieMoveDirectionMovementActions)
-        .cast(),
-);
+    Table::of(&crate::data::event_object_movement::bikeTireTracks_Transitions_0);
+static gAcroEndWheelieFaceDirectionMovementActions: Table<CArray<u8, 5>> =
+    Table::of(&crate::data::event_object_movement::gAcroEndWheelieFaceDirectionMovementActions);
+static gAcroEndWheelieMoveDirectionMovementActions: Table<CArray<u8, 5>> =
+    Table::of(&crate::data::event_object_movement::gAcroEndWheelieMoveDirectionMovementActions);
+static gAcroPopWheelieFaceDirectionMovementActions: Table<CArray<u8, 5>> =
+    Table::of(&crate::data::event_object_movement::gAcroPopWheelieFaceDirectionMovementActions);
+static gAcroPopWheelieMoveDirectionMovementActions: Table<CArray<u8, 5>> =
+    Table::of(&crate::data::event_object_movement::gAcroPopWheelieMoveDirectionMovementActions);
+static gAcroWheelieFaceDirectionMovementActions: Table<CArray<u8, 5>> =
+    Table::of(&crate::data::event_object_movement::gAcroWheelieFaceDirectionMovementActions);
+static gAcroWheelieHopDirectionMovementActions: Table<CArray<u8, 5>> =
+    Table::of(&crate::data::event_object_movement::gAcroWheelieHopDirectionMovementActions);
+static gAcroWheelieHopFaceDirectionMovementActions: Table<CArray<u8, 5>> =
+    Table::of(&crate::data::event_object_movement::gAcroWheelieHopFaceDirectionMovementActions);
+static gAcroWheelieInPlaceDirectionMovementActions: Table<CArray<u8, 5>> =
+    Table::of(&crate::data::event_object_movement::gAcroWheelieInPlaceDirectionMovementActions);
+static gAcroWheelieJumpDirectionMovementActions: Table<CArray<u8, 5>> =
+    Table::of(&crate::data::event_object_movement::gAcroWheelieJumpDirectionMovementActions);
+static gAcroWheelieMoveDirectionMovementActions: Table<CArray<u8, 5>> =
+    Table::of(&crate::data::event_object_movement::gAcroWheelieMoveDirectionMovementActions);
 pub(crate) static gBerryTreeObjectEventGraphicsIdTablePointers: Table<
     CArray<crate::global::Link<u8>, 46>,
-> = Table(
-    (&raw const crate::data::event_object_movement::gBerryTreeObjectEventGraphicsIdTablePointers)
-        .cast(),
-);
+> = Table::of(&crate::data::event_object_movement::gBerryTreeObjectEventGraphicsIdTablePointers);
 pub(crate) static gBerryTreePaletteSlotTablePointers: Table<CArray<crate::global::Link<u8>, 43>> =
-    Table(
-        (&raw const crate::data::event_object_movement::gBerryTreePaletteSlotTablePointers).cast(),
-    );
+    Table::of(&crate::data::event_object_movement::gBerryTreePaletteSlotTablePointers);
 pub(crate) static gBerryTreePicTablePointers: Table<
     CArray<crate::global::Link<SpriteFrameImage>, 43>,
-> = Table((&raw const crate::data::event_object_movement::gBerryTreePicTablePointers).cast());
+> = Table::of(&crate::data::event_object_movement::gBerryTreePicTablePointers);
 static gClockwiseDirections: Table<CArray<u8, 5>> =
-    Table((&raw const crate::data::event_object_movement::gClockwiseDirections).cast());
+    Table::of(&crate::data::event_object_movement::gClockwiseDirections);
 static gCopyPlayerMovementFuncs: Table<
     CArray<
         Option<
@@ -222,500 +198,388 @@ static gCopyPlayerMovementFuncs: Table<
         >,
         11,
     >,
-> = Table((&raw const crate::data::event_object_movement::gCopyPlayerMovementFuncs).cast());
+> = Table::of(&crate::data::event_object_movement::gCopyPlayerMovementFuncs);
 static gCounterclockwiseDirections: Table<CArray<u8, 5>> =
-    Table((&raw const crate::data::event_object_movement::gCounterclockwiseDirections).cast());
+    Table::of(&crate::data::event_object_movement::gCounterclockwiseDirections);
 static gDirectionBlockedMetatileFuncs: Table<CArray<Option<fn(u8) -> u8>, 4>> =
-    Table((&raw const crate::data::event_object_movement::gDirectionBlockedMetatileFuncs).cast());
+    Table::of(&crate::data::event_object_movement::gDirectionBlockedMetatileFuncs);
 static gDownAndLeftDirections: Table<CArray<u8, 2>> =
-    Table((&raw const crate::data::event_object_movement::gDownAndLeftDirections).cast());
+    Table::of(&crate::data::event_object_movement::gDownAndLeftDirections);
 static gDownAndRightDirections: Table<CArray<u8, 2>> =
-    Table((&raw const crate::data::event_object_movement::gDownAndRightDirections).cast());
+    Table::of(&crate::data::event_object_movement::gDownAndRightDirections);
 static gDownLeftAndRightDirections: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::event_object_movement::gDownLeftAndRightDirections).cast());
+    Table::of(&crate::data::event_object_movement::gDownLeftAndRightDirections);
 static gDownLeftRightUpDirections: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::event_object_movement::gDownLeftRightUpDirections).cast());
+    Table::of(&crate::data::event_object_movement::gDownLeftRightUpDirections);
 static gDownLeftUpRightDirections: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::event_object_movement::gDownLeftUpRightDirections).cast());
+    Table::of(&crate::data::event_object_movement::gDownLeftUpRightDirections);
 static gDownRightLeftUpDirections: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::event_object_movement::gDownRightLeftUpDirections).cast());
+    Table::of(&crate::data::event_object_movement::gDownRightLeftUpDirections);
 static gDownRightUpLeftDirections: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::event_object_movement::gDownRightUpLeftDirections).cast());
+    Table::of(&crate::data::event_object_movement::gDownRightUpLeftDirections);
 static gDownUpAndLeftDirections: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::event_object_movement::gDownUpAndLeftDirections).cast());
+    Table::of(&crate::data::event_object_movement::gDownUpAndLeftDirections);
 static gDownUpAndRightDirections: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::event_object_movement::gDownUpAndRightDirections).cast());
+    Table::of(&crate::data::event_object_movement::gDownUpAndRightDirections);
 static gDownUpRightLeftDirections: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::event_object_movement::gDownUpRightLeftDirections).cast());
+    Table::of(&crate::data::event_object_movement::gDownUpRightLeftDirections);
 static gFaceDirectionMovementActions: Table<CArray<u8, 5>> =
-    Table((&raw const crate::data::event_object_movement::gFaceDirectionMovementActions).cast());
+    Table::of(&crate::data::event_object_movement::gFaceDirectionMovementActions);
 pub(crate) static gFieldEffectObjectTemplatePointers: Table<
     CArray<crate::global::Link<SpriteTemplate>, 37>,
-> = Table(
-    (&raw const crate::data::event_object_movement::gFieldEffectObjectTemplatePointers).cast(),
-);
+> = Table::of(&crate::data::event_object_movement::gFieldEffectObjectTemplatePointers);
 static gGetVectorDirectionFuncs: Table<CArray<Option<fn(i16, i16, i16, i16) -> u8>, 11>> =
-    Table((&raw const crate::data::event_object_movement::gGetVectorDirectionFuncs).cast());
-static gInitialMovementTypeFacingDirections: Table<CArray<u8, 81>> = Table(
-    (&raw const crate::data::event_object_movement::gInitialMovementTypeFacingDirections).cast(),
-);
+    Table::of(&crate::data::event_object_movement::gGetVectorDirectionFuncs);
+static gInitialMovementTypeFacingDirections: Table<CArray<u8, 81>> =
+    Table::of(&crate::data::event_object_movement::gInitialMovementTypeFacingDirections);
 static gJump2MovementActions: Table<CArray<u8, 5>> =
-    Table((&raw const crate::data::event_object_movement::gJump2MovementActions).cast());
+    Table::of(&crate::data::event_object_movement::gJump2MovementActions);
 static gJumpInPlaceMovementActions: Table<CArray<u8, 5>> =
-    Table((&raw const crate::data::event_object_movement::gJumpInPlaceMovementActions).cast());
-static gJumpInPlaceTurnAroundMovementActions: Table<CArray<u8, 5>> = Table(
-    (&raw const crate::data::event_object_movement::gJumpInPlaceTurnAroundMovementActions).cast(),
-);
+    Table::of(&crate::data::event_object_movement::gJumpInPlaceMovementActions);
+static gJumpInPlaceTurnAroundMovementActions: Table<CArray<u8, 5>> =
+    Table::of(&crate::data::event_object_movement::gJumpInPlaceTurnAroundMovementActions);
 static gJumpMovementActions: Table<CArray<u8, 5>> =
-    Table((&raw const crate::data::event_object_movement::gJumpMovementActions).cast());
+    Table::of(&crate::data::event_object_movement::gJumpMovementActions);
 static gJumpSpecialMovementActions: Table<CArray<u8, 5>> =
-    Table((&raw const crate::data::event_object_movement::gJumpSpecialMovementActions).cast());
+    Table::of(&crate::data::event_object_movement::gJumpSpecialMovementActions);
 static gLeftAndRightDirections: Table<CArray<u8, 2>> =
-    Table((&raw const crate::data::event_object_movement::gLeftAndRightDirections).cast());
+    Table::of(&crate::data::event_object_movement::gLeftAndRightDirections);
 static gLeftDownRightUpDirections: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::event_object_movement::gLeftDownRightUpDirections).cast());
+    Table::of(&crate::data::event_object_movement::gLeftDownRightUpDirections);
 static gLeftDownUpRightDirections: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::event_object_movement::gLeftDownUpRightDirections).cast());
+    Table::of(&crate::data::event_object_movement::gLeftDownUpRightDirections);
 static gLeftRightDownUpDirections: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::event_object_movement::gLeftRightDownUpDirections).cast());
+    Table::of(&crate::data::event_object_movement::gLeftRightDownUpDirections);
 static gLeftRightUpDownDirections: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::event_object_movement::gLeftRightUpDownDirections).cast());
+    Table::of(&crate::data::event_object_movement::gLeftRightUpDownDirections);
 static gLeftUpDownRightDirections: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::event_object_movement::gLeftUpDownRightDirections).cast());
+    Table::of(&crate::data::event_object_movement::gLeftUpDownRightDirections);
 static gLeftUpRightDownDirections: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::event_object_movement::gLeftUpRightDownDirections).cast());
+    Table::of(&crate::data::event_object_movement::gLeftUpRightDownDirections);
 pub(crate) static gMauvilleOldManGraphicsInfoPointers: Table<
     CArray<crate::global::Link<ObjectEventGraphicsInfo>, 7>,
-> = Table(
-    (&raw const crate::data::event_object_movement::gMauvilleOldManGraphicsInfoPointers).cast(),
-);
+> = Table::of(&crate::data::event_object_movement::gMauvilleOldManGraphicsInfoPointers);
 static gMovementActionFuncs: Table<
-    CArray<*mut Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 158>,
-> = Table((&raw const crate::data::event_object_movement::gMovementActionFuncs).cast());
+    CArray<
+        crate::global::Link<
+            Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>,
+        >,
+        158,
+    >,
+> = Table::of(&crate::data::event_object_movement::gMovementActionFuncs);
 static gMovementTypeFuncs_BerryTreeGrowth: Table<
     CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 5>,
-> = Table(
-    (&raw const crate::data::event_object_movement::gMovementTypeFuncs_BerryTreeGrowth).cast(),
-);
+> = Table::of(&crate::data::event_object_movement::gMovementTypeFuncs_BerryTreeGrowth);
 static gMovementTypeFuncs_Buried: Table<
     CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 1>,
-> = Table((&raw const crate::data::event_object_movement::gMovementTypeFuncs_Buried).cast());
+> = Table::of(&crate::data::event_object_movement::gMovementTypeFuncs_Buried);
 static gMovementTypeFuncs_CopyPlayer: Table<
     CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 3>,
-> = Table((&raw const crate::data::event_object_movement::gMovementTypeFuncs_CopyPlayer).cast());
+> = Table::of(&crate::data::event_object_movement::gMovementTypeFuncs_CopyPlayer);
 static gMovementTypeFuncs_CopyPlayerInGrass: Table<
     CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 3>,
-> = Table(
-    (&raw const crate::data::event_object_movement::gMovementTypeFuncs_CopyPlayerInGrass).cast(),
-);
+> = Table::of(&crate::data::event_object_movement::gMovementTypeFuncs_CopyPlayerInGrass);
 static gMovementTypeFuncs_FaceDirection: Table<
     CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 3>,
-> = Table((&raw const crate::data::event_object_movement::gMovementTypeFuncs_FaceDirection).cast());
+> = Table::of(&crate::data::event_object_movement::gMovementTypeFuncs_FaceDirection);
 static gMovementTypeFuncs_FaceDownAndLeft: Table<
     CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 5>,
-> = Table(
-    (&raw const crate::data::event_object_movement::gMovementTypeFuncs_FaceDownAndLeft).cast(),
-);
+> = Table::of(&crate::data::event_object_movement::gMovementTypeFuncs_FaceDownAndLeft);
 static gMovementTypeFuncs_FaceDownAndRight: Table<
     CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 5>,
-> = Table(
-    (&raw const crate::data::event_object_movement::gMovementTypeFuncs_FaceDownAndRight).cast(),
-);
+> = Table::of(&crate::data::event_object_movement::gMovementTypeFuncs_FaceDownAndRight);
 static gMovementTypeFuncs_FaceDownAndUp: Table<
     CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 5>,
-> = Table((&raw const crate::data::event_object_movement::gMovementTypeFuncs_FaceDownAndUp).cast());
+> = Table::of(&crate::data::event_object_movement::gMovementTypeFuncs_FaceDownAndUp);
 static gMovementTypeFuncs_FaceDownLeftAndRight: Table<
     CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 5>,
-> = Table(
-    (&raw const crate::data::event_object_movement::gMovementTypeFuncs_FaceDownLeftAndRight).cast(),
-);
+> = Table::of(&crate::data::event_object_movement::gMovementTypeFuncs_FaceDownLeftAndRight);
 static gMovementTypeFuncs_FaceDownUpAndLeft: Table<
     CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 5>,
-> = Table(
-    (&raw const crate::data::event_object_movement::gMovementTypeFuncs_FaceDownUpAndLeft).cast(),
-);
+> = Table::of(&crate::data::event_object_movement::gMovementTypeFuncs_FaceDownUpAndLeft);
 static gMovementTypeFuncs_FaceDownUpAndRight: Table<
     CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 5>,
-> = Table(
-    (&raw const crate::data::event_object_movement::gMovementTypeFuncs_FaceDownUpAndRight).cast(),
-);
+> = Table::of(&crate::data::event_object_movement::gMovementTypeFuncs_FaceDownUpAndRight);
 static gMovementTypeFuncs_FaceLeftAndRight: Table<
     CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 5>,
-> = Table(
-    (&raw const crate::data::event_object_movement::gMovementTypeFuncs_FaceLeftAndRight).cast(),
-);
+> = Table::of(&crate::data::event_object_movement::gMovementTypeFuncs_FaceLeftAndRight);
 static gMovementTypeFuncs_FaceUpAndLeft: Table<
     CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 5>,
-> = Table((&raw const crate::data::event_object_movement::gMovementTypeFuncs_FaceUpAndLeft).cast());
+> = Table::of(&crate::data::event_object_movement::gMovementTypeFuncs_FaceUpAndLeft);
 static gMovementTypeFuncs_FaceUpAndRight: Table<
     CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 5>,
-> = Table(
-    (&raw const crate::data::event_object_movement::gMovementTypeFuncs_FaceUpAndRight).cast(),
-);
+> = Table::of(&crate::data::event_object_movement::gMovementTypeFuncs_FaceUpAndRight);
 static gMovementTypeFuncs_FaceUpLeftAndRight: Table<
     CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 5>,
-> = Table(
-    (&raw const crate::data::event_object_movement::gMovementTypeFuncs_FaceUpLeftAndRight).cast(),
-);
+> = Table::of(&crate::data::event_object_movement::gMovementTypeFuncs_FaceUpLeftAndRight);
 static gMovementTypeFuncs_Invisible: Table<
     CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 3>,
-> = Table((&raw const crate::data::event_object_movement::gMovementTypeFuncs_Invisible).cast());
+> = Table::of(&crate::data::event_object_movement::gMovementTypeFuncs_Invisible);
 static gMovementTypeFuncs_JogInPlace: Table<
     CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 2>,
-> = Table((&raw const crate::data::event_object_movement::gMovementTypeFuncs_JogInPlace).cast());
+> = Table::of(&crate::data::event_object_movement::gMovementTypeFuncs_JogInPlace);
 static gMovementTypeFuncs_LookAround: Table<
     CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 5>,
-> = Table((&raw const crate::data::event_object_movement::gMovementTypeFuncs_LookAround).cast());
+> = Table::of(&crate::data::event_object_movement::gMovementTypeFuncs_LookAround);
 static gMovementTypeFuncs_RotateClockwise: Table<
     CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 4>,
-> = Table(
-    (&raw const crate::data::event_object_movement::gMovementTypeFuncs_RotateClockwise).cast(),
-);
+> = Table::of(&crate::data::event_object_movement::gMovementTypeFuncs_RotateClockwise);
 static gMovementTypeFuncs_RotateCounterclockwise: Table<
     CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 4>,
-> = Table(
-    (&raw const crate::data::event_object_movement::gMovementTypeFuncs_RotateCounterclockwise)
-        .cast(),
-);
+> = Table::of(&crate::data::event_object_movement::gMovementTypeFuncs_RotateCounterclockwise);
 static gMovementTypeFuncs_RunInPlace: Table<
     CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 2>,
-> = Table((&raw const crate::data::event_object_movement::gMovementTypeFuncs_RunInPlace).cast());
+> = Table::of(&crate::data::event_object_movement::gMovementTypeFuncs_RunInPlace);
 static gMovementTypeFuncs_WalkBackAndForth: Table<
     CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 4>,
-> = Table(
-    (&raw const crate::data::event_object_movement::gMovementTypeFuncs_WalkBackAndForth).cast(),
-);
+> = Table::of(&crate::data::event_object_movement::gMovementTypeFuncs_WalkBackAndForth);
 static gMovementTypeFuncs_WalkInPlace: Table<
     CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 2>,
-> = Table((&raw const crate::data::event_object_movement::gMovementTypeFuncs_WalkInPlace).cast());
+> = Table::of(&crate::data::event_object_movement::gMovementTypeFuncs_WalkInPlace);
 static gMovementTypeFuncs_WalkSequenceDownLeftRightUp: Table<
     CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 3>,
-> = Table(
-    (&raw const crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceDownLeftRightUp)
-        .cast(),
-);
+> = Table::of(&crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceDownLeftRightUp);
 static gMovementTypeFuncs_WalkSequenceDownLeftUpRight: Table<
     CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 3>,
-> = Table(
-    (&raw const crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceDownLeftUpRight)
-        .cast(),
-);
+> = Table::of(&crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceDownLeftUpRight);
 static gMovementTypeFuncs_WalkSequenceDownRightLeftUp: Table<
     CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 3>,
-> = Table(
-    (&raw const crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceDownRightLeftUp)
-        .cast(),
-);
+> = Table::of(&crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceDownRightLeftUp);
 static gMovementTypeFuncs_WalkSequenceDownRightUpLeft: Table<
     CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 3>,
-> = Table(
-    (&raw const crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceDownRightUpLeft)
-        .cast(),
-);
+> = Table::of(&crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceDownRightUpLeft);
 static gMovementTypeFuncs_WalkSequenceDownUpLeftRight: Table<
     CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 3>,
-> = Table(
-    (&raw const crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceDownUpLeftRight)
-        .cast(),
-);
+> = Table::of(&crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceDownUpLeftRight);
 static gMovementTypeFuncs_WalkSequenceDownUpRightLeft: Table<
     CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 3>,
-> = Table(
-    (&raw const crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceDownUpRightLeft)
-        .cast(),
-);
+> = Table::of(&crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceDownUpRightLeft);
 static gMovementTypeFuncs_WalkSequenceLeftDownRightUp: Table<
     CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 3>,
-> = Table(
-    (&raw const crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceLeftDownRightUp)
-        .cast(),
-);
+> = Table::of(&crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceLeftDownRightUp);
 static gMovementTypeFuncs_WalkSequenceLeftDownUpRight: Table<
     CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 3>,
-> = Table(
-    (&raw const crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceLeftDownUpRight)
-        .cast(),
-);
+> = Table::of(&crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceLeftDownUpRight);
 static gMovementTypeFuncs_WalkSequenceLeftRightDownUp: Table<
     CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 3>,
-> = Table(
-    (&raw const crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceLeftRightDownUp)
-        .cast(),
-);
+> = Table::of(&crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceLeftRightDownUp);
 static gMovementTypeFuncs_WalkSequenceLeftRightUpDown: Table<
     CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 3>,
-> = Table(
-    (&raw const crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceLeftRightUpDown)
-        .cast(),
-);
+> = Table::of(&crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceLeftRightUpDown);
 static gMovementTypeFuncs_WalkSequenceLeftUpDownRight: Table<
     CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 3>,
-> = Table(
-    (&raw const crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceLeftUpDownRight)
-        .cast(),
-);
+> = Table::of(&crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceLeftUpDownRight);
 static gMovementTypeFuncs_WalkSequenceLeftUpRightDown: Table<
     CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 3>,
-> = Table(
-    (&raw const crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceLeftUpRightDown)
-        .cast(),
-);
+> = Table::of(&crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceLeftUpRightDown);
 static gMovementTypeFuncs_WalkSequenceRightDownLeftUp: Table<
     CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 3>,
-> = Table(
-    (&raw const crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceRightDownLeftUp)
-        .cast(),
-);
+> = Table::of(&crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceRightDownLeftUp);
 static gMovementTypeFuncs_WalkSequenceRightDownUpLeft: Table<
     CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 3>,
-> = Table(
-    (&raw const crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceRightDownUpLeft)
-        .cast(),
-);
+> = Table::of(&crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceRightDownUpLeft);
 static gMovementTypeFuncs_WalkSequenceRightLeftDownUp: Table<
     CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 3>,
-> = Table(
-    (&raw const crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceRightLeftDownUp)
-        .cast(),
-);
+> = Table::of(&crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceRightLeftDownUp);
 static gMovementTypeFuncs_WalkSequenceRightLeftUpDown: Table<
     CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 3>,
-> = Table(
-    (&raw const crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceRightLeftUpDown)
-        .cast(),
-);
+> = Table::of(&crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceRightLeftUpDown);
 static gMovementTypeFuncs_WalkSequenceRightUpDownLeft: Table<
     CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 3>,
-> = Table(
-    (&raw const crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceRightUpDownLeft)
-        .cast(),
-);
+> = Table::of(&crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceRightUpDownLeft);
 static gMovementTypeFuncs_WalkSequenceRightUpLeftDown: Table<
     CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 3>,
-> = Table(
-    (&raw const crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceRightUpLeftDown)
-        .cast(),
-);
+> = Table::of(&crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceRightUpLeftDown);
 static gMovementTypeFuncs_WalkSequenceUpDownLeftRight: Table<
     CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 3>,
-> = Table(
-    (&raw const crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceUpDownLeftRight)
-        .cast(),
-);
+> = Table::of(&crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceUpDownLeftRight);
 static gMovementTypeFuncs_WalkSequenceUpDownRightLeft: Table<
     CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 3>,
-> = Table(
-    (&raw const crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceUpDownRightLeft)
-        .cast(),
-);
+> = Table::of(&crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceUpDownRightLeft);
 static gMovementTypeFuncs_WalkSequenceUpLeftDownRight: Table<
     CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 3>,
-> = Table(
-    (&raw const crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceUpLeftDownRight)
-        .cast(),
-);
+> = Table::of(&crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceUpLeftDownRight);
 static gMovementTypeFuncs_WalkSequenceUpLeftRightDown: Table<
     CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 3>,
-> = Table(
-    (&raw const crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceUpLeftRightDown)
-        .cast(),
-);
+> = Table::of(&crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceUpLeftRightDown);
 static gMovementTypeFuncs_WalkSequenceUpRightDownLeft: Table<
     CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 3>,
-> = Table(
-    (&raw const crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceUpRightDownLeft)
-        .cast(),
-);
+> = Table::of(&crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceUpRightDownLeft);
 static gMovementTypeFuncs_WalkSequenceUpRightLeftDown: Table<
     CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 3>,
-> = Table(
-    (&raw const crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceUpRightLeftDown)
-        .cast(),
-);
+> = Table::of(&crate::data::event_object_movement::gMovementTypeFuncs_WalkSequenceUpRightLeftDown);
 static gMovementTypeFuncs_WalkSlowlyInPlace: Table<
     CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 2>,
-> = Table(
-    (&raw const crate::data::event_object_movement::gMovementTypeFuncs_WalkSlowlyInPlace).cast(),
-);
+> = Table::of(&crate::data::event_object_movement::gMovementTypeFuncs_WalkSlowlyInPlace);
 static gMovementTypeFuncs_WanderAround: Table<
     CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 7>,
-> = Table((&raw const crate::data::event_object_movement::gMovementTypeFuncs_WanderAround).cast());
+> = Table::of(&crate::data::event_object_movement::gMovementTypeFuncs_WanderAround);
 static gMovementTypeFuncs_WanderLeftAndRight: Table<
     CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 7>,
-> = Table(
-    (&raw const crate::data::event_object_movement::gMovementTypeFuncs_WanderLeftAndRight).cast(),
-);
+> = Table::of(&crate::data::event_object_movement::gMovementTypeFuncs_WanderLeftAndRight);
 static gMovementTypeFuncs_WanderUpAndDown: Table<
     CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>, 7>,
-> = Table(
-    (&raw const crate::data::event_object_movement::gMovementTypeFuncs_WanderUpAndDown).cast(),
-);
+> = Table::of(&crate::data::event_object_movement::gMovementTypeFuncs_WanderUpAndDown);
 pub(crate) static gObjectEventGraphicsInfoPointers: Table<
     CArray<crate::global::Link<ObjectEventGraphicsInfo>, 239>,
-> = Table((&raw const crate::data::event_object_movement::gObjectEventGraphicsInfoPointers).cast());
-static gOppositeDirectionBlockedMetatileFuncs: Table<CArray<Option<fn(u8) -> u8>, 4>> = Table(
-    (&raw const crate::data::event_object_movement::gOppositeDirectionBlockedMetatileFuncs).cast(),
-);
+> = Table::of(&crate::data::event_object_movement::gObjectEventGraphicsInfoPointers);
+static gOppositeDirectionBlockedMetatileFuncs: Table<CArray<Option<fn(u8) -> u8>, 4>> =
+    Table::of(&crate::data::event_object_movement::gOppositeDirectionBlockedMetatileFuncs);
 static gPlayerRunMovementActions: Table<CArray<u8, 5>> =
-    Table((&raw const crate::data::event_object_movement::gPlayerRunMovementActions).cast());
+    Table::of(&crate::data::event_object_movement::gPlayerRunMovementActions);
 static gReflectionEffectPaletteMap: Table<CArray<u8, 16>> =
-    Table((&raw const crate::data::event_object_movement::gReflectionEffectPaletteMap).cast());
+    Table::of(&crate::data::event_object_movement::gReflectionEffectPaletteMap);
 static gRideWaterCurrentMovementActions: Table<CArray<u8, 5>> =
-    Table((&raw const crate::data::event_object_movement::gRideWaterCurrentMovementActions).cast());
+    Table::of(&crate::data::event_object_movement::gRideWaterCurrentMovementActions);
 static gRightDownLeftUpDirections: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::event_object_movement::gRightDownLeftUpDirections).cast());
+    Table::of(&crate::data::event_object_movement::gRightDownLeftUpDirections);
 static gRightDownUpLeftDirections: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::event_object_movement::gRightDownUpLeftDirections).cast());
+    Table::of(&crate::data::event_object_movement::gRightDownUpLeftDirections);
 static gRightLeftDownUpDirections: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::event_object_movement::gRightLeftDownUpDirections).cast());
+    Table::of(&crate::data::event_object_movement::gRightLeftDownUpDirections);
 static gRightLeftUpDownDirections: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::event_object_movement::gRightLeftUpDownDirections).cast());
+    Table::of(&crate::data::event_object_movement::gRightLeftUpDownDirections);
 static gRightUpDownLeftDirections: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::event_object_movement::gRightUpDownLeftDirections).cast());
+    Table::of(&crate::data::event_object_movement::gRightUpDownLeftDirections);
 static gRightUpLeftDownDirections: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::event_object_movement::gRightUpLeftDownDirections).cast());
+    Table::of(&crate::data::event_object_movement::gRightUpLeftDownDirections);
 static gSlideMovementActions: Table<CArray<u8, 5>> =
-    Table((&raw const crate::data::event_object_movement::gSlideMovementActions).cast());
+    Table::of(&crate::data::event_object_movement::gSlideMovementActions);
 static gStandardDirections: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::event_object_movement::gStandardDirections).cast());
-static gTrainerFacingDirectionMovementTypes: Table<CArray<u8, 9>> = Table(
-    (&raw const crate::data::event_object_movement::gTrainerFacingDirectionMovementTypes).cast(),
-);
+    Table::of(&crate::data::event_object_movement::gStandardDirections);
+static gTrainerFacingDirectionMovementTypes: Table<CArray<u8, 9>> =
+    Table::of(&crate::data::event_object_movement::gTrainerFacingDirectionMovementTypes);
 static gUpAndDownDirections: Table<CArray<u8, 2>> =
-    Table((&raw const crate::data::event_object_movement::gUpAndDownDirections).cast());
+    Table::of(&crate::data::event_object_movement::gUpAndDownDirections);
 static gUpAndLeftDirections: Table<CArray<u8, 2>> =
-    Table((&raw const crate::data::event_object_movement::gUpAndLeftDirections).cast());
+    Table::of(&crate::data::event_object_movement::gUpAndLeftDirections);
 static gUpAndRightDirections: Table<CArray<u8, 2>> =
-    Table((&raw const crate::data::event_object_movement::gUpAndRightDirections).cast());
+    Table::of(&crate::data::event_object_movement::gUpAndRightDirections);
 static gUpDownLeftRightDirections: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::event_object_movement::gUpDownLeftRightDirections).cast());
+    Table::of(&crate::data::event_object_movement::gUpDownLeftRightDirections);
 static gUpDownRightLeftDirections: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::event_object_movement::gUpDownRightLeftDirections).cast());
+    Table::of(&crate::data::event_object_movement::gUpDownRightLeftDirections);
 static gUpLeftAndRightDirections: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::event_object_movement::gUpLeftAndRightDirections).cast());
+    Table::of(&crate::data::event_object_movement::gUpLeftAndRightDirections);
 static gUpLeftDownRightDirections: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::event_object_movement::gUpLeftDownRightDirections).cast());
+    Table::of(&crate::data::event_object_movement::gUpLeftDownRightDirections);
 static gUpLeftRightDownDirections: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::event_object_movement::gUpLeftRightDownDirections).cast());
+    Table::of(&crate::data::event_object_movement::gUpLeftRightDownDirections);
 static gUpRightDownLeftDirections: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::event_object_movement::gUpRightDownLeftDirections).cast());
+    Table::of(&crate::data::event_object_movement::gUpRightDownLeftDirections);
 static gUpRightLeftDownDirections: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::event_object_movement::gUpRightLeftDownDirections).cast());
+    Table::of(&crate::data::event_object_movement::gUpRightLeftDownDirections);
 static gWalkFastMovementActions: Table<CArray<u8, 5>> =
-    Table((&raw const crate::data::event_object_movement::gWalkFastMovementActions).cast());
+    Table::of(&crate::data::event_object_movement::gWalkFastMovementActions);
 static gWalkFasterMovementActions: Table<CArray<u8, 5>> =
-    Table((&raw const crate::data::event_object_movement::gWalkFasterMovementActions).cast());
+    Table::of(&crate::data::event_object_movement::gWalkFasterMovementActions);
 static gWalkInPlaceFastMovementActions: Table<CArray<u8, 5>> =
-    Table((&raw const crate::data::event_object_movement::gWalkInPlaceFastMovementActions).cast());
-static gWalkInPlaceFasterMovementActions: Table<CArray<u8, 5>> = Table(
-    (&raw const crate::data::event_object_movement::gWalkInPlaceFasterMovementActions).cast(),
-);
-static gWalkInPlaceNormalMovementActions: Table<CArray<u8, 5>> = Table(
-    (&raw const crate::data::event_object_movement::gWalkInPlaceNormalMovementActions).cast(),
-);
+    Table::of(&crate::data::event_object_movement::gWalkInPlaceFastMovementActions);
+static gWalkInPlaceFasterMovementActions: Table<CArray<u8, 5>> =
+    Table::of(&crate::data::event_object_movement::gWalkInPlaceFasterMovementActions);
+static gWalkInPlaceNormalMovementActions: Table<CArray<u8, 5>> =
+    Table::of(&crate::data::event_object_movement::gWalkInPlaceNormalMovementActions);
 static gWalkInPlaceSlowMovementActions: Table<CArray<u8, 5>> =
-    Table((&raw const crate::data::event_object_movement::gWalkInPlaceSlowMovementActions).cast());
+    Table::of(&crate::data::event_object_movement::gWalkInPlaceSlowMovementActions);
 static gWalkNormalMovementActions: Table<CArray<u8, 5>> =
-    Table((&raw const crate::data::event_object_movement::gWalkNormalMovementActions).cast());
+    Table::of(&crate::data::event_object_movement::gWalkNormalMovementActions);
 static gWalkSlowMovementActions: Table<CArray<u8, 5>> =
-    Table((&raw const crate::data::event_object_movement::gWalkSlowMovementActions).cast());
+    Table::of(&crate::data::event_object_movement::gWalkSlowMovementActions);
 static jumpLandingFlags_2: Table<CArray<u32, 6>> =
-    Table((&raw const crate::data::event_object_movement::jumpLandingFlags_2).cast());
+    Table::of(&crate::data::event_object_movement::jumpLandingFlags_2);
 static ledgeBehaviorFuncs_1: Table<CArray<Option<fn(u8) -> u8>, 4>> =
-    Table((&raw const crate::data::event_object_movement::ledgeBehaviorFuncs_1).cast());
+    Table::of(&crate::data::event_object_movement::ledgeBehaviorFuncs_1);
 static metatileFuncs_3: Table<CArray<Option<fn(u8) -> u8>, 6>> =
-    Table((&raw const crate::data::event_object_movement::metatileFuncs_3).cast());
+    Table::of(&crate::data::event_object_movement::metatileFuncs_3);
 static sAcroEndWheelieDirectionAnimNums: Table<CArray<u8, 9>> =
-    Table((&raw const crate::data::event_object_movement::sAcroEndWheelieDirectionAnimNums).cast());
-static sAcroUnusedActionDirectionAnimNums: Table<CArray<u8, 9>> = Table(
-    (&raw const crate::data::event_object_movement::sAcroUnusedActionDirectionAnimNums).cast(),
-);
+    Table::of(&crate::data::event_object_movement::sAcroEndWheelieDirectionAnimNums);
+static sAcroUnusedActionDirectionAnimNums: Table<CArray<u8, 9>> =
+    Table::of(&crate::data::event_object_movement::sAcroUnusedActionDirectionAnimNums);
 static sAcroUnusedDirectionAnimNums: Table<CArray<u8, 9>> =
-    Table((&raw const crate::data::event_object_movement::sAcroUnusedDirectionAnimNums).cast());
+    Table::of(&crate::data::event_object_movement::sAcroUnusedDirectionAnimNums);
 static sAcroWheelieDirectionAnimNums: Table<CArray<u8, 9>> =
-    Table((&raw const crate::data::event_object_movement::sAcroWheelieDirectionAnimNums).cast());
-static sAcroWheeliePedalDirectionAnimNums: Table<CArray<u8, 9>> = Table(
-    (&raw const crate::data::event_object_movement::sAcroWheeliePedalDirectionAnimNums).cast(),
-);
+    Table::of(&crate::data::event_object_movement::sAcroWheelieDirectionAnimNums);
+static sAcroWheeliePedalDirectionAnimNums: Table<CArray<u8, 9>> =
+    Table::of(&crate::data::event_object_movement::sAcroWheeliePedalDirectionAnimNums);
 static sCameraObjectFuncs: Table<CArray<Option<fn(crate::global::Ref<Sprite>)>, 3>> =
-    Table((&raw const crate::data::event_object_movement::sCameraObjectFuncs).cast());
+    Table::of(&crate::data::event_object_movement::sCameraObjectFuncs);
 static sCameraSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::event_object_movement::sCameraSpriteTemplate).cast());
+    Table::of(&crate::data::event_object_movement::sCameraSpriteTemplate);
 static sDirectionAnimFuncsBySpeed: Table<CArray<Option<fn(u8) -> u8>, 5>> =
-    Table((&raw const crate::data::event_object_movement::sDirectionAnimFuncsBySpeed).cast());
+    Table::of(&crate::data::event_object_movement::sDirectionAnimFuncsBySpeed);
 static sDirectionToVectors: Table<CArray<Coords16, 9>> =
-    Table((&raw const crate::data::event_object_movement::sDirectionToVectors).cast());
+    Table::of(&crate::data::event_object_movement::sDirectionToVectors);
 static sElevationToPriority: Table<CArray<u8, 16>> =
-    Table((&raw const crate::data::event_object_movement::sElevationToPriority).cast());
+    Table::of(&crate::data::event_object_movement::sElevationToPriority);
 static sElevationToSubpriority: Table<CArray<u8, 16>> =
-    Table((&raw const crate::data::event_object_movement::sElevationToSubpriority).cast());
+    Table::of(&crate::data::event_object_movement::sElevationToSubpriority);
 static sElevationToSubspriteTableNum: Table<CArray<u8, 16>> =
-    Table((&raw const crate::data::event_object_movement::sElevationToSubspriteTableNum).cast());
+    Table::of(&crate::data::event_object_movement::sElevationToSubspriteTableNum);
 static sFaceDirectionAnimNums: Table<CArray<u8, 9>> =
-    Table((&raw const crate::data::event_object_movement::sFaceDirectionAnimNums).cast());
+    Table::of(&crate::data::event_object_movement::sFaceDirectionAnimNums);
 static sFigure8XOffsets: Table<CArray<i8, 72>> =
-    Table((&raw const crate::data::event_object_movement::sFigure8XOffsets).cast());
+    Table::of(&crate::data::event_object_movement::sFigure8XOffsets);
 static sFigure8YOffsets: Table<CArray<i8, 72>> =
-    Table((&raw const crate::data::event_object_movement::sFigure8YOffsets).cast());
+    Table::of(&crate::data::event_object_movement::sFigure8YOffsets);
 static sFishingBiteDirectionAnimNums: Table<CArray<u8, 9>> =
-    Table((&raw const crate::data::event_object_movement::sFishingBiteDirectionAnimNums).cast());
+    Table::of(&crate::data::event_object_movement::sFishingBiteDirectionAnimNums);
 static sFishingDirectionAnimNums: Table<CArray<u8, 9>> =
-    Table((&raw const crate::data::event_object_movement::sFishingDirectionAnimNums).cast());
+    Table::of(&crate::data::event_object_movement::sFishingDirectionAnimNums);
 static sFishingNoCatchDirectionAnimNums: Table<CArray<u8, 9>> =
-    Table((&raw const crate::data::event_object_movement::sFishingNoCatchDirectionAnimNums).cast());
+    Table::of(&crate::data::event_object_movement::sFishingNoCatchDirectionAnimNums);
 static sGroundEffectFuncs: Table<
     CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>)>, 20>,
-> = Table((&raw const crate::data::event_object_movement::sGroundEffectFuncs).cast());
+> = Table::of(&crate::data::event_object_movement::sGroundEffectFuncs);
 static sGroundEffectTracksFuncs: Table<
     CArray<Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>, u8)>, 3>,
-> = Table((&raw const crate::data::event_object_movement::sGroundEffectTracksFuncs).cast());
+> = Table::of(&crate::data::event_object_movement::sGroundEffectTracksFuncs);
 static sJumpDisplacements: Table<CArray<i16, 3>> =
-    Table((&raw const crate::data::event_object_movement::sJumpDisplacements).cast());
+    Table::of(&crate::data::event_object_movement::sJumpDisplacements);
 static sJumpInitDisplacements: Table<CArray<i16, 3>> =
-    Table((&raw const crate::data::event_object_movement::sJumpInitDisplacements).cast());
+    Table::of(&crate::data::event_object_movement::sJumpInitDisplacements);
 static sJumpSpecialDirectionAnimNums: Table<CArray<u8, 9>> =
-    Table((&raw const crate::data::event_object_movement::sJumpSpecialDirectionAnimNums).cast());
+    Table::of(&crate::data::event_object_movement::sJumpSpecialDirectionAnimNums);
 static sJumpYTable: Table<CArray<crate::global::Link<i8>, 3>> =
-    Table((&raw const crate::data::event_object_movement::sJumpYTable).cast());
+    Table::of(&crate::data::event_object_movement::sJumpYTable);
 static sMoveDirectionAnimNums: Table<CArray<u8, 9>> =
-    Table((&raw const crate::data::event_object_movement::sMoveDirectionAnimNums).cast());
+    Table::of(&crate::data::event_object_movement::sMoveDirectionAnimNums);
 static sMoveDirectionFastAnimNums: Table<CArray<u8, 9>> =
-    Table((&raw const crate::data::event_object_movement::sMoveDirectionFastAnimNums).cast());
+    Table::of(&crate::data::event_object_movement::sMoveDirectionFastAnimNums);
 static sMoveDirectionFasterAnimNums: Table<CArray<u8, 9>> =
-    Table((&raw const crate::data::event_object_movement::sMoveDirectionFasterAnimNums).cast());
+    Table::of(&crate::data::event_object_movement::sMoveDirectionFasterAnimNums);
 static sMoveDirectionFastestAnimNums: Table<CArray<u8, 9>> =
-    Table((&raw const crate::data::event_object_movement::sMoveDirectionFastestAnimNums).cast());
+    Table::of(&crate::data::event_object_movement::sMoveDirectionFastestAnimNums);
 static sMovementDelaysMedium: Table<CArray<i16, 4>> =
-    Table((&raw const crate::data::event_object_movement::sMovementDelaysMedium).cast());
+    Table::of(&crate::data::event_object_movement::sMovementDelaysMedium);
 static sMovementDelaysShort: Table<CArray<i16, 4>> =
-    Table((&raw const crate::data::event_object_movement::sMovementDelaysShort).cast());
+    Table::of(&crate::data::event_object_movement::sMovementDelaysShort);
 static sMovementTypeCallbacks: Table<CArray<Option<fn(crate::global::Ref<Sprite>)>, 81>> =
-    Table((&raw const crate::data::event_object_movement::sMovementTypeCallbacks).cast());
+    Table::of(&crate::data::event_object_movement::sMovementTypeCallbacks);
 static sMovementTypeHasRange: Table<CArray<u8, 81>> =
-    Table((&raw const crate::data::event_object_movement::sMovementTypeHasRange).cast());
-static sNpcStepFuncTables: Table<CArray<*mut Option<fn(crate::global::Ref<Sprite>, u8)>, 5>> =
-    Table((&raw const crate::data::event_object_movement::sNpcStepFuncTables).cast());
+    Table::of(&crate::data::event_object_movement::sMovementTypeHasRange);
+static sNpcStepFuncTables: Table<
+    CArray<crate::global::Link<Option<fn(crate::global::Ref<Sprite>, u8)>>, 5>,
+> = Table::of(&crate::data::event_object_movement::sNpcStepFuncTables);
 static sObjectEventSpritePalettes: Table<CArray<SpritePalette, 36>> =
-    Table((&raw const crate::data::event_object_movement::sObjectEventSpritePalettes).cast());
+    Table::of(&crate::data::event_object_movement::sObjectEventSpritePalettes);
 static sObjectPaletteTagSets: Table<CArray<crate::global::Link<u16>, 4>> =
-    Table((&raw const crate::data::event_object_movement::sObjectPaletteTagSets).cast());
+    Table::of(&crate::data::event_object_movement::sObjectPaletteTagSets);
 static sOppositeDirections: Table<CArray<u8, 8>> =
-    Table((&raw const crate::data::event_object_movement::sOppositeDirections).cast());
+    Table::of(&crate::data::event_object_movement::sOppositeDirections);
 static sPlayerDirectionToCopyDirection: Table<CArray<CArray<u8, 4>, 4>> =
-    Table((&raw const crate::data::event_object_movement::sPlayerDirectionToCopyDirection).cast());
+    Table::of(&crate::data::event_object_movement::sPlayerDirectionToCopyDirection);
 static sPlayerDirectionsForCopy: Table<CArray<CArray<u8, 4>, 4>> =
-    Table((&raw const crate::data::event_object_movement::sPlayerDirectionsForCopy).cast());
+    Table::of(&crate::data::event_object_movement::sPlayerDirectionsForCopy);
 static sPlayerReflectionPaletteSets: Table<CArray<PairedPalettes, 4>> =
-    Table((&raw const crate::data::event_object_movement::sPlayerReflectionPaletteSets).cast());
+    Table::of(&crate::data::event_object_movement::sPlayerReflectionPaletteSets);
 static sRunningDirectionAnimNums: Table<CArray<u8, 9>> =
-    Table((&raw const crate::data::event_object_movement::sRunningDirectionAnimNums).cast());
-static sSpecialObjectReflectionPaletteSets: Table<CArray<PairedPalettes, 14>> = Table(
-    (&raw const crate::data::event_object_movement::sSpecialObjectReflectionPaletteSets).cast(),
-);
+    Table::of(&crate::data::event_object_movement::sRunningDirectionAnimNums);
+static sSpecialObjectReflectionPaletteSets: Table<CArray<PairedPalettes, 14>> =
+    Table::of(&crate::data::event_object_movement::sSpecialObjectReflectionPaletteSets);
 static sStepAnimTables: Table<CArray<StepAnimTable, 8>> =
-    Table((&raw const crate::data::event_object_movement::sStepAnimTables).cast());
+    Table::of(&crate::data::event_object_movement::sStepAnimTables);
 static sStepTimes: Table<CArray<i16, 5>> =
-    Table((&raw const crate::data::event_object_movement::sStepTimes).cast());
+    Table::of(&crate::data::event_object_movement::sStepTimes);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sCurrentReflectionType: crate::global::Global<u8> = crate::global::Global::new(0);
@@ -995,17 +859,23 @@ pub fn RemoveObjectEventByLocalIdAndMap(localId: u8, mapNum: u8, mapGroup: u8) {
         RemoveObjectEvent(crate::gl!(&gObjectEvents[objectEventId]));
     }
 }
+/// Holds the size of a sprite's picture while a sprite is made or destroyed:
+/// only `size` is read, and the sprite can keep the address.
+#[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
+static SIZE_ONLY_IMAGE: crate::global::Global<SpriteFrameImage> =
+    crate::global::Global::new(SpriteFrameImage {
+        data: crate::global::Link::NULL,
+        size: 0,
+    });
+
 fn RemoveObjectEventInternal(objectEvent: &crate::global::Global<ObjectEvent>) {
-    let mut image: SpriteFrameImage = zeroed();
-    image.size = (*GetObjectEventGraphicsInfo(crate::gl!(objectEvent.graphicsId))).size;
+    crate::gl!(
+        SIZE_ONLY_IMAGE.size =
+            (*GetObjectEventGraphicsInfo(crate::gl!(objectEvent.graphicsId))).size
+    );
     {
         let gl_i0 = crate::gl!(objectEvent.spriteId);
-        crate::gl!(
-            gSprites[gl_i0].images = unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                crate::global::Rom::new(&raw mut image)
-            }
-        )
+        crate::gl!(gSprites[gl_i0].images = crate::global::Loan::to(&SIZE_ONLY_IMAGE).rom())
     };
     DestroySprite({
         let gl_i1 = crate::gl!(objectEvent.spriteId);
@@ -1088,7 +958,6 @@ fn TrySpawnObjectEventTemplate(
     cameraY: i16,
 ) -> u8 {
     let mut spriteTemplate: SpriteTemplate = zeroed();
-    let mut spriteFrameImage: SpriteFrameImage = zeroed();
     let mut subspriteTables: crate::global::Loan<'_, SubspriteTable> = crate::global::Link::NULL;
     let graphicsInfo: &crate::global::Global<ObjectEventGraphicsInfo> =
         (GetObjectEventGraphicsInfo(crate::gl!(objectEventTemplate.graphicsId))).r();
@@ -1097,11 +966,8 @@ fn TrySpawnObjectEventTemplate(
         crate::global::lend(&mut spriteTemplate),
         crate::global::Loan::of(&mut subspriteTables),
     );
-    spriteFrameImage.size = crate::gl!(graphicsInfo.size);
-    spriteTemplate.images = unsafe {
-        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-        crate::global::Rom::new(&raw mut spriteFrameImage)
-    };
+    crate::gl!(SIZE_ONLY_IMAGE.size = crate::gl!(graphicsInfo.size));
+    spriteTemplate.images = crate::global::Loan::to(&SIZE_ONLY_IMAGE).rom();
     let objectEventId: u8 = TrySetupObjectEventSprite(
         objectEventTemplate,
         crate::global::lend(&mut spriteTemplate),
@@ -1414,7 +1280,6 @@ fn SpawnObjectEventOnReturnToField(objectEventId: u8, x: i16, y: i16) {
     let mut paletteSlot: u8 = 0;
     let mut sprite: &crate::global::Global<Sprite> = crate::global::nothing();
     let mut spriteTemplate: SpriteTemplate = zeroed();
-    let mut spriteFrameImage: SpriteFrameImage = zeroed();
     for i in 0..4u8 {
         if crate::gl!(gLinkPlayerObjectEvents[i].active) != 0
             && objectEventId == crate::gl!(gLinkPlayerObjectEvents[i].objEventId)
@@ -1427,17 +1292,14 @@ fn SpawnObjectEventOnReturnToField(objectEventId: u8, x: i16, y: i16) {
     let mut subspriteTables: crate::global::Loan<'_, SubspriteTable> = crate::global::Link::NULL;
     let graphicsInfo: &crate::global::Global<ObjectEventGraphicsInfo> =
         (GetObjectEventGraphicsInfo(crate::gl!(objectEvent.graphicsId))).r();
-    spriteFrameImage.size = crate::gl!(graphicsInfo.size);
+    crate::gl!(SIZE_ONLY_IMAGE.size = crate::gl!(graphicsInfo.size));
     CopyObjectGraphicsInfoToSpriteTemplate_WithMovementType(
         crate::gl!(objectEvent.graphicsId) as u16,
         crate::gl!(objectEvent.movementType) as u16,
         crate::global::lend(&mut spriteTemplate),
         crate::global::Loan::of(&mut subspriteTables),
     );
-    spriteTemplate.images = unsafe {
-        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-        crate::global::Rom::new(&raw mut spriteFrameImage)
-    };
+    spriteTemplate.images = crate::global::Loan::to(&SIZE_ONLY_IMAGE).rom();
     spriteTemplate.paletteTag = TAG_NONE;
     paletteSlot = crate::gl!(graphicsInfo.paletteSlot());
     if paletteSlot == PALSLOT_PLAYER {
@@ -6407,8 +6269,7 @@ fn ObjectEventExecHeldMovementAction(
     objectEvent: crate::global::Ref<ObjectEvent>,
     sprite: crate::global::Ref<Sprite>,
 ) {
-    if unsafe {
-        /* SAFETY: a pointer the game made itself, as in C. */
+    if {
         (*gMovementActionFuncs[crate::gl!(objectEvent.movementActionId)]
             .at(crate::gl!(sprite.data[sActionFuncId])))
         .unwrap_or_else(|| crate::c::missing())
@@ -6422,8 +6283,7 @@ fn ObjectEventExecSingleMovementAction(
     objectEvent: crate::global::Ref<ObjectEvent>,
     sprite: crate::global::Ref<Sprite>,
 ) -> u8 {
-    if unsafe {
-        /* SAFETY: a pointer the game made itself, as in C. */
+    if {
         (*gMovementActionFuncs[crate::gl!(objectEvent.movementActionId)]
             .at(crate::gl!(sprite.data[sActionFuncId])))
         .unwrap_or_else(|| crate::c::missing())
@@ -10349,8 +10209,7 @@ fn NpcTakeStep(sprite: crate::global::Ref<Sprite>) -> u8 {
     if crate::gl!(sprite.data[5]) >= sStepTimes[crate::gl!(sprite.data[sSpeed])] {
         return FALSE;
     }
-    (unsafe {
-        /* SAFETY: a pointer the game made itself, as in C. */
+    ({
         (*sNpcStepFuncTables[crate::gl!(sprite.data[sSpeed])].at(crate::gl!(sprite.data[5])))
             .unwrap_or_else(|| crate::c::missing())
     })(sprite, crate::gl!(sprite.data[sDirection]) as u8);

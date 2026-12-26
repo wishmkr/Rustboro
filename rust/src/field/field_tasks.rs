@@ -109,17 +109,17 @@ const SLOPE_Y: i32 = 2;
 const TIME_UPDATE_INTERVAL: u32 = 4096;
 
 static sFloatingBridgeMetatileOffsets: Table<CArray<PacifidlogMetatileOffsets, 8>> =
-    Table((&raw const crate::data::field_tasks::sFloatingBridgeMetatileOffsets).cast());
+    Table::of(&crate::data::field_tasks::sFloatingBridgeMetatileOffsets);
 static sFullySubmergedBridgeMetatileOffsets: Table<CArray<PacifidlogMetatileOffsets, 8>> =
-    Table((&raw const crate::data::field_tasks::sFullySubmergedBridgeMetatileOffsets).cast());
+    Table::of(&crate::data::field_tasks::sFullySubmergedBridgeMetatileOffsets);
 static sHalfSubmergedBridgeMetatileOffsets: Table<CArray<PacifidlogMetatileOffsets, 8>> =
-    Table((&raw const crate::data::field_tasks::sHalfSubmergedBridgeMetatileOffsets).cast());
+    Table::of(&crate::data::field_tasks::sHalfSubmergedBridgeMetatileOffsets);
 static sMuddySlopeMetatiles: Table<CArray<u16, 4>> =
-    Table((&raw const crate::data::field_tasks::sMuddySlopeMetatiles).cast());
+    Table::of(&crate::data::field_tasks::sMuddySlopeMetatiles);
 static sPerStepCallbacks: Table<CArray<Option<fn(u8)>, 8>> =
-    Table((&raw const crate::data::field_tasks::sPerStepCallbacks).cast());
+    Table::of(&crate::data::field_tasks::sPerStepCallbacks);
 static sSootopolisGymIceRowVars: Table<CArray<u16, 26>> =
-    Table((&raw const crate::data::field_tasks::sSootopolisGymIceRowVars).cast());
+    Table::of(&crate::data::field_tasks::sSootopolisGymIceRowVars);
 
 pub(crate) fn Task_RunPerStepCallback(taskId: u8) {
     let idx: i32 = task_get(taskId, tCallbackId) as i32;

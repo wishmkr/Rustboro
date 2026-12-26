@@ -102,29 +102,29 @@ const VERSION_BANNER_Y: i16 = 2;
 const VERSION_BANNER_Y_GOAL: i16 = 66;
 
 static gTitleScreenAlphaBlend: Table<CArray<u16, 64>> =
-    Table((&raw const crate::data::title_screen::gTitleScreenAlphaBlend).cast());
+    Table::of(&crate::data::title_screen::gTitleScreenAlphaBlend);
 static sPokemonLogoShineSpriteSheet: Table<CArray<CompressedSpriteSheet, 2>> =
-    Table((&raw const crate::data::title_screen::sPokemonLogoShineSpriteSheet).cast());
+    Table::of(&crate::data::title_screen::sPokemonLogoShineSpriteSheet);
 static sPokemonLogoShineSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::title_screen::sPokemonLogoShineSpriteTemplate).cast());
+    Table::of(&crate::data::title_screen::sPokemonLogoShineSpriteTemplate);
 static sSpritePalette_PressStart: Table<CArray<SpritePalette, 2>> =
-    Table((&raw const crate::data::title_screen::sSpritePalette_PressStart).cast());
+    Table::of(&crate::data::title_screen::sSpritePalette_PressStart);
 static sSpriteSheet_EmeraldVersion: Table<CArray<CompressedSpriteSheet, 2>> =
-    Table((&raw const crate::data::title_screen::sSpriteSheet_EmeraldVersion).cast());
+    Table::of(&crate::data::title_screen::sSpriteSheet_EmeraldVersion);
 static sSpriteSheet_PressStart: Table<CArray<CompressedSpriteSheet, 2>> =
-    Table((&raw const crate::data::title_screen::sSpriteSheet_PressStart).cast());
+    Table::of(&crate::data::title_screen::sSpriteSheet_PressStart);
 static sStartCopyrightBannerSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::title_screen::sStartCopyrightBannerSpriteTemplate).cast());
+    Table::of(&crate::data::title_screen::sStartCopyrightBannerSpriteTemplate);
 static sTitleScreenCloudsGfx: Table<CArray<u32, 185>> =
-    Table((&raw const crate::data::title_screen::sTitleScreenCloudsGfx).cast());
+    Table::of(&crate::data::title_screen::sTitleScreenCloudsGfx);
 static sTitleScreenRayquazaGfx: Table<CArray<u32, 505>> =
-    Table((&raw const crate::data::title_screen::sTitleScreenRayquazaGfx).cast());
+    Table::of(&crate::data::title_screen::sTitleScreenRayquazaGfx);
 static sTitleScreenRayquazaTilemap: Table<CArray<u32, 192>> =
-    Table((&raw const crate::data::title_screen::sTitleScreenRayquazaTilemap).cast());
+    Table::of(&crate::data::title_screen::sTitleScreenRayquazaTilemap);
 static sVersionBannerLeftSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::title_screen::sVersionBannerLeftSpriteTemplate).cast());
+    Table::of(&crate::data::title_screen::sVersionBannerLeftSpriteTemplate);
 static sVersionBannerRightSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::title_screen::sVersionBannerRightSpriteTemplate).cast());
+    Table::of(&crate::data::title_screen::sVersionBannerRightSpriteTemplate);
 
 /// `LZ77UnCompVram` with this module's view of its types.
 #[inline]

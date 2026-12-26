@@ -109,157 +109,154 @@ const _: () = {
 };
 
 pub(crate) static gBattleStringsTable: Table<CArray<crate::global::Link<u8>, 369>> =
-    Table((&raw const crate::data::battle_message::gBattleStringsTable).cast());
+    Table::of(&crate::data::battle_message::gBattleStringsTable);
 pub(crate) static gPokeblockWasTooXStringTable: Table<CArray<crate::global::Link<u8>, 5>> =
-    Table((&raw const crate::data::battle_message::gPokeblockWasTooXStringTable).cast());
+    Table::of(&crate::data::battle_message::gPokeblockWasTooXStringTable);
 pub(crate) static gStatNamesTable: Table<CArray<crate::global::Link<u8>, 8>> =
-    Table((&raw const crate::data::battle_message::gStatNamesTable).cast());
+    Table::of(&crate::data::battle_message::gStatNamesTable);
 static sATypeMove_Table: Table<CArray<CArray<u8, 17>, 18>> =
-    Table((&raw const crate::data::battle_message::sATypeMove_Table).cast());
+    Table::of(&crate::data::battle_message::sATypeMove_Table);
 static sBattleTextOnWindowsInfo: Table<CArray<crate::global::Link<BattleWindowText>, 2>> =
-    Table((&raw const crate::data::battle_message::sBattleTextOnWindowsInfo).cast());
+    Table::of(&crate::data::battle_message::sBattleTextOnWindowsInfo);
 static sGrammarMoveUsedTable: Table<CArray<u16, 118>> =
-    Table((&raw const crate::data::battle_message::sGrammarMoveUsedTable).cast());
+    Table::of(&crate::data::battle_message::sGrammarMoveUsedTable);
 static sRecordedBattleTextSpeeds: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::battle_message::sRecordedBattleTextSpeeds).cast());
+    Table::of(&crate::data::battle_message::sRecordedBattleTextSpeeds);
 static sText_AllyPkmnPrefix: Table<CArray<u8, 5>> =
-    Table((&raw const crate::data::battle_message::sText_AllyPkmnPrefix).cast());
+    Table::of(&crate::data::battle_message::sText_AllyPkmnPrefix);
 static sText_AllyPkmnPrefix2: Table<CArray<u8, 5>> =
-    Table((&raw const crate::data::battle_message::sText_AllyPkmnPrefix2).cast());
+    Table::of(&crate::data::battle_message::sText_AllyPkmnPrefix2);
 static sText_AllyPkmnPrefix3: Table<CArray<u8, 5>> =
-    Table((&raw const crate::data::battle_message::sText_AllyPkmnPrefix3).cast());
+    Table::of(&crate::data::battle_message::sText_AllyPkmnPrefix3);
 static sText_ApostropheS: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::battle_message::sText_ApostropheS).cast());
+    Table::of(&crate::data::battle_message::sText_ApostropheS);
 static sText_AttackerUsedX: Table<CArray<u8, 11>> =
-    Table((&raw const crate::data::battle_message::sText_AttackerUsedX).cast());
+    Table::of(&crate::data::battle_message::sText_AttackerUsedX);
 static sText_BerrySuffix: Table<CArray<u8, 7>> =
-    Table((&raw const crate::data::battle_message::sText_BerrySuffix).cast());
+    Table::of(&crate::data::battle_message::sText_BerrySuffix);
 static sText_DoItPkmn: Table<CArray<u8, 11>> =
-    Table((&raw const crate::data::battle_message::sText_DoItPkmn).cast());
+    Table::of(&crate::data::battle_message::sText_DoItPkmn);
 static sText_EmptyStatus: Table<CArray<u8, 8>> =
-    Table((&raw const crate::data::battle_message::sText_EmptyStatus).cast());
+    Table::of(&crate::data::battle_message::sText_EmptyStatus);
 static sText_EnigmaBerry: Table<CArray<u8, 13>> =
-    Table((&raw const crate::data::battle_message::sText_EnigmaBerry).cast());
+    Table::of(&crate::data::battle_message::sText_EnigmaBerry);
 static sText_ExclamationMark: Table<CArray<u8, 2>> =
-    Table((&raw const crate::data::battle_message::sText_ExclamationMark).cast());
+    Table::of(&crate::data::battle_message::sText_ExclamationMark);
 static sText_ExclamationMark2: Table<CArray<u8, 2>> =
-    Table((&raw const crate::data::battle_message::sText_ExclamationMark2).cast());
+    Table::of(&crate::data::battle_message::sText_ExclamationMark2);
 static sText_ExclamationMark3: Table<CArray<u8, 2>> =
-    Table((&raw const crate::data::battle_message::sText_ExclamationMark3).cast());
+    Table::of(&crate::data::battle_message::sText_ExclamationMark3);
 static sText_ExclamationMark4: Table<CArray<u8, 2>> =
-    Table((&raw const crate::data::battle_message::sText_ExclamationMark4).cast());
+    Table::of(&crate::data::battle_message::sText_ExclamationMark4);
 static sText_ExclamationMark5: Table<CArray<u8, 2>> =
-    Table((&raw const crate::data::battle_message::sText_ExclamationMark5).cast());
+    Table::of(&crate::data::battle_message::sText_ExclamationMark5);
 static sText_FoePkmnPrefix: Table<CArray<u8, 5>> =
-    Table((&raw const crate::data::battle_message::sText_FoePkmnPrefix).cast());
+    Table::of(&crate::data::battle_message::sText_FoePkmnPrefix);
 static sText_FoePkmnPrefix2: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::battle_message::sText_FoePkmnPrefix2).cast());
+    Table::of(&crate::data::battle_message::sText_FoePkmnPrefix2);
 static sText_FoePkmnPrefix3: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::battle_message::sText_FoePkmnPrefix3).cast());
+    Table::of(&crate::data::battle_message::sText_FoePkmnPrefix3);
 static sText_FoePkmnPrefix4: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::battle_message::sText_FoePkmnPrefix4).cast());
+    Table::of(&crate::data::battle_message::sText_FoePkmnPrefix4);
 static sText_GoForItPkmn: Table<CArray<u8, 15>> =
-    Table((&raw const crate::data::battle_message::sText_GoForItPkmn).cast());
-static sText_GoPkmn: Table<CArray<u8, 8>> =
-    Table((&raw const crate::data::battle_message::sText_GoPkmn).cast());
-static sText_GoPkmn2: Table<CArray<u8, 8>> =
-    Table((&raw const crate::data::battle_message::sText_GoPkmn2).cast());
+    Table::of(&crate::data::battle_message::sText_GoForItPkmn);
+static sText_GoPkmn: Table<CArray<u8, 8>> = Table::of(&crate::data::battle_message::sText_GoPkmn);
+static sText_GoPkmn2: Table<CArray<u8, 8>> = Table::of(&crate::data::battle_message::sText_GoPkmn2);
 static sText_GoTwoPkmn: Table<CArray<u8, 15>> =
-    Table((&raw const crate::data::battle_message::sText_GoTwoPkmn).cast());
+    Table::of(&crate::data::battle_message::sText_GoTwoPkmn);
 static sText_GotAwaySafely: Table<CArray<u8, 22>> =
-    Table((&raw const crate::data::battle_message::sText_GotAwaySafely).cast());
+    Table::of(&crate::data::battle_message::sText_GotAwaySafely);
 static sText_InGamePartnerSentOutZGoN: Table<CArray<u8, 27>> =
-    Table((&raw const crate::data::battle_message::sText_InGamePartnerSentOutZGoN).cast());
+    Table::of(&crate::data::battle_message::sText_InGamePartnerSentOutZGoN);
 static sText_Lanettes: Table<CArray<u8, 10>> =
-    Table((&raw const crate::data::battle_message::sText_Lanettes).cast());
+    Table::of(&crate::data::battle_message::sText_Lanettes);
 static sText_LegendaryPkmnAppeared: Table<CArray<u8, 19>> =
-    Table((&raw const crate::data::battle_message::sText_LegendaryPkmnAppeared).cast());
+    Table::of(&crate::data::battle_message::sText_LegendaryPkmnAppeared);
 static sText_LinkPartnerSentOutPkmnGoPkmn: Table<CArray<u8, 24>> =
-    Table((&raw const crate::data::battle_message::sText_LinkPartnerSentOutPkmnGoPkmn).cast());
+    Table::of(&crate::data::battle_message::sText_LinkPartnerSentOutPkmnGoPkmn);
 static sText_LinkTrainer1WithdrewPkmn: Table<CArray<u8, 16>> =
-    Table((&raw const crate::data::battle_message::sText_LinkTrainer1WithdrewPkmn).cast());
+    Table::of(&crate::data::battle_message::sText_LinkTrainer1WithdrewPkmn);
 static sText_LinkTrainer2WithdrewPkmn: Table<CArray<u8, 16>> =
-    Table((&raw const crate::data::battle_message::sText_LinkTrainer2WithdrewPkmn).cast());
+    Table::of(&crate::data::battle_message::sText_LinkTrainer2WithdrewPkmn);
 static sText_LinkTrainerMultiSentOutPkmn: Table<CArray<u8, 16>> =
-    Table((&raw const crate::data::battle_message::sText_LinkTrainerMultiSentOutPkmn).cast());
+    Table::of(&crate::data::battle_message::sText_LinkTrainerMultiSentOutPkmn);
 static sText_LinkTrainerSentOutPkmn: Table<CArray<u8, 16>> =
-    Table((&raw const crate::data::battle_message::sText_LinkTrainerSentOutPkmn).cast());
+    Table::of(&crate::data::battle_message::sText_LinkTrainerSentOutPkmn);
 static sText_LinkTrainerSentOutPkmn2: Table<CArray<u8, 16>> =
-    Table((&raw const crate::data::battle_message::sText_LinkTrainerSentOutPkmn2).cast());
+    Table::of(&crate::data::battle_message::sText_LinkTrainerSentOutPkmn2);
 static sText_LinkTrainerSentOutTwoPkmn: Table<CArray<u8, 23>> =
-    Table((&raw const crate::data::battle_message::sText_LinkTrainerSentOutTwoPkmn).cast());
+    Table::of(&crate::data::battle_message::sText_LinkTrainerSentOutTwoPkmn);
 static sText_LinkTrainerWantsToBattle: Table<CArray<u8, 20>> =
-    Table((&raw const crate::data::battle_message::sText_LinkTrainerWantsToBattle).cast());
+    Table::of(&crate::data::battle_message::sText_LinkTrainerWantsToBattle);
 static sText_LinkTrainerWantsToBattlePause: Table<CArray<u8, 23>> =
-    Table((&raw const crate::data::battle_message::sText_LinkTrainerWantsToBattlePause).cast());
+    Table::of(&crate::data::battle_message::sText_LinkTrainerWantsToBattlePause);
 static sText_PkmnComeBack: Table<CArray<u8, 15>> =
-    Table((&raw const crate::data::battle_message::sText_PkmnComeBack).cast());
+    Table::of(&crate::data::battle_message::sText_PkmnComeBack);
 static sText_PkmnGoodComeBack: Table<CArray<u8, 21>> =
-    Table((&raw const crate::data::battle_message::sText_PkmnGoodComeBack).cast());
+    Table::of(&crate::data::battle_message::sText_PkmnGoodComeBack);
 static sText_PkmnOkComeBack: Table<CArray<u8, 19>> =
-    Table((&raw const crate::data::battle_message::sText_PkmnOkComeBack).cast());
+    Table::of(&crate::data::battle_message::sText_PkmnOkComeBack);
 static sText_PkmnThatsEnough: Table<CArray<u8, 30>> =
-    Table((&raw const crate::data::battle_message::sText_PkmnThatsEnough).cast());
+    Table::of(&crate::data::battle_message::sText_PkmnThatsEnough);
 static sText_PlayerBattledToDrawLinkTrainer: Table<CArray<u8, 37>> =
-    Table((&raw const crate::data::battle_message::sText_PlayerBattledToDrawLinkTrainer).cast());
+    Table::of(&crate::data::battle_message::sText_PlayerBattledToDrawLinkTrainer);
 static sText_PlayerBattledToDrawTrainer1: Table<CArray<u8, 40>> =
-    Table((&raw const crate::data::battle_message::sText_PlayerBattledToDrawTrainer1).cast());
+    Table::of(&crate::data::battle_message::sText_PlayerBattledToDrawTrainer1);
 static sText_PlayerBattledToDrawVsTwo: Table<CArray<u8, 44>> =
-    Table((&raw const crate::data::battle_message::sText_PlayerBattledToDrawVsTwo).cast());
+    Table::of(&crate::data::battle_message::sText_PlayerBattledToDrawVsTwo);
 static sText_PlayerDefeatedLinkTrainer: Table<CArray<u8, 20>> =
-    Table((&raw const crate::data::battle_message::sText_PlayerDefeatedLinkTrainer).cast());
+    Table::of(&crate::data::battle_message::sText_PlayerDefeatedLinkTrainer);
 static sText_PlayerDefeatedLinkTrainerTrainer1: Table<CArray<u8, 24>> =
-    Table((&raw const crate::data::battle_message::sText_PlayerDefeatedLinkTrainerTrainer1).cast());
+    Table::of(&crate::data::battle_message::sText_PlayerDefeatedLinkTrainerTrainer1);
 static sText_PlayerLostAgainstLinkTrainer: Table<CArray<u8, 24>> =
-    Table((&raw const crate::data::battle_message::sText_PlayerLostAgainstLinkTrainer).cast());
+    Table::of(&crate::data::battle_message::sText_PlayerLostAgainstLinkTrainer);
 static sText_PlayerLostAgainstTrainer1: Table<CArray<u8, 27>> =
-    Table((&raw const crate::data::battle_message::sText_PlayerLostAgainstTrainer1).cast());
+    Table::of(&crate::data::battle_message::sText_PlayerLostAgainstTrainer1);
 static sText_PlayerLostToTwo: Table<CArray<u8, 26>> =
-    Table((&raw const crate::data::battle_message::sText_PlayerLostToTwo).cast());
+    Table::of(&crate::data::battle_message::sText_PlayerLostToTwo);
 static sText_Someones: Table<CArray<u8, 10>> =
-    Table((&raw const crate::data::battle_message::sText_Someones).cast());
-static sText_SpaceIs: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::battle_message::sText_SpaceIs).cast());
+    Table::of(&crate::data::battle_message::sText_Someones);
+static sText_SpaceIs: Table<CArray<u8, 4>> = Table::of(&crate::data::battle_message::sText_SpaceIs);
 static sText_Trainer1SentOutPkmn: Table<CArray<u8, 19>> =
-    Table((&raw const crate::data::battle_message::sText_Trainer1SentOutPkmn).cast());
+    Table::of(&crate::data::battle_message::sText_Trainer1SentOutPkmn);
 static sText_Trainer1SentOutPkmn2: Table<CArray<u8, 19>> =
-    Table((&raw const crate::data::battle_message::sText_Trainer1SentOutPkmn2).cast());
+    Table::of(&crate::data::battle_message::sText_Trainer1SentOutPkmn2);
 static sText_Trainer1SentOutTwoPkmn: Table<CArray<u8, 26>> =
-    Table((&raw const crate::data::battle_message::sText_Trainer1SentOutTwoPkmn).cast());
+    Table::of(&crate::data::battle_message::sText_Trainer1SentOutTwoPkmn);
 static sText_Trainer1WantsToBattle: Table<CArray<u8, 29>> =
-    Table((&raw const crate::data::battle_message::sText_Trainer1WantsToBattle).cast());
+    Table::of(&crate::data::battle_message::sText_Trainer1WantsToBattle);
 static sText_Trainer1WithdrewPkmn: Table<CArray<u8, 19>> =
-    Table((&raw const crate::data::battle_message::sText_Trainer1WithdrewPkmn).cast());
+    Table::of(&crate::data::battle_message::sText_Trainer1WithdrewPkmn);
 static sText_Trainer2SentOutPkmn: Table<CArray<u8, 19>> =
-    Table((&raw const crate::data::battle_message::sText_Trainer2SentOutPkmn).cast());
+    Table::of(&crate::data::battle_message::sText_Trainer2SentOutPkmn);
 static sText_TwoInGameTrainersDefeated: Table<CArray<u8, 32>> =
-    Table((&raw const crate::data::battle_message::sText_TwoInGameTrainersDefeated).cast());
+    Table::of(&crate::data::battle_message::sText_TwoInGameTrainersDefeated);
 static sText_TwoLinkTrainersDefeated: Table<CArray<u8, 23>> =
-    Table((&raw const crate::data::battle_message::sText_TwoLinkTrainersDefeated).cast());
+    Table::of(&crate::data::battle_message::sText_TwoLinkTrainersDefeated);
 static sText_TwoLinkTrainersSentOutPkmn: Table<CArray<u8, 32>> =
-    Table((&raw const crate::data::battle_message::sText_TwoLinkTrainersSentOutPkmn).cast());
+    Table::of(&crate::data::battle_message::sText_TwoLinkTrainersSentOutPkmn);
 static sText_TwoLinkTrainersWantToBattle: Table<CArray<u8, 26>> =
-    Table((&raw const crate::data::battle_message::sText_TwoLinkTrainersWantToBattle).cast());
+    Table::of(&crate::data::battle_message::sText_TwoLinkTrainersWantToBattle);
 static sText_TwoLinkTrainersWantToBattlePause: Table<CArray<u8, 29>> =
-    Table((&raw const crate::data::battle_message::sText_TwoLinkTrainersWantToBattlePause).cast());
+    Table::of(&crate::data::battle_message::sText_TwoLinkTrainersWantToBattlePause);
 static sText_TwoTrainersSentPkmn: Table<CArray<u8, 38>> =
-    Table((&raw const crate::data::battle_message::sText_TwoTrainersSentPkmn).cast());
+    Table::of(&crate::data::battle_message::sText_TwoTrainersSentPkmn);
 static sText_TwoTrainersWantToBattle: Table<CArray<u8, 33>> =
-    Table((&raw const crate::data::battle_message::sText_TwoTrainersWantToBattle).cast());
+    Table::of(&crate::data::battle_message::sText_TwoTrainersWantToBattle);
 static sText_TwoWildFled: Table<CArray<u8, 20>> =
-    Table((&raw const crate::data::battle_message::sText_TwoWildFled).cast());
+    Table::of(&crate::data::battle_message::sText_TwoWildFled);
 static sText_TwoWildPkmnAppeared: Table<CArray<u8, 26>> =
-    Table((&raw const crate::data::battle_message::sText_TwoWildPkmnAppeared).cast());
+    Table::of(&crate::data::battle_message::sText_TwoWildPkmnAppeared);
 static sText_WildFled: Table<CArray<u8, 13>> =
-    Table((&raw const crate::data::battle_message::sText_WildFled).cast());
+    Table::of(&crate::data::battle_message::sText_WildFled);
 static sText_WildPkmnAppeared: Table<CArray<u8, 19>> =
-    Table((&raw const crate::data::battle_message::sText_WildPkmnAppeared).cast());
+    Table::of(&crate::data::battle_message::sText_WildPkmnAppeared);
 static sText_WildPkmnAppearedPause: Table<CArray<u8, 21>> =
-    Table((&raw const crate::data::battle_message::sText_WildPkmnAppearedPause).cast());
+    Table::of(&crate::data::battle_message::sText_WildPkmnAppearedPause);
 static sText_WildPkmnPrefix: Table<CArray<u8, 6>> =
-    Table((&raw const crate::data::battle_message::sText_WildPkmnPrefix).cast());
+    Table::of(&crate::data::battle_message::sText_WildPkmnPrefix);
 static sText_YourFoesWeakGetEmPkmn: Table<CArray<u8, 30>> =
-    Table((&raw const crate::data::battle_message::sText_YourFoesWeakGetEmPkmn).cast());
+    Table::of(&crate::data::battle_message::sText_YourFoesWeakGetEmPkmn);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sBattlerAbilities: crate::global::Global<Aligned<CArray<u8, 4>>> =
@@ -587,42 +584,30 @@ fn TryGetStatusString(mut src: crate::global::Loan<'_, u8>) -> crate::global::Li
         src = src.at(1);
         statusPtr = statusPtr.at(1);
     }
-    let chars1: u32 = unsafe {
-        /* SAFETY: a pointer the game made itself, as in C. */
-        *(&raw mut status[0] as *mut u32)
-    };
-    let chars2: u32 = unsafe {
-        /* SAFETY: a pointer the game made itself, as in C. */
-        *(&raw mut status[4] as *mut u32)
-    };
+    let chars1: u32 = crate::global::Loan::items(&mut status).cast::<u32>().read();
+    let chars2: u32 = crate::global::Loan::items(&mut status)
+        .cast::<u32>()
+        .add(1)
+        .read();
     for i in 0..7u32 {
         if chars1
-            == unsafe {
-                /* SAFETY: a pointer the game made itself, as in C. */
-                *((*crate::c::view::<CArray<CArray<*mut u8, 2>, 7>, _>(
-                    &crate::data::battle_main::gStatusConditionStringsTable,
-                ))[i][0] as *mut u32)
-            }
+            == crate::global::Link::<u32>::mapped(gStatusConditionStrings(i, 0) as usize).read()
             && chars2
-                == unsafe {
-                    /* SAFETY: a pointer the game made itself, as in C. */
-                    *((*crate::c::view::<CArray<CArray<*mut u8, 2>, 7>, _>(
-                        &crate::data::battle_main::gStatusConditionStringsTable,
-                    ))[i][0]
-                        .at(4) as *mut u32)
-                }
+                == crate::global::Link::<u32>::mapped(gStatusConditionStrings(i, 0) as usize)
+                    .at(1)
+                    .read()
         {
-            return unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(
-                    (*crate::c::view::<CArray<CArray<*mut u8, 2>, 7>, _>(
-                        &crate::data::battle_main::gStatusConditionStringsTable,
-                    ))[i][1],
-                )
-            };
+            return crate::global::Link::<u8>::mapped(gStatusConditionStrings(i, 1) as usize);
         }
     }
     crate::global::Link::NULL
+}
+/// `gStatusConditionStringsTable[i][n]`.
+#[allow(non_snake_case)]
+fn gStatusConditionStrings(i: u32, n: usize) -> *mut u8 {
+    (*crate::c::view::<CArray<CArray<*mut u8, 2>, 7>, _>(
+        &crate::data::battle_main::gStatusConditionStringsTable,
+    ))[i][n]
 }
 pub fn BattleStringExpandPlaceholders(
     mut src: crate::global::Loan<'_, u8>,
@@ -1876,12 +1861,12 @@ pub fn BattlePutTextOnWindow(text: crate::global::Loan<'_, u8>, mut windowId: u8
     }
 }
 pub fn SetPPNumbersPaletteInMoveSelection() {
-    let chooseMoveStruct: &crate::global::Global<ChooseMoveStruct> = crate::global::cell(
-        ({
-            let gl_i25 = gActiveBattler.get();
-            crate::gl!(&raw gBattleBufferA[gl_i25][4])
-        }) as *mut ChooseMoveStruct,
-    );
+    let chooseMoveStruct: &crate::global::Global<ChooseMoveStruct> = {
+        let gl_i25 = gActiveBattler.get();
+        crate::global::Loan::to(crate::gl!(&gBattleBufferA[gl_i25][4]))
+            .cast::<ChooseMoveStruct>()
+            .r()
+    };
     let palPtr: crate::global::Loan<'_, u16> =
         { crate::global::Link::<u16>::table(&crate::data::graphics::gPPTextPalette) };
     let var: u8 = GetCurrentPPToMaxPPState(

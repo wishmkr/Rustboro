@@ -134,16 +134,16 @@ pub fn HealPlayerParty() {
         let mon = { party_mon(i) };
 
         // Full HP.
-        let max_hp = { GetMonData2(mon.ptr(), MON_DATA_MAX_HP) } as u16;
+        let max_hp = { GetMonData2(mon, MON_DATA_MAX_HP) } as u16;
         let mut arg = [max_hp as u8, (max_hp >> 8) as u8, 0, 0];
         {
             SetMonData(mon, MON_DATA_HP, crate::global::View::lent(&arg).cast())
         };
 
         // Full PP on every move, honouring the PP Up bonuses.
-        let pp_bonuses = { GetMonData2(mon.ptr(), MON_DATA_PP_BONUSES) } as u8;
+        let pp_bonuses = { GetMonData2(mon, MON_DATA_PP_BONUSES) } as u8;
         for j in 0..MAX_MON_MOVES {
-            let move_id = { GetMonData2(mon.ptr(), MON_DATA_MOVE1 + j as c_int) } as u16;
+            let move_id = { GetMonData2(mon, MON_DATA_MOVE1 + j as c_int) } as u16;
             arg[0] = CalculatePPWithBonus(move_id, pp_bonuses, j as u8);
             {
                 SetMonData(
@@ -248,9 +248,9 @@ pub fn HasEnoughMonsForDoubleBattle() {
 fn party_has_held_item(item: u16) -> bool {
     for i in 0..PARTY_SIZE {
         let mon = { party_mon(i) };
-        let species = { GetMonData2(mon.ptr(), MON_DATA_SPECIES_OR_EGG) } as u16;
+        let species = { GetMonData2(mon, MON_DATA_SPECIES_OR_EGG) } as u16;
         if species != SPECIES_NONE && species != SPECIES_EGG && {
-            GetMonData2(mon.ptr(), MON_DATA_HELD_ITEM)
+            GetMonData2(mon, MON_DATA_HELD_ITEM)
         } as u16
             == item
         {
@@ -384,12 +384,9 @@ pub fn ReducePlayerPartyToSelectedMons() {
         cpu_fill32_zero(
             {
                 /* SAFETY: a local, which `cpu_fill32_zero` doesn't keep. */
-                unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new(party.as_mut_ptr())
-                }
+                crate::global::Loan::items(&mut party)
             },
-            party.len(),
+            POKEMON_SIZE * MAX_FRONTIER_PARTY_SIZE,
         )
     };
 
@@ -405,14 +402,9 @@ pub fn ReducePlayerPartyToSelectedMons() {
         };
         if choice != 0 {
             {
-                unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    core::ptr::copy_nonoverlapping(
-                        (party_mon(choice as usize - 1)).ptr(),
-                        party.as_mut_ptr().add(i * POKEMON_SIZE),
-                        POKEMON_SIZE,
-                    )
-                }
+                crate::global::Loan::items(&mut party)
+                    .add(i * POKEMON_SIZE)
+                    .copy_from((party_mon(choice as usize - 1)).rom(), POKEMON_SIZE)
             };
         }
     }
@@ -422,14 +414,12 @@ pub fn ReducePlayerPartyToSelectedMons() {
     };
     for i in 0..MAX_FRONTIER_PARTY_SIZE {
         {
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                core::ptr::copy_nonoverlapping(
-                    party.as_ptr().add(i * POKEMON_SIZE),
-                    party_mon(i).ptr(),
-                    POKEMON_SIZE,
-                )
-            }
+            party_mon(i).copy_from(
+                crate::global::Loan::items(&mut party)
+                    .add(i * POKEMON_SIZE)
+                    .rom(),
+                POKEMON_SIZE,
+            )
         };
     }
 

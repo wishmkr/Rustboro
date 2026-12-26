@@ -72,8 +72,7 @@ const _: () = {
     assert!(offset_of!(Fanfare, duration) == 2);
 };
 
-static sFanfares: Table<CArray<Fanfare, 18>> =
-    Table((&raw const crate::data::sound::sFanfares).cast());
+static sFanfares: Table<CArray<Fanfare, 18>> = Table::of(&crate::data::sound::sFanfares);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub static gMPlay_PokemonCry: crate::global::Slot<MusicPlayerInfo> = crate::global::Slot::new();
@@ -449,53 +448,47 @@ pub fn PlayCryInternal(mut species: u16, pan: i8, mut volume: i8, priority: u8, 
         }
         1 => {
             gMPlay_PokemonCry.follow(SetPokemonCryTone(if reverse != 0 {
-                crate::global::cell(
-                    crate::label!(gCryTable_Reverse)
-                        .cast::<ToneData>()
-                        .at(128 + index)
-                        .as_ptr(),
-                )
+                crate::label!(gCryTable_Reverse)
+                    .cast::<ToneData>()
+                    .at(128 + index)
+                    .link()
+                    .r()
             } else {
-                crate::global::cell(
-                    crate::label!(gCryTable)
-                        .cast::<ToneData>()
-                        .at(128 + index)
-                        .as_ptr(),
-                )
+                crate::label!(gCryTable)
+                    .cast::<ToneData>()
+                    .at(128 + index)
+                    .link()
+                    .r()
             }));
         }
         2 => {
             gMPlay_PokemonCry.follow(SetPokemonCryTone(if reverse != 0 {
-                crate::global::cell(
-                    crate::label!(gCryTable_Reverse)
-                        .cast::<ToneData>()
-                        .at(256 + index)
-                        .as_ptr(),
-                )
+                crate::label!(gCryTable_Reverse)
+                    .cast::<ToneData>()
+                    .at(256 + index)
+                    .link()
+                    .r()
             } else {
-                crate::global::cell(
-                    crate::label!(gCryTable)
-                        .cast::<ToneData>()
-                        .at(256 + index)
-                        .as_ptr(),
-                )
+                crate::label!(gCryTable)
+                    .cast::<ToneData>()
+                    .at(256 + index)
+                    .link()
+                    .r()
             }));
         }
         3 => {
             gMPlay_PokemonCry.follow(SetPokemonCryTone(if reverse != 0 {
-                crate::global::cell(
-                    crate::label!(gCryTable_Reverse)
-                        .cast::<ToneData>()
-                        .at(384 + index)
-                        .as_ptr(),
-                )
+                crate::label!(gCryTable_Reverse)
+                    .cast::<ToneData>()
+                    .at(384 + index)
+                    .link()
+                    .r()
             } else {
-                crate::global::cell(
-                    crate::label!(gCryTable)
-                        .cast::<ToneData>()
-                        .at(384 + index)
-                        .as_ptr(),
-                )
+                crate::label!(gCryTable)
+                    .cast::<ToneData>()
+                    .at(384 + index)
+                    .link()
+                    .r()
             }));
         }
         _ => {}

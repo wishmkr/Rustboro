@@ -156,14 +156,9 @@ pub fn ResetSafariZoneFlag() {
 
 fn clear_all_pokeblock_feeders() {
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            core::ptr::write_bytes(
-                (crate::gl!(&raw POKEBLOCK_FEEDERS)).cast::<u8>(),
-                0,
-                FEEDER_STRIDE * NUM_POKEBLOCK_FEEDERS,
-            )
-        }
+        crate::global::Loan::to(crate::gl!(&POKEBLOCK_FEEDERS))
+            .cast::<u8>()
+            .write_bytes(0, FEEDER_STRIDE * NUM_POKEBLOCK_FEEDERS)
     };
 }
 
@@ -223,10 +218,7 @@ fn decrement_feeder_step_counters() {
         };
         if counter == 0 {
             {
-                unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    core::ptr::write_bytes((feeder(i)).ptr(), 0, FEEDER_STRIDE)
-                }
+                (feeder(i)).write_bytes(0, FEEDER_STRIDE)
             };
         }
     }
@@ -333,14 +325,12 @@ pub fn GetPokeblockFeederInFront() {
             };
             let color = { feeder_u8(i, FEEDER_POKEBLOCK) } as usize;
             let name = {
-                unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    (&raw const (*(&raw const crate::data::pokeblock::gPokeblockNames)
-                        .cast::<crate::global::Rom<u8>>()))
-                        .cast::<crate::global::Rom<u8>>()
-                        .add(color)
-                        .read()
-                }
+                crate::global::Rom::of(&crate::data::pokeblock::gPokeblockNames)
+                    .link()
+                    .cast::<crate::global::Rom<u8>>()
+                    .cast::<crate::global::Rom<u8>>()
+                    .add(color)
+                    .read()
             };
             let _ = {
                 StringCopy(crate::global::Loan::to(crate::gl!(&gStringVar1)).cast(), {

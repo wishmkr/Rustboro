@@ -21,9 +21,9 @@ use crate::battle_anim_mons::{
     AnimTranslateLinear, AnimTranslateLinear_WithFollowup, AnimTravelDiagonally,
     DestroySpriteAndMatrix, GetBattlerPosition, GetBattlerSide, GetBattlerSpriteBGPriority,
     GetBattlerSpriteCoord, GetBattlerSpriteCoordAttr, InitAnimLinearTranslation,
-    InitSpritePosToAnimAttacker, InitSpritePosToAnimTarget, LoadPointerFromVars,
-    RunStoredCallbackWhenAnimEnds, SetAnimSpriteInitialXOffset, StartAnimLinearTranslation,
-    StorePointerInVars, StoreSpriteCallbackInData6, UpdateAnimBg3ScreenSize, WaitAnimForDuration,
+    InitSpritePosToAnimAttacker, InitSpritePosToAnimTarget, RunStoredCallbackWhenAnimEnds,
+    SetAnimSpriteInitialXOffset, StartAnimLinearTranslation, StoreSpriteCallbackInData6,
+    UpdateAnimBg3ScreenSize, WaitAnimForDuration,
 };
 use crate::battle_main::gBattlerPositions;
 use crate::battle_main::{gBattle_BG3_X, gBattle_BG3_Y, gBattlerAttacker};
@@ -457,15 +457,10 @@ pub(crate) fn AnimSuperpowerRock(sprite: &crate::global::Global<Sprite>) {
     crate::gl!(sprite.x = crate::gl!(gBattleAnimArgs[0]));
     crate::gl!(sprite.y = 120);
     crate::gl!(sprite.data[0] = crate::gl!(gBattleAnimArgs[3]));
-    StorePointerInVars(
-        crate::global::Loan::to(crate::gl!(&sprite.data[4])),
-        crate::global::Loan::to(crate::gl!(&sprite.data[5])),
-        unsafe {
-            crate::global::Link::new(
-                (((crate::gl!(sprite.y) as i32) << 8) as usize as *mut c_void).cast(),
-            )
-        },
-    );
+    // the height in 1/256 pixels, over data[4] and data[5]
+    let height = (crate::gl!(sprite.y) as i32) << 8;
+    crate::gl!(sprite.data[4] = height as i16);
+    crate::gl!(sprite.data[5] = (height >> 16) as i16);
     crate::gl!(sprite.data[6] = crate::gl!(gBattleAnimArgs[1]));
     crate::gl!(
         sprite.oam.set_tileNum(
@@ -475,25 +470,13 @@ pub(crate) fn AnimSuperpowerRock(sprite: &crate::global::Global<Sprite>) {
     crate::gl!(sprite.callback = Some(AnimSuperpowerRock_Step1));
 }
 pub(crate) fn AnimSuperpowerRock_Step1(sprite: &crate::global::Global<Sprite>) {
-    let mut var0: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
     if crate::gl!(sprite.data[0]) != 0 {
-        var0 = LoadPointerFromVars(crate::gl!(sprite.data[4]), crate::gl!(sprite.data[5]));
-        var0 = var0
-            .cast::<u8>()
-            .at(-(crate::gl!(sprite.data[6]) as i32))
-            .cast();
-        StorePointerInVars(
-            crate::global::Loan::to(crate::gl!(&sprite.data[4])),
-            crate::global::Loan::to(crate::gl!(&sprite.data[5])),
-            var0,
-        );
-        var0 = {
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(((var0.addr() as i32 >> 8) as usize as *mut c_void).cast())
-            }
-        };
-        crate::gl!(sprite.y = var0.addr() as i32 as i16);
+        let height = (crate::gl!(sprite.data[4]) as u16 as i32
+            | (crate::gl!(sprite.data[5]) as i32) << 16)
+            - crate::gl!(sprite.data[6]) as i32;
+        crate::gl!(sprite.data[4] = height as i16);
+        crate::gl!(sprite.data[5] = (height >> 16) as i16);
+        crate::gl!(sprite.y = (height >> 8) as i16);
         if crate::gl!(sprite.y) < -8 {
             DestroyAnimSprite(sprite);
         } else {

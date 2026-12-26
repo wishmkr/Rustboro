@@ -2,7 +2,6 @@ use crate::event_data::IsMysteryEventEnabled;
 use crate::ffi::{GetVarPointer, VarSet, gSpecialVar_Result};
 use crate::mystery_gift::ValidateSavedWonderNews;
 use crate::random::Random;
-use core::ptr::{addr_of, addr_of_mut};
 
 const VAR_WONDER_NEWS_STEP_COUNTER: u16 = 0x402e;
 const FIRST_BERRY_INDEX: u32 = 134;
@@ -35,76 +34,44 @@ fn GetSavedWonderNewsMetadata() -> crate::global::Link<WonderNewsMetadata> {
 }
 
 fn news_type(data: crate::global::View<'_, WonderNewsMetadata>) -> u8 {
-    ({
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            addr_of!((*data).counters).read()
-        }
-    }) & 0x03
+    ({ (*data).counters }) & 0x03
 }
 
 fn set_news_type(data: &crate::global::Global<WonderNewsMetadata>, value: u8) {
     let counters = {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            addr_of!((*data.as_ptr()).counters).read()
-        }
+        crate::global::Loan::to(crate::gl!(&(crate::global::Loan::to(&data).r()).counters)).read()
     };
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            addr_of_mut!((*data.as_ptr()).counters).write((counters & !0x03) | (value & 0x03))
-        }
+        crate::global::Loan::to(crate::gl!(&(crate::global::Loan::to(&data).r()).counters))
+            .write((counters & !0x03) | (value & 0x03))
     };
 }
 
 fn sent_reward_counter(data: crate::global::View<'_, WonderNewsMetadata>) -> u8 {
-    ({
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            addr_of!((*data).counters).read()
-        }
-    } >> 2)
-        & 0x07
+    ({ (*data).counters } >> 2) & 0x07
 }
 
 fn set_sent_reward_counter(data: &crate::global::Global<WonderNewsMetadata>, value: u8) {
     let counters = {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            addr_of!((*data.as_ptr()).counters).read()
-        }
+        crate::global::Loan::to(crate::gl!(&(crate::global::Loan::to(&data).r()).counters)).read()
     };
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            addr_of_mut!((*data.as_ptr()).counters)
-                .write((counters & !(0x07 << 2)) | ((value & 7) << 2))
-        }
+        crate::global::Loan::to(crate::gl!(&(crate::global::Loan::to(&data).r()).counters))
+            .write((counters & !(0x07 << 2)) | ((value & 7) << 2))
     };
 }
 
 fn reward_counter(data: crate::global::View<'_, WonderNewsMetadata>) -> u8 {
-    ({
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            addr_of!((*data).counters).read()
-        }
-    }) >> 5
+    ({ (*data).counters }) >> 5
 }
 
 fn set_reward_counter(data: &crate::global::Global<WonderNewsMetadata>, value: u8) {
     let counters = {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            addr_of!((*data.as_ptr()).counters).read()
-        }
+        crate::global::Loan::to(crate::gl!(&(crate::global::Loan::to(&data).r()).counters)).read()
     };
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            addr_of_mut!((*data.as_ptr()).counters).write((counters & 0x1f) | ((value & 7) << 5))
-        }
+        crate::global::Loan::to(crate::gl!(&(crate::global::Loan::to(&data).r()).counters))
+            .write((counters & 0x1f) | ((value & 7) << 5))
     };
 }
 
@@ -149,17 +116,11 @@ fn take_reward_item(data: &crate::global::Global<WonderNewsMetadata>) -> u32 {
         set_news_type(data, 0)
     };
     let item = u32::from({
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            addr_of!((*data.as_ptr()).berry).read()
-        }
+        crate::global::Loan::to(crate::gl!(&(crate::global::Loan::to(&data).r()).berry)).read()
     }) + FIRST_BERRY_INDEX
         - 1;
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            addr_of_mut!((*data.as_ptr()).berry).write(0)
-        }
+        crate::global::Loan::to(crate::gl!(&(crate::global::Loan::to(&data).r()).berry)).write(0)
     };
     {
         increment_reward_counter(data)
@@ -169,7 +130,7 @@ fn take_reward_item(data: &crate::global::Global<WonderNewsMetadata>) -> u32 {
 
 #[unsafe(no_mangle)]
 pub fn WonderNews_SetReward(value: u32) {
-    let mut data = { GetSavedWonderNewsMetadata() };
+    let data = { GetSavedWonderNewsMetadata() };
     {
         set_news_type(data.r(), value as u8)
     };
@@ -179,27 +140,18 @@ pub fn WonderNews_SetReward(value: u32) {
         _ => return,
     };
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            addr_of_mut!((*data).berry).write(berry)
-        }
+        crate::global::Loan::to(crate::gl!(&(data.r()).berry)).write(berry)
     };
 }
 
 #[unsafe(no_mangle)]
 pub fn WonderNews_Reset() {
-    let mut data = { GetSavedWonderNewsMetadata() };
+    let data = { GetSavedWonderNewsMetadata() };
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            addr_of_mut!((*data).counters).write(0)
-        }
+        crate::global::Loan::to(crate::gl!(&(data.r()).counters)).write(0)
     };
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            addr_of_mut!((*data).berry).write(0)
-        }
+        crate::global::Loan::to(crate::gl!(&(data.r()).berry)).write(0)
     };
     let _ = { VarSet(VAR_WONDER_NEWS_STEP_COUNTER, 0) };
 }

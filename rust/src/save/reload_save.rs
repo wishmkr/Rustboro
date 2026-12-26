@@ -38,7 +38,7 @@ fn SetMainCallback2(a0: fn()) {
 pub fn reload_save() {
     // SAFETY: this runs from a callback with nothing borrowed; each step is
     // C's own, in C's order.
-    unsafe {
+    {
         // wipe EWRAM with interrupts off
         let ime = REG_IME.read_volatile();
         REG_IME.write_volatile(0);
@@ -51,7 +51,7 @@ pub fn reload_save() {
         ResetMenuAndMonGlobals();
         Save_ResetSaveCounters();
         LoadGameSave(SAVE_NORMAL);
-        let status = *(gSaveFileStatus.as_ptr().cast_const());
+        let status = gSaveFileStatus.get();
         if status == u16::from(SAVE_STATUS_EMPTY) || status == SAVE_STATUS_CORRUPT {
             Sav2_ClearSetDefault();
         }

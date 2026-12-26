@@ -102,27 +102,27 @@ const sAmplitudeY: usize = 4;
 const NUM_MUSIC_NOTE_PAL_TAGS: i32 = 3;
 
 static gAirWaveProjectileSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::battle_anim_effects_2::gAirWaveProjectileSpriteTemplate).cast());
+    Table::of(&crate::data::battle_anim_effects_2::gAirWaveProjectileSpriteTemplate);
 static gGrowAndShrinkAffineAnimCmds: Table<CArray<AffineAnimCmd, 4>> =
-    Table((&raw const crate::data::battle_anim_effects_2::gGrowAndShrinkAffineAnimCmds).cast());
+    Table::of(&crate::data::battle_anim_effects_2::gGrowAndShrinkAffineAnimCmds);
 static gSpeedDustPosTable: Table<CArray<CArray<i8, 2>, 4>> =
-    Table((&raw const crate::data::battle_anim_effects_2::gSpeedDustPosTable).cast());
+    Table::of(&crate::data::battle_anim_effects_2::gSpeedDustPosTable);
 static gSpeedDustSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::battle_anim_effects_2::gSpeedDustSpriteTemplate).cast());
+    Table::of(&crate::data::battle_anim_effects_2::gSpeedDustSpriteTemplate);
 static gSplashEffectAffineAnimCmds: Table<CArray<AffineAnimCmd, 4>> =
-    Table((&raw const crate::data::battle_anim_effects_2::gSplashEffectAffineAnimCmds).cast());
+    Table::of(&crate::data::battle_anim_effects_2::gSplashEffectAffineAnimCmds);
 static gStretchAttackerAffineAnimCmds: Table<CArray<AffineAnimCmd, 2>> =
-    Table((&raw const crate::data::battle_anim_effects_2::gStretchAttackerAffineAnimCmds).cast());
+    Table::of(&crate::data::battle_anim_effects_2::gStretchAttackerAffineAnimCmds);
 static gThrashMoveMonAffineAnimCmds: Table<CArray<AffineAnimCmd, 6>> =
-    Table((&raw const crate::data::battle_anim_effects_2::gThrashMoveMonAffineAnimCmds).cast());
+    Table::of(&crate::data::battle_anim_effects_2::gThrashMoveMonAffineAnimCmds);
 static sAffineAnims_StretchBattlerUp: Table<CArray<AffineAnimCmd, 3>> =
-    Table((&raw const crate::data::battle_anim_effects_2::sAffineAnims_StretchBattlerUp).cast());
+    Table::of(&crate::data::battle_anim_effects_2::sAffineAnims_StretchBattlerUp);
 static sAffineAnims_UproarDistortion: Table<CArray<AffineAnimCmd, 4>> =
-    Table((&raw const crate::data::battle_anim_effects_2::sAffineAnims_UproarDistortion).cast());
+    Table::of(&crate::data::battle_anim_effects_2::sAffineAnims_UproarDistortion);
 static sMusicNotePaletteTagsTable: Table<CArray<u16, 3>> =
-    Table((&raw const crate::data::battle_anim_effects_2::sMusicNotePaletteTagsTable).cast());
+    Table::of(&crate::data::battle_anim_effects_2::sMusicNotePaletteTagsTable);
 static sVoidLinesSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::battle_anim_effects_2::sVoidLinesSpriteTemplate).cast());
+    Table::of(&crate::data::battle_anim_effects_2::sVoidLinesSpriteTemplate);
 
 /// `AllocZeroed` with this module's view of its types.
 

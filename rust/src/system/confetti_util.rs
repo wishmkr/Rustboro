@@ -43,7 +43,7 @@ const FLAG_DUMMIED: u8 = 1 << 2;
 const PRIORITY_SHIFT: u32 = 3;
 const PRIORITY_MASK: u8 = 0b11 << PRIORITY_SHIFT;
 
-type ConfettiCallback = fn(crate::global::Link<u8>);
+pub type ConfettiCallback = fn(crate::global::Link<u8>);
 
 /// The anonymous `{ u8 count; struct ConfettiUtil *array; }` work block.
 /// The pointer is four-byte aligned, so `array` starts at byte 4.
@@ -90,14 +90,12 @@ fn oam_slot(slot: usize) -> crate::global::Link<u8> {
 #[inline]
 fn copy_dummy_oam_to(destination: crate::global::Loan<'_, u8>) {
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            core::ptr::copy_nonoverlapping(
-                &raw const (*crate::c::view::<u8, _>(&crate::sprite::gDummyOamData)),
-                destination.ptr(),
-                OAM_ENTRY_SIZE,
-            )
-        }
+        destination.copy_from(
+            crate::global::Rom::of(&*crate::c::view::<u8, _>(&crate::sprite::gDummyOamData))
+                .link()
+                .rom(),
+            OAM_ENTRY_SIZE,
+        )
     };
 }
 
@@ -184,10 +182,7 @@ pub fn ConfettiUtil_Free() -> u32 {
 
     let array = { work_array() };
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            core::ptr::write_bytes(array.ptr(), 0, count * CONFETTI_SIZE)
-        }
+        array.write_bytes(0, count * CONFETTI_SIZE)
     };
     {
         Free(array.ptr())
@@ -198,10 +193,7 @@ pub fn ConfettiUtil_Free() -> u32 {
         .write(crate::global::Link::NULL);
 
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            core::ptr::write_bytes(crate::gl!(WORK).ptr(), 0, WORK_SIZE)
-        }
+        crate::gl!(WORK).write_bytes(0, WORK_SIZE)
     };
     {
         Free(crate::gl!(WORK).ptr())
@@ -365,31 +357,19 @@ pub fn ConfettiUtil_AddNew(
     }
 
     let count = { work_count() } as usize;
-    let mut confetti = core::ptr::null_mut::<u8>();
+    let mut confetti = crate::global::Link::<u8>::NULL;
     let mut index = 0usize;
     while index < count {
         if { flags(index) } & FLAG_ACTIVE == 0 {
-            confetti = (entry(index)).ptr();
+            confetti = entry(index);
             {
-                unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    core::ptr::write_bytes(confetti, 0, CONFETTI_SIZE)
-                }
+                confetti.write_bytes(0, CONFETTI_SIZE)
             };
             {
-                unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    confetti.add(CONFETTI_ID).write_volatile(index as u8)
-                }
+                confetti.add(CONFETTI_ID).write_volatile(index as u8)
             };
             {
-                set_flag(
-                    unsafe {
-                        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                        crate::global::Link::new(confetti)
-                    },
-                    FLAG_ACTIVE | FLAG_ALLOW_UPDATES,
-                )
+                set_flag(confetti, FLAG_ACTIVE | FLAG_ALLOW_UPDATES)
             };
             break;
         }
@@ -401,14 +381,10 @@ pub fn ConfettiUtil_AddNew(
     }
 
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            core::ptr::copy_nonoverlapping(oam.as_ptr(), confetti.add(CONFETTI_OAM), OAM_ENTRY_SIZE)
-        }
+        confetti.add(CONFETTI_OAM).copy_from(oam, OAM_ENTRY_SIZE)
     };
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+        {
             confetti
                 .add(CONFETTI_TILE_TAG)
                 .cast::<u16>()
@@ -416,8 +392,7 @@ pub fn ConfettiUtil_AddNew(
         }
     };
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+        {
             confetti
                 .add(CONFETTI_PAL_TAG)
                 .cast::<u16>()
@@ -425,68 +400,29 @@ pub fn ConfettiUtil_AddNew(
         }
     };
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            confetti.add(CONFETTI_X).cast::<i16>().write_volatile(x)
-        }
+        confetti.add(CONFETTI_X).cast::<i16>().write_volatile(x)
     };
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            confetti.add(CONFETTI_Y).cast::<i16>().write_volatile(y)
-        }
+        confetti.add(CONFETTI_Y).cast::<i16>().write_volatile(y)
     };
     {
-        set_oam_palette_num(
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(confetti.add(CONFETTI_OAM))
-            },
-            IndexOfSpritePaletteTag(pal_tag),
-        )
+        set_oam_palette_num(confetti.add(CONFETTI_OAM), IndexOfSpritePaletteTag(pal_tag))
     };
 
     if priority < 4 {
         let slot = { confetti.wrapping_add(CONFETTI_FLAGS) };
-        let current = {
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                slot.read_volatile()
-            }
-        } & !PRIORITY_MASK;
+        let current = { slot.read_volatile() } & !PRIORITY_MASK;
         {
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                slot.write_volatile(current | (priority << PRIORITY_SHIFT))
-            }
+            slot.write_volatile(current | (priority << PRIORITY_SHIFT))
         };
         {
-            set_oam_priority(
-                unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new(confetti.add(CONFETTI_OAM))
-                },
-                priority,
-            )
+            set_oam_priority(confetti.add(CONFETTI_OAM), priority)
         };
     }
 
-    let _ = {
-        set_anim_and_tile_num(
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(confetti)
-            },
-            anim_num,
-        )
-    };
+    let _ = { set_anim_and_tile_num(confetti, anim_num) };
 
-    {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            confetti.add(CONFETTI_ID).read_volatile()
-        }
-    }
+    confetti.add(CONFETTI_ID).read_volatile()
 }
 
 #[unsafe(no_mangle)]
@@ -501,10 +437,7 @@ pub fn ConfettiUtil_Remove(id: u8) -> u8 {
 
     let confetti = { entry(id as usize) };
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            core::ptr::write_bytes(confetti.ptr(), 0, CONFETTI_SIZE)
-        }
+        confetti.write_bytes(0, CONFETTI_SIZE)
     };
     {
         set_oam_y(confetti.add(CONFETTI_OAM), DISPLAY_HEIGHT)

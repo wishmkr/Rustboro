@@ -60,7 +60,7 @@ const _: () = {
 };
 
 static Sio32ConnectionData: Table<CArray<u16, 4>> =
-    Table((&raw const crate::data::librfu_sio32id::Sio32ConnectionData).cast());
+    Table::of(&crate::data::librfu_sio32id::Sio32ConnectionData);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gRfuSIO32Id: crate::global::Global<RfuSIO32Id> = crate::global::Global::new(zeroed());
@@ -150,13 +150,10 @@ fn Sio32IDMain() -> i32 {
             );
             crate::global::Link::<u16>::io(67109384_).write_volatile(1);
             crate::gl!(gRfuSIO32Id.state = 1);
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                volatile_write(
-                    67109160_usize as *mut u16 as *mut u8,
-                    (67109160_usize as *mut u16 as *mut u8).read_volatile() | SIO_ENABLE as u8,
-                )
-            };
+            crate::c::port(
+                crate::global::Link::<u8>::io(67109160),
+                crate::global::Link::<u8>::io(67109160).read_volatile() | SIO_ENABLE as u8,
+            );
             break 'l1;
         }
         if sw1 == 1 {
@@ -233,13 +230,9 @@ pub(crate) fn Sio32IDIntr() {
     }
     if crate::gl!(gRfuSIO32Id.count) < 4 {
         crate::gl!(
-            gRfuSIO32Id.send_id = unsafe {
-                /* SAFETY: a pointer the game made itself, as in C. */
-                *Sio32ConnectionData
-                    .as_ptr()
-                    .cast_mut()
-                    .at(crate::gl!(gRfuSIO32Id.count))
-            }
+            gRfuSIO32Id.send_id = crate::global::Link::first(&Sio32ConnectionData)
+                .at(crate::gl!(gRfuSIO32Id.count))
+                .read()
         );
     } else {
         crate::gl!(gRfuSIO32Id.send_id = RFU_ID as u16);

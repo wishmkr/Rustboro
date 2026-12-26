@@ -106,7 +106,7 @@ fn SetBoxMonData(a0: &crate::global::Global<BoxPokemon>, a1: i32, a2: crate::glo
 #[inline]
 fn StringAppend<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringAppend(a0 as _, a1.rom().cast()).cast()
 }
@@ -114,7 +114,7 @@ fn StringAppend<'a>(
 #[inline]
 fn StringCopy<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringCopy(a0 as _, a1.rom().cast()).cast()
 }
@@ -122,7 +122,7 @@ fn StringCopy<'a>(
 #[inline]
 fn StringCopy_Nickname<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringCopy_Nickname(a0 as _, a1.rom().cast()).cast()
 }
@@ -138,16 +138,15 @@ const tWindowId: usize = 1;
 
 const EGG_MOVES_SPECIES_OFFSET: i32 = 20000;
 
-static gEggMoves: Table<CArray<u16, 1139>> =
-    Table((&raw const crate::data::daycare::gEggMoves).cast());
+static gEggMoves: Table<CArray<u16, 1139>> = Table::of(&crate::data::daycare::gEggMoves);
 static sCompatibilityMessages: Table<CArray<crate::global::Link<u8>, 4>> =
-    Table((&raw const crate::data::daycare::sCompatibilityMessages).cast());
+    Table::of(&crate::data::daycare::sCompatibilityMessages);
 static sDaycareLevelMenuWindowTemplate: Table<WindowTemplate> =
-    Table((&raw const crate::data::daycare::sDaycareLevelMenuWindowTemplate).cast());
+    Table::of(&crate::data::daycare::sDaycareLevelMenuWindowTemplate);
 static sDaycareListMenuLevelTemplate: Table<ListMenuTemplate> =
-    Table((&raw const crate::data::daycare::sDaycareListMenuLevelTemplate).cast());
+    Table::of(&crate::data::daycare::sDaycareListMenuLevelTemplate);
 static sJapaneseEggNickname: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::daycare::sJapaneseEggNickname).cast());
+    Table::of(&crate::data::daycare::sJapaneseEggNickname);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sHatchedEggLevelUpMoves: crate::global::Global<Aligned<CArray<u16, 50>>> =
@@ -179,16 +178,13 @@ pub fn GetMonNickname2<'a>(
         /* SAFETY: a local, which `unsafe` doesn't keep. */
         {
             /* SAFETY: a local, which `unsafe` doesn't keep. */
-            unsafe {
-                /* SAFETY: a local, which `unsafe` doesn't keep. */
-                crate::global::Link::new(nickname.as_mut_ptr())
-            }
+            crate::global::Loan::items(&mut nickname)
         }
     })
 }
 pub fn GetBoxMonNickname<'a>(
     mon: &'a crate::global::Global<BoxPokemon>,
-    dest: crate::global::Link<u8>,
+    dest: crate::global::Loan<'a, u8>,
 ) -> crate::global::Loan<'a, u8> {
     let mut nickname: CArray<u8, 20> = zeroed();
     GetBoxMonData3(
@@ -200,10 +196,7 @@ pub fn GetBoxMonNickname<'a>(
         /* SAFETY: a local, which `unsafe` doesn't keep. */
         {
             /* SAFETY: a local, which `unsafe` doesn't keep. */
-            unsafe {
-                /* SAFETY: a local, which `unsafe` doesn't keep. */
-                crate::global::Link::new(nickname.as_mut_ptr())
-            }
+            crate::global::Loan::items(&mut nickname)
         }
     })
 }
@@ -935,17 +928,12 @@ pub fn CreateEgg(mon: &crate::global::Global<Pokemon>, species: u16, setHotSprin
         crate::global::Rom::of(&*sJapaneseEggNickname).link().cast(),
     );
     SetMonData(mon, MON_DATA_FRIENDSHIP, {
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(
-                ((&raw const (*crate::c::view::<CArray<SpeciesInfo, 0>, _>(
-                    &crate::data::pokemon::gSpeciesInfo,
-                ))[species]
-                    .eggCycles)
-                    .cast_mut() as *mut c_void)
-                    .cast(),
-            )
-        }
+        crate::global::Rom::of(
+            &(*crate::c::view::<CArray<SpeciesInfo, 0>, _>(&crate::data::pokemon::gSpeciesInfo))
+                [species]
+                .eggCycles,
+        )
+        .link()
     });
     SetMonData(
         mon,
@@ -1002,17 +990,12 @@ fn SetInitialEggData(
         crate::global::Rom::of(&*sJapaneseEggNickname).link().cast(),
     );
     SetMonData(mon, MON_DATA_FRIENDSHIP, {
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(
-                ((&raw const (*crate::c::view::<CArray<SpeciesInfo, 0>, _>(
-                    &crate::data::pokemon::gSpeciesInfo,
-                ))[species]
-                    .eggCycles)
-                    .cast_mut() as *mut c_void)
-                    .cast(),
-            )
-        }
+        crate::global::Rom::of(
+            &(*crate::c::view::<CArray<SpeciesInfo, 0>, _>(&crate::data::pokemon::gSpeciesInfo))
+                [species]
+                .eggCycles,
+        )
+        .link()
     });
     SetMonData(
         mon,
@@ -1212,15 +1195,10 @@ fn GetDaycareCompatibilityScore(daycare: &crate::global::Global<DayCare>) -> u8 
         if genders[0] == MON_GENDERLESS as u32 || genders[1] == MON_GENDERLESS as u32 {
             return PARENTS_INCOMPATIBLE;
         }
+        let [first, second] = &mut eggGroups.0;
         if EggGroupsOverlap(
-            unsafe {
-                /* SAFETY: a local, which `EggGroupsOverlap` doesn't keep. */
-                crate::global::Link::new(eggGroups[0].as_mut_ptr())
-            },
-            unsafe {
-                /* SAFETY: a local, which `EggGroupsOverlap` doesn't keep. */
-                crate::global::Link::new(eggGroups[1].as_mut_ptr())
-            },
+            crate::global::Loan::items(first),
+            crate::global::Loan::items(second),
         ) == 0
         {
             return PARENTS_INCOMPATIBLE;
@@ -1290,7 +1268,10 @@ pub fn NameHasGenderSymbol(name: crate::global::Loan<'_, u8>, genderRatio: u8) -
     }
     FALSE
 }
-fn AppendGenderSymbol(name: crate::global::Link<u8>, gender: u8) -> crate::global::Link<u8> {
+fn AppendGenderSymbol(
+    name: crate::global::Loan<'_, u8>,
+    gender: u8,
+) -> crate::global::Loan<'_, u8> {
     if gender == MON_MALE {
         if NameHasGenderSymbol(name, MON_MALE) == 0 {
             return StringAppend(
@@ -1310,9 +1291,9 @@ fn AppendGenderSymbol(name: crate::global::Link<u8>, gender: u8) -> crate::globa
     )
 }
 fn AppendMonGenderSymbol(
-    name: crate::global::Link<u8>,
+    name: crate::global::Loan<'_, u8>,
     boxMon: crate::global::Ref<BoxPokemon>,
-) -> crate::global::Link<u8> {
+) -> crate::global::Loan<'_, u8> {
     AppendGenderSymbol(name, GetBoxMonGender(boxMon))
 }
 fn GetDaycareLevelMenuText(
@@ -1322,30 +1303,21 @@ fn GetDaycareLevelMenuText(
     let mut monNames: CArray<CArray<u8, 20>, 2> = zeroed();
     *dest = EOS;
     for i in 0..DAYCARE_MON_COUNT {
-        GetBoxMonNickname(crate::gl!(&daycare.mons[i].mon), unsafe {
-            /* SAFETY: a local, which `GetBoxMonNickname` doesn't keep. */
-            crate::global::Link::new(monNames[i].as_mut_ptr())
-        });
+        GetBoxMonNickname(
+            crate::gl!(&daycare.mons[i].mon),
+            crate::global::Loan::items(&mut monNames[i]),
+        );
         AppendMonGenderSymbol(
-            unsafe {
-                /* SAFETY: a local, which `AppendMonGenderSymbol` doesn't keep. */
-                crate::global::Link::new(monNames[i].as_mut_ptr())
-            },
+            crate::global::Loan::items(&mut monNames[i]),
             crate::gl!(&daycare.mons[i].mon),
         );
     }
-    StringCopy(dest, unsafe {
-        /* SAFETY: a local, which `StringCopy` doesn't keep. */
-        crate::global::Link::new(monNames[0].as_mut_ptr())
-    });
+    StringCopy(dest, crate::global::Loan::items(&mut monNames[0]));
     StringAppend(
         dest,
         crate::global::Link::table(&crate::data::strings::gText_NewLine2),
     );
-    StringAppend(dest, unsafe {
-        /* SAFETY: a local, which `StringAppend` doesn't keep. */
-        crate::global::Link::new(monNames[1].as_mut_ptr())
-    });
+    StringAppend(dest, crate::global::Loan::items(&mut monNames[1]));
     StringAppend(
         dest,
         crate::global::Link::table(&crate::data::strings::gText_NewLine2),
@@ -1410,26 +1382,15 @@ fn DaycarePrintMonNickname(
     y: u32,
 ) {
     let mut nickname: CArray<u8, 20> = zeroed();
-    GetBoxMonNickname(crate::gl!(&daycare.mons[daycareSlotId].mon), unsafe {
-        /* SAFETY: a local, which `GetBoxMonNickname` doesn't keep. */
-        crate::global::Link::new(nickname.as_mut_ptr())
-    });
+    GetBoxMonNickname(
+        crate::gl!(&daycare.mons[daycareSlotId].mon),
+        crate::global::Loan::items(&mut nickname),
+    );
     AppendMonGenderSymbol(
-        unsafe {
-            /* SAFETY: a local, which `AppendMonGenderSymbol` doesn't keep. */
-            crate::global::Link::new(nickname.as_mut_ptr())
-        },
+        crate::global::Loan::items(&mut nickname),
         crate::gl!(&daycare.mons[daycareSlotId].mon),
     );
-    DaycareAddTextPrinter(
-        windowId,
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(nickname.as_mut_ptr())
-        },
-        8,
-        y,
-    );
+    DaycareAddTextPrinter(windowId, crate::global::Loan::items(&mut nickname), 8, y);
 }
 fn DaycarePrintMonLvl(
     daycare: &crate::global::Global<DayCare>,

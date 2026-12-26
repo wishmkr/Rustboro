@@ -64,95 +64,87 @@ const _: () = {
 
 pub(crate) static gTilesetAnims_BattleFrontierOutsideEast_Flag: Table<
     CArray<crate::global::Link<u16>, 4>,
-> = Table(
-    (&raw const crate::data::tileset_anims::gTilesetAnims_BattleFrontierOutsideEast_Flag).cast(),
-);
+> = Table::of(&crate::data::tileset_anims::gTilesetAnims_BattleFrontierOutsideEast_Flag);
 pub(crate) static gTilesetAnims_BattleFrontierOutsideWest_Flag: Table<
     CArray<crate::global::Link<u16>, 4>,
-> = Table(
-    (&raw const crate::data::tileset_anims::gTilesetAnims_BattleFrontierOutsideWest_Flag).cast(),
-);
+> = Table::of(&crate::data::tileset_anims::gTilesetAnims_BattleFrontierOutsideWest_Flag);
 pub(crate) static gTilesetAnims_BattlePyramid_StatueShadow: Table<
     CArray<crate::global::Link<u16>, 3>,
-> = Table((&raw const crate::data::tileset_anims::gTilesetAnims_BattlePyramid_StatueShadow).cast());
+> = Table::of(&crate::data::tileset_anims::gTilesetAnims_BattlePyramid_StatueShadow);
 pub(crate) static gTilesetAnims_BattlePyramid_Torch: Table<CArray<crate::global::Link<u16>, 3>> =
-    Table((&raw const crate::data::tileset_anims::gTilesetAnims_BattlePyramid_Torch).cast());
+    Table::of(&crate::data::tileset_anims::gTilesetAnims_BattlePyramid_Torch);
 pub(crate) static gTilesetAnims_BikeShop_BlinkingLights: Table<
     CArray<crate::global::Link<u16>, 2>,
-> = Table((&raw const crate::data::tileset_anims::gTilesetAnims_BikeShop_BlinkingLights).cast());
+> = Table::of(&crate::data::tileset_anims::gTilesetAnims_BikeShop_BlinkingLights);
 pub(crate) static gTilesetAnims_Building_TvTurnedOn: Table<CArray<crate::global::Link<u16>, 2>> =
-    Table((&raw const crate::data::tileset_anims::gTilesetAnims_Building_TvTurnedOn).cast());
+    Table::of(&crate::data::tileset_anims::gTilesetAnims_Building_TvTurnedOn);
 pub(crate) static gTilesetAnims_Dewford_Flag: Table<CArray<crate::global::Link<u16>, 4>> =
-    Table((&raw const crate::data::tileset_anims::gTilesetAnims_Dewford_Flag).cast());
+    Table::of(&crate::data::tileset_anims::gTilesetAnims_Dewford_Flag);
 pub(crate) static gTilesetAnims_EliteFour_FloorLight: Table<CArray<crate::global::Link<u16>, 2>> =
-    Table((&raw const crate::data::tileset_anims::gTilesetAnims_EliteFour_FloorLight).cast());
+    Table::of(&crate::data::tileset_anims::gTilesetAnims_EliteFour_FloorLight);
 pub(crate) static gTilesetAnims_EliteFour_WallLights: Table<CArray<crate::global::Link<u16>, 4>> =
-    Table((&raw const crate::data::tileset_anims::gTilesetAnims_EliteFour_WallLights).cast());
+    Table::of(&crate::data::tileset_anims::gTilesetAnims_EliteFour_WallLights);
 pub(crate) static gTilesetAnims_EverGrande_Flowers: Table<CArray<crate::global::Link<u16>, 8>> =
-    Table((&raw const crate::data::tileset_anims::gTilesetAnims_EverGrande_Flowers).cast());
+    Table::of(&crate::data::tileset_anims::gTilesetAnims_EverGrande_Flowers);
 pub(crate) static gTilesetAnims_EverGrande_VDests: Table<CArray<crate::global::Link<u16>, 8>> =
-    Table((&raw const crate::data::tileset_anims::gTilesetAnims_EverGrande_VDests).cast());
+    Table::of(&crate::data::tileset_anims::gTilesetAnims_EverGrande_VDests);
 pub(crate) static gTilesetAnims_General_Flower: Table<CArray<crate::global::Link<u16>, 4>> =
-    Table((&raw const crate::data::tileset_anims::gTilesetAnims_General_Flower).cast());
+    Table::of(&crate::data::tileset_anims::gTilesetAnims_General_Flower);
 pub(crate) static gTilesetAnims_General_LandWaterEdge: Table<CArray<crate::global::Link<u16>, 4>> =
-    Table((&raw const crate::data::tileset_anims::gTilesetAnims_General_LandWaterEdge).cast());
+    Table::of(&crate::data::tileset_anims::gTilesetAnims_General_LandWaterEdge);
 pub(crate) static gTilesetAnims_General_SandWaterEdge: Table<CArray<crate::global::Link<u16>, 8>> =
-    Table((&raw const crate::data::tileset_anims::gTilesetAnims_General_SandWaterEdge).cast());
+    Table::of(&crate::data::tileset_anims::gTilesetAnims_General_SandWaterEdge);
 pub(crate) static gTilesetAnims_General_Water: Table<CArray<crate::global::Link<u16>, 8>> =
-    Table((&raw const crate::data::tileset_anims::gTilesetAnims_General_Water).cast());
+    Table::of(&crate::data::tileset_anims::gTilesetAnims_General_Water);
 pub(crate) static gTilesetAnims_General_Waterfall: Table<CArray<crate::global::Link<u16>, 4>> =
-    Table((&raw const crate::data::tileset_anims::gTilesetAnims_General_Waterfall).cast());
+    Table::of(&crate::data::tileset_anims::gTilesetAnims_General_Waterfall);
 pub(crate) static gTilesetAnims_Lavaridge_Cave_Lava: Table<CArray<crate::global::Link<u16>, 4>> =
-    Table((&raw const crate::data::tileset_anims::gTilesetAnims_Lavaridge_Cave_Lava).cast());
+    Table::of(&crate::data::tileset_anims::gTilesetAnims_Lavaridge_Cave_Lava);
 pub(crate) static gTilesetAnims_Lavaridge_Steam: Table<CArray<crate::global::Link<u16>, 4>> =
-    Table((&raw const crate::data::tileset_anims::gTilesetAnims_Lavaridge_Steam).cast());
+    Table::of(&crate::data::tileset_anims::gTilesetAnims_Lavaridge_Steam);
 pub(crate) static gTilesetAnims_MauvilleGym_ElectricGates: Table<
     CArray<crate::global::Link<u16>, 2>,
-> = Table((&raw const crate::data::tileset_anims::gTilesetAnims_MauvilleGym_ElectricGates).cast());
+> = Table::of(&crate::data::tileset_anims::gTilesetAnims_MauvilleGym_ElectricGates);
 pub(crate) static gTilesetAnims_Mauville_Flower1: Table<CArray<crate::global::Link<u16>, 12>> =
-    Table((&raw const crate::data::tileset_anims::gTilesetAnims_Mauville_Flower1).cast());
+    Table::of(&crate::data::tileset_anims::gTilesetAnims_Mauville_Flower1);
 pub(crate) static gTilesetAnims_Mauville_Flower1_B: Table<CArray<crate::global::Link<u16>, 4>> =
-    Table((&raw const crate::data::tileset_anims::gTilesetAnims_Mauville_Flower1_B).cast());
+    Table::of(&crate::data::tileset_anims::gTilesetAnims_Mauville_Flower1_B);
 pub(crate) static gTilesetAnims_Mauville_Flower1_VDests: Table<
     CArray<crate::global::Link<u16>, 8>,
-> = Table((&raw const crate::data::tileset_anims::gTilesetAnims_Mauville_Flower1_VDests).cast());
+> = Table::of(&crate::data::tileset_anims::gTilesetAnims_Mauville_Flower1_VDests);
 pub(crate) static gTilesetAnims_Mauville_Flower2: Table<CArray<crate::global::Link<u16>, 12>> =
-    Table((&raw const crate::data::tileset_anims::gTilesetAnims_Mauville_Flower2).cast());
+    Table::of(&crate::data::tileset_anims::gTilesetAnims_Mauville_Flower2);
 pub(crate) static gTilesetAnims_Mauville_Flower2_B: Table<CArray<crate::global::Link<u16>, 4>> =
-    Table((&raw const crate::data::tileset_anims::gTilesetAnims_Mauville_Flower2_B).cast());
+    Table::of(&crate::data::tileset_anims::gTilesetAnims_Mauville_Flower2_B);
 pub(crate) static gTilesetAnims_Mauville_Flower2_VDests: Table<
     CArray<crate::global::Link<u16>, 8>,
-> = Table((&raw const crate::data::tileset_anims::gTilesetAnims_Mauville_Flower2_VDests).cast());
+> = Table::of(&crate::data::tileset_anims::gTilesetAnims_Mauville_Flower2_VDests);
 pub(crate) static gTilesetAnims_Pacifidlog_LogBridges: Table<CArray<crate::global::Link<u16>, 4>> =
-    Table((&raw const crate::data::tileset_anims::gTilesetAnims_Pacifidlog_LogBridges).cast());
+    Table::of(&crate::data::tileset_anims::gTilesetAnims_Pacifidlog_LogBridges);
 pub(crate) static gTilesetAnims_Pacifidlog_WaterCurrents: Table<
     CArray<crate::global::Link<u16>, 8>,
-> = Table((&raw const crate::data::tileset_anims::gTilesetAnims_Pacifidlog_WaterCurrents).cast());
+> = Table::of(&crate::data::tileset_anims::gTilesetAnims_Pacifidlog_WaterCurrents);
 pub(crate) static gTilesetAnims_Rustboro_Fountain: Table<CArray<crate::global::Link<u16>, 2>> =
-    Table((&raw const crate::data::tileset_anims::gTilesetAnims_Rustboro_Fountain).cast());
+    Table::of(&crate::data::tileset_anims::gTilesetAnims_Rustboro_Fountain);
 pub(crate) static gTilesetAnims_Rustboro_WindyWater: Table<CArray<crate::global::Link<u16>, 8>> =
-    Table((&raw const crate::data::tileset_anims::gTilesetAnims_Rustboro_WindyWater).cast());
+    Table::of(&crate::data::tileset_anims::gTilesetAnims_Rustboro_WindyWater);
 pub(crate) static gTilesetAnims_Rustboro_WindyWater_VDests: Table<
     CArray<crate::global::Link<u16>, 8>,
-> = Table((&raw const crate::data::tileset_anims::gTilesetAnims_Rustboro_WindyWater_VDests).cast());
+> = Table::of(&crate::data::tileset_anims::gTilesetAnims_Rustboro_WindyWater_VDests);
 pub(crate) static gTilesetAnims_Slateport_Balloons: Table<CArray<crate::global::Link<u16>, 4>> =
-    Table((&raw const crate::data::tileset_anims::gTilesetAnims_Slateport_Balloons).cast());
+    Table::of(&crate::data::tileset_anims::gTilesetAnims_Slateport_Balloons);
 pub(crate) static gTilesetAnims_SootopolisGym_FrontWaterfall: Table<
     CArray<crate::global::Link<u16>, 3>,
-> = Table(
-    (&raw const crate::data::tileset_anims::gTilesetAnims_SootopolisGym_FrontWaterfall).cast(),
-);
+> = Table::of(&crate::data::tileset_anims::gTilesetAnims_SootopolisGym_FrontWaterfall);
 pub(crate) static gTilesetAnims_SootopolisGym_SideWaterfall: Table<
     CArray<crate::global::Link<u16>, 3>,
-> = Table(
-    (&raw const crate::data::tileset_anims::gTilesetAnims_SootopolisGym_SideWaterfall).cast(),
-);
+> = Table::of(&crate::data::tileset_anims::gTilesetAnims_SootopolisGym_SideWaterfall);
 pub(crate) static gTilesetAnims_Sootopolis_StormyWater: Table<CArray<crate::global::Link<u16>, 8>> =
-    Table((&raw const crate::data::tileset_anims::gTilesetAnims_Sootopolis_StormyWater).cast());
+    Table::of(&crate::data::tileset_anims::gTilesetAnims_Sootopolis_StormyWater);
 pub(crate) static gTilesetAnims_Underwater_Seaweed: Table<CArray<crate::global::Link<u16>, 4>> =
-    Table((&raw const crate::data::tileset_anims::gTilesetAnims_Underwater_Seaweed).cast());
+    Table::of(&crate::data::tileset_anims::gTilesetAnims_Underwater_Seaweed);
 static sTilesetAnims_BattleDomeFloorLightPals: Table<CArray<crate::global::Link<u16>, 4>> =
-    Table((&raw const crate::data::tileset_anims::sTilesetAnims_BattleDomeFloorLightPals).cast());
+    Table::of(&crate::data::tileset_anims::sTilesetAnims_BattleDomeFloorLightPals);
 
 pub(crate) static sTilesetDMA3TransferBuffer: crate::global::Global<
     CArray<sTilesetDMA3TransferBuffer_0_t, 20>,

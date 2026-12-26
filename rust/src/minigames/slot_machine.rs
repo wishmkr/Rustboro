@@ -418,177 +418,171 @@ const WIN_INFO: u8 = 1;
 const WIN_MSG: u8 = 0;
 
 static sBetToMatchLineIds: Table<CArray<CArray<u8, 2>, 3>> =
-    Table((&raw const crate::data::slot_machine::sBetToMatchLineIds).cast());
+    Table::of(&crate::data::slot_machine::sBetToMatchLineIds);
 static sBgTemplates: Table<CArray<BgTemplate, 4>> =
-    Table((&raw const crate::data::slot_machine::sBgTemplates).cast());
+    Table::of(&crate::data::slot_machine::sBgTemplates);
 static sBiasProbabilities_Regular: Table<CArray<CArray<u8, 6>, 5>> =
-    Table((&raw const crate::data::slot_machine::sBiasProbabilities_Regular).cast());
+    Table::of(&crate::data::slot_machine::sBiasProbabilities_Regular);
 static sBiasProbabilities_Special: Table<CArray<CArray<u8, 6>, 3>> =
-    Table((&raw const crate::data::slot_machine::sBiasProbabilities_Special).cast());
-static sBiasSymbols: Table<CArray<u8, 8>> =
-    Table((&raw const crate::data::slot_machine::sBiasSymbols).cast());
+    Table::of(&crate::data::slot_machine::sBiasProbabilities_Special);
+static sBiasSymbols: Table<CArray<u8, 8>> = Table::of(&crate::data::slot_machine::sBiasSymbols);
 static sBiasesRegular: Table<CArray<u16, 5>> =
-    Table((&raw const crate::data::slot_machine::sBiasesRegular).cast());
+    Table::of(&crate::data::slot_machine::sBiasesRegular);
 static sBiasesSpecial: Table<CArray<u16, 3>> =
-    Table((&raw const crate::data::slot_machine::sBiasesSpecial).cast());
+    Table::of(&crate::data::slot_machine::sBiasesSpecial);
 static sColors_ReeltimeHelp: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::slot_machine::sColors_ReeltimeHelp).cast());
+    Table::of(&crate::data::slot_machine::sColors_ReeltimeHelp);
 static sDarkMatchLinePalTable: Table<CArray<crate::global::Link<u16>, 5>> =
-    Table((&raw const crate::data::slot_machine::sDarkMatchLinePalTable).cast());
+    Table::of(&crate::data::slot_machine::sDarkMatchLinePalTable);
 static sDecideStop_Bias: Table<CArray<Option<fn() -> u8>, 3>> =
-    Table((&raw const crate::data::slot_machine::sDecideStop_Bias).cast());
+    Table::of(&crate::data::slot_machine::sDecideStop_Bias);
 static sDecideStop_Bias_Reel1_Bets: Table<CArray<Option<fn(u8, u8) -> u8>, 3>> =
-    Table((&raw const crate::data::slot_machine::sDecideStop_Bias_Reel1_Bets).cast());
+    Table::of(&crate::data::slot_machine::sDecideStop_Bias_Reel1_Bets);
 static sDecideStop_Bias_Reel2_Bets: Table<CArray<Option<fn() -> u8>, 3>> =
-    Table((&raw const crate::data::slot_machine::sDecideStop_Bias_Reel2_Bets).cast());
+    Table::of(&crate::data::slot_machine::sDecideStop_Bias_Reel2_Bets);
 static sDecideStop_Bias_Reel3_Bets: Table<CArray<Option<fn(u8) -> u8>, 3>> =
-    Table((&raw const crate::data::slot_machine::sDecideStop_Bias_Reel3_Bets).cast());
+    Table::of(&crate::data::slot_machine::sDecideStop_Bias_Reel3_Bets);
 static sDecideStop_NoBias: Table<CArray<Option<fn()>, 3>> =
-    Table((&raw const crate::data::slot_machine::sDecideStop_NoBias).cast());
+    Table::of(&crate::data::slot_machine::sDecideStop_NoBias);
 static sDecideStop_NoBias_Reel2_Bets: Table<CArray<Option<fn()>, 3>> =
-    Table((&raw const crate::data::slot_machine::sDecideStop_NoBias_Reel2_Bets).cast());
+    Table::of(&crate::data::slot_machine::sDecideStop_NoBias_Reel2_Bets);
 static sDecideStop_NoBias_Reel3_Bets: Table<CArray<Option<fn()>, 3>> =
-    Table((&raw const crate::data::slot_machine::sDecideStop_NoBias_Reel3_Bets).cast());
+    Table::of(&crate::data::slot_machine::sDecideStop_NoBias_Reel3_Bets);
 static sDigitalDisplaySceneExitCallbacks: Table<CArray<Option<fn()>, 7>> =
-    Table((&raw const crate::data::slot_machine::sDigitalDisplaySceneExitCallbacks).cast());
+    Table::of(&crate::data::slot_machine::sDigitalDisplaySceneExitCallbacks);
 static sDigitalDisplayScenes: Table<CArray<crate::global::Link<DigitalDisplaySprite>, 7>> =
-    Table((&raw const crate::data::slot_machine::sDigitalDisplayScenes).cast());
+    Table::of(&crate::data::slot_machine::sDigitalDisplayScenes);
 static sDigitalDisplayTasks: Table<CArray<Option<fn(crate::global::Ref<Task>)>, 1>> =
-    Table((&raw const crate::data::slot_machine::sDigitalDisplayTasks).cast());
+    Table::of(&crate::data::slot_machine::sDigitalDisplayTasks);
 static sDigitalDisplay_Pal: Table<*mut u16> =
-    Table((&raw const crate::data::slot_machine::sDigitalDisplay_Pal).cast());
+    Table::of(&crate::data::slot_machine::sDigitalDisplay_Pal);
 static sDigitalDisplay_SpriteCallbacks: Table<CArray<Option<fn(crate::global::Ref<Sprite>)>, 35>> =
-    Table((&raw const crate::data::slot_machine::sDigitalDisplay_SpriteCallbacks).cast());
+    Table::of(&crate::data::slot_machine::sDigitalDisplay_SpriteCallbacks);
 static sDigitalDisplay_SpriteCoords: Table<CArray<CArray<i16, 2>, 35>> =
-    Table((&raw const crate::data::slot_machine::sDigitalDisplay_SpriteCoords).cast());
-static sEmptyTilemap: Table<CArray<u16, 1>> =
-    Table((&raw const crate::data::slot_machine::sEmptyTilemap).cast());
+    Table::of(&crate::data::slot_machine::sDigitalDisplay_SpriteCoords);
+static sEmptyTilemap: Table<CArray<u16, 1>> = Table::of(&crate::data::slot_machine::sEmptyTilemap);
 static sFlashingLightsPalTable: Table<CArray<crate::global::Link<u16>, 3>> =
-    Table((&raw const crate::data::slot_machine::sFlashingLightsPalTable).cast());
+    Table::of(&crate::data::slot_machine::sFlashingLightsPalTable);
 static sInfoBoxTasks: Table<CArray<Option<fn(crate::global::Ref<Task>)>, 15>> =
-    Table((&raw const crate::data::slot_machine::sInfoBoxTasks).cast());
+    Table::of(&crate::data::slot_machine::sInfoBoxTasks);
 static sInitialReelPositions: Table<CArray<CArray<i16, 2>, 3>> =
-    Table((&raw const crate::data::slot_machine::sInitialReelPositions).cast());
+    Table::of(&crate::data::slot_machine::sInitialReelPositions);
 static sLitMatchLinePalTable: Table<CArray<crate::global::Link<u16>, 5>> =
-    Table((&raw const crate::data::slot_machine::sLitMatchLinePalTable).cast());
+    Table::of(&crate::data::slot_machine::sLitMatchLinePalTable);
 static sMatchLinePalOffsets: Table<CArray<u8, 5>> =
-    Table((&raw const crate::data::slot_machine::sMatchLinePalOffsets).cast());
+    Table::of(&crate::data::slot_machine::sMatchLinePalOffsets);
 static sMatchLinesPerBet: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::slot_machine::sMatchLinesPerBet).cast());
+    Table::of(&crate::data::slot_machine::sMatchLinesPerBet);
 static sPayoutTasks: Table<CArray<Option<fn(crate::global::Ref<Task>) -> u8>, 3>> =
-    Table((&raw const crate::data::slot_machine::sPayoutTasks).cast());
+    Table::of(&crate::data::slot_machine::sPayoutTasks);
 static sPikaPowerBoltTasks: Table<CArray<Option<fn(crate::global::Ref<Task>)>, 4>> =
-    Table((&raw const crate::data::slot_machine::sPikaPowerBoltTasks).cast());
+    Table::of(&crate::data::slot_machine::sPikaPowerBoltTasks);
 static sPikaPowerTileTable: Table<CArray<CArray<u16, 2>, 3>> =
-    Table((&raw const crate::data::slot_machine::sPikaPowerTileTable).cast());
+    Table::of(&crate::data::slot_machine::sPikaPowerTileTable);
 static sPikachuAuraFlashDelays: Table<CArray<i16, 4>> =
-    Table((&raw const crate::data::slot_machine::sPikachuAuraFlashDelays).cast());
+    Table::of(&crate::data::slot_machine::sPikachuAuraFlashDelays);
 static sPokeballShiningPalTable: Table<CArray<crate::global::Link<u16>, 4>> =
-    Table((&raw const crate::data::slot_machine::sPokeballShiningPalTable).cast());
+    Table::of(&crate::data::slot_machine::sPokeballShiningPalTable);
 static sQuarterSpeed_ProbabilityBoost: Table<CArray<u16, 5>> =
-    Table((&raw const crate::data::slot_machine::sQuarterSpeed_ProbabilityBoost).cast());
+    Table::of(&crate::data::slot_machine::sQuarterSpeed_ProbabilityBoost);
 static sReelBackground_Tilemap: Table<*mut u8> =
-    Table((&raw const crate::data::slot_machine::sReelBackground_Tilemap).cast());
+    Table::of(&crate::data::slot_machine::sReelBackground_Tilemap);
 static sReelButtonOffsets: Table<CArray<i16, 3>> =
-    Table((&raw const crate::data::slot_machine::sReelButtonOffsets).cast());
+    Table::of(&crate::data::slot_machine::sReelButtonOffsets);
 static sReelStopButtonTasks: Table<CArray<Option<fn(crate::global::Ref<Task>, u8)>, 3>> =
-    Table((&raw const crate::data::slot_machine::sReelStopButtonTasks).cast());
+    Table::of(&crate::data::slot_machine::sReelStopButtonTasks);
 static sReelStopShocks: Table<CArray<u16, 5>> =
-    Table((&raw const crate::data::slot_machine::sReelStopShocks).cast());
+    Table::of(&crate::data::slot_machine::sReelStopShocks);
 static sReelSymbols: Table<CArray<CArray<u8, 21>, 3>> =
-    Table((&raw const crate::data::slot_machine::sReelSymbols).cast());
+    Table::of(&crate::data::slot_machine::sReelSymbols);
 static sReelTasks: Table<CArray<Option<fn(crate::global::Ref<Task>) -> u8>, 5>> =
-    Table((&raw const crate::data::slot_machine::sReelTasks).cast());
+    Table::of(&crate::data::slot_machine::sReelTasks);
 static sReelTimeBoltDelays: Table<CArray<i16, 4>> =
-    Table((&raw const crate::data::slot_machine::sReelTimeBoltDelays).cast());
+    Table::of(&crate::data::slot_machine::sReelTimeBoltDelays);
 static sReelTimeExplodeProbability: Table<CArray<u16, 5>> =
-    Table((&raw const crate::data::slot_machine::sReelTimeExplodeProbability).cast());
-static sReelTimeGfx: Table<CArray<u32, 1109>> =
-    Table((&raw const crate::data::slot_machine::sReelTimeGfx).cast());
+    Table::of(&crate::data::slot_machine::sReelTimeExplodeProbability);
+static sReelTimeGfx: Table<CArray<u32, 1109>> = Table::of(&crate::data::slot_machine::sReelTimeGfx);
 static sReelTimePikachuAnimIds: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::slot_machine::sReelTimePikachuAnimIds).cast());
+    Table::of(&crate::data::slot_machine::sReelTimePikachuAnimIds);
 static sReelTimeProbabilities_LuckyGame: Table<CArray<CArray<u8, 17>, 6>> =
-    Table((&raw const crate::data::slot_machine::sReelTimeProbabilities_LuckyGame).cast());
+    Table::of(&crate::data::slot_machine::sReelTimeProbabilities_LuckyGame);
 static sReelTimeProbabilities_NormalGame: Table<CArray<CArray<u8, 17>, 6>> =
-    Table((&raw const crate::data::slot_machine::sReelTimeProbabilities_NormalGame).cast());
+    Table::of(&crate::data::slot_machine::sReelTimeProbabilities_NormalGame);
 static sReelTimeSpeed_Probabilities: Table<CArray<CArray<u16, 2>, 5>> =
-    Table((&raw const crate::data::slot_machine::sReelTimeSpeed_Probabilities).cast());
+    Table::of(&crate::data::slot_machine::sReelTimeSpeed_Probabilities);
 static sReelTimeSymbols: Table<CArray<u8, 6>> =
-    Table((&raw const crate::data::slot_machine::sReelTimeSymbols).cast());
+    Table::of(&crate::data::slot_machine::sReelTimeSymbols);
 static sReelTimeTasks: Table<CArray<Option<fn(crate::global::Ref<Task>)>, 19>> =
-    Table((&raw const crate::data::slot_machine::sReelTimeTasks).cast());
+    Table::of(&crate::data::slot_machine::sReelTimeTasks);
 static sReelTimeWindow_Tilemap: Table<CArray<u16, 220>> =
-    Table((&raw const crate::data::slot_machine::sReelTimeWindow_Tilemap).cast());
+    Table::of(&crate::data::slot_machine::sReelTimeWindow_Tilemap);
 static sSlotMachineMenu_Pal: Table<*mut u16> =
-    Table((&raw const crate::data::slot_machine::sSlotMachineMenu_Pal).cast());
+    Table::of(&crate::data::slot_machine::sSlotMachineMenu_Pal);
 static sSlotMachineSpritePalettes: Table<CArray<SpritePalette, 9>> =
-    Table((&raw const crate::data::slot_machine::sSlotMachineSpritePalettes).cast());
+    Table::of(&crate::data::slot_machine::sSlotMachineSpritePalettes);
 static sSlotMachineSpriteSheets: Table<CArray<SpriteSheet, 22>> =
-    Table((&raw const crate::data::slot_machine::sSlotMachineSpriteSheets).cast());
+    Table::of(&crate::data::slot_machine::sSlotMachineSpriteSheets);
 static sSlotMatchFlags: Table<CArray<u16, 9>> =
-    Table((&raw const crate::data::slot_machine::sSlotMatchFlags).cast());
-static sSlotPayouts: Table<CArray<u16, 9>> =
-    Table((&raw const crate::data::slot_machine::sSlotPayouts).cast());
+    Table::of(&crate::data::slot_machine::sSlotMatchFlags);
+static sSlotPayouts: Table<CArray<u16, 9>> = Table::of(&crate::data::slot_machine::sSlotPayouts);
 static sSlotTasks: Table<CArray<Option<fn(crate::global::Ref<Task>) -> u8>, 29>> =
-    Table((&raw const crate::data::slot_machine::sSlotTasks).cast());
+    Table::of(&crate::data::slot_machine::sSlotTasks);
 static sSpecialDrawOdds: Table<CArray<CArray<u8, 3>, 6>> =
-    Table((&raw const crate::data::slot_machine::sSpecialDrawOdds).cast());
+    Table::of(&crate::data::slot_machine::sSpecialDrawOdds);
 static sSpriteTemplate_BrokenReelTimeMachine: Table<SpriteTemplate> =
-    Table((&raw const crate::data::slot_machine::sSpriteTemplate_BrokenReelTimeMachine).cast());
+    Table::of(&crate::data::slot_machine::sSpriteTemplate_BrokenReelTimeMachine);
 static sSpriteTemplate_CoinNumber: Table<SpriteTemplate> =
-    Table((&raw const crate::data::slot_machine::sSpriteTemplate_CoinNumber).cast());
+    Table::of(&crate::data::slot_machine::sSpriteTemplate_CoinNumber);
 static sSpriteTemplate_PikaPowerBolt: Table<SpriteTemplate> =
-    Table((&raw const crate::data::slot_machine::sSpriteTemplate_PikaPowerBolt).cast());
+    Table::of(&crate::data::slot_machine::sSpriteTemplate_PikaPowerBolt);
 static sSpriteTemplate_ReelBackground: Table<SpriteTemplate> =
-    Table((&raw const crate::data::slot_machine::sSpriteTemplate_ReelBackground).cast());
+    Table::of(&crate::data::slot_machine::sSpriteTemplate_ReelBackground);
 static sSpriteTemplate_ReelSymbol: Table<SpriteTemplate> =
-    Table((&raw const crate::data::slot_machine::sSpriteTemplate_ReelSymbol).cast());
+    Table::of(&crate::data::slot_machine::sSpriteTemplate_ReelSymbol);
 static sSpriteTemplate_ReelTimeBolt: Table<SpriteTemplate> =
-    Table((&raw const crate::data::slot_machine::sSpriteTemplate_ReelTimeBolt).cast());
+    Table::of(&crate::data::slot_machine::sSpriteTemplate_ReelTimeBolt);
 static sSpriteTemplate_ReelTimeDuck: Table<SpriteTemplate> =
-    Table((&raw const crate::data::slot_machine::sSpriteTemplate_ReelTimeDuck).cast());
+    Table::of(&crate::data::slot_machine::sSpriteTemplate_ReelTimeDuck);
 static sSpriteTemplate_ReelTimeExplosion: Table<SpriteTemplate> =
-    Table((&raw const crate::data::slot_machine::sSpriteTemplate_ReelTimeExplosion).cast());
+    Table::of(&crate::data::slot_machine::sSpriteTemplate_ReelTimeExplosion);
 static sSpriteTemplate_ReelTimeMachine: Table<SpriteTemplate> =
-    Table((&raw const crate::data::slot_machine::sSpriteTemplate_ReelTimeMachine).cast());
+    Table::of(&crate::data::slot_machine::sSpriteTemplate_ReelTimeMachine);
 static sSpriteTemplate_ReelTimeMachineAntennae: Table<SpriteTemplate> =
-    Table((&raw const crate::data::slot_machine::sSpriteTemplate_ReelTimeMachineAntennae).cast());
+    Table::of(&crate::data::slot_machine::sSpriteTemplate_ReelTimeMachineAntennae);
 static sSpriteTemplate_ReelTimeNumberGap: Table<SpriteTemplate> =
-    Table((&raw const crate::data::slot_machine::sSpriteTemplate_ReelTimeNumberGap).cast());
+    Table::of(&crate::data::slot_machine::sSpriteTemplate_ReelTimeNumberGap);
 static sSpriteTemplate_ReelTimeNumbers: Table<SpriteTemplate> =
-    Table((&raw const crate::data::slot_machine::sSpriteTemplate_ReelTimeNumbers).cast());
+    Table::of(&crate::data::slot_machine::sSpriteTemplate_ReelTimeNumbers);
 static sSpriteTemplate_ReelTimePikachu: Table<SpriteTemplate> =
-    Table((&raw const crate::data::slot_machine::sSpriteTemplate_ReelTimePikachu).cast());
+    Table::of(&crate::data::slot_machine::sSpriteTemplate_ReelTimePikachu);
 static sSpriteTemplate_ReelTimePikachuAura: Table<SpriteTemplate> =
-    Table((&raw const crate::data::slot_machine::sSpriteTemplate_ReelTimePikachuAura).cast());
+    Table::of(&crate::data::slot_machine::sSpriteTemplate_ReelTimePikachuAura);
 static sSpriteTemplate_ReelTimeShadow: Table<SpriteTemplate> =
-    Table((&raw const crate::data::slot_machine::sSpriteTemplate_ReelTimeShadow).cast());
+    Table::of(&crate::data::slot_machine::sSpriteTemplate_ReelTimeShadow);
 static sSpriteTemplate_ReelTimeSmoke: Table<SpriteTemplate> =
-    Table((&raw const crate::data::slot_machine::sSpriteTemplate_ReelTimeSmoke).cast());
+    Table::of(&crate::data::slot_machine::sSpriteTemplate_ReelTimeSmoke);
 static sSpriteTemplates_DigitalDisplay: Table<CArray<crate::global::Link<SpriteTemplate>, 26>> =
-    Table((&raw const crate::data::slot_machine::sSpriteTemplates_DigitalDisplay).cast());
+    Table::of(&crate::data::slot_machine::sSpriteTemplates_DigitalDisplay);
 static sSubspriteTable_BrokenReelTimeMachine: Table<CArray<SubspriteTable, 1>> =
-    Table((&raw const crate::data::slot_machine::sSubspriteTable_BrokenReelTimeMachine).cast());
+    Table::of(&crate::data::slot_machine::sSubspriteTable_BrokenReelTimeMachine);
 static sSubspriteTable_ReelBackground: Table<CArray<SubspriteTable, 1>> =
-    Table((&raw const crate::data::slot_machine::sSubspriteTable_ReelBackground).cast());
+    Table::of(&crate::data::slot_machine::sSubspriteTable_ReelBackground);
 static sSubspriteTable_ReelTimeMachine: Table<CArray<SubspriteTable, 1>> =
-    Table((&raw const crate::data::slot_machine::sSubspriteTable_ReelTimeMachine).cast());
+    Table::of(&crate::data::slot_machine::sSubspriteTable_ReelTimeMachine);
 static sSubspriteTable_ReelTimeMachineAntennae: Table<CArray<SubspriteTable, 1>> =
-    Table((&raw const crate::data::slot_machine::sSubspriteTable_ReelTimeMachineAntennae).cast());
+    Table::of(&crate::data::slot_machine::sSubspriteTable_ReelTimeMachineAntennae);
 static sSubspriteTable_ReelTimeNumberGap: Table<CArray<SubspriteTable, 1>> =
-    Table((&raw const crate::data::slot_machine::sSubspriteTable_ReelTimeNumberGap).cast());
+    Table::of(&crate::data::slot_machine::sSubspriteTable_ReelTimeNumberGap);
 static sSubspriteTable_ReelTimeShadow: Table<CArray<SubspriteTable, 1>> =
-    Table((&raw const crate::data::slot_machine::sSubspriteTable_ReelTimeShadow).cast());
+    Table::of(&crate::data::slot_machine::sSubspriteTable_ReelTimeShadow);
 static sSubspriteTables_DigitalDisplay: Table<CArray<crate::global::Link<SubspriteTable>, 26>> =
-    Table((&raw const crate::data::slot_machine::sSubspriteTables_DigitalDisplay).cast());
-static sSymbolToMatch: Table<CArray<u8, 7>> =
-    Table((&raw const crate::data::slot_machine::sSymbolToMatch).cast());
-static sUnkPalette: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::slot_machine::sUnkPalette).cast());
+    Table::of(&crate::data::slot_machine::sSubspriteTables_DigitalDisplay);
+static sSymbolToMatch: Table<CArray<u8, 7>> = Table::of(&crate::data::slot_machine::sSymbolToMatch);
+static sUnkPalette: Table<CArray<u16, 16>> = Table::of(&crate::data::slot_machine::sUnkPalette);
 static sWindowTemplate_InfoBox: Table<WindowTemplate> =
-    Table((&raw const crate::data::slot_machine::sWindowTemplate_InfoBox).cast());
+    Table::of(&crate::data::slot_machine::sWindowTemplate_InfoBox);
 static sWindowTemplates: Table<CArray<WindowTemplate, 2>> =
-    Table((&raw const crate::data::slot_machine::sWindowTemplates).cast());
+    Table::of(&crate::data::slot_machine::sWindowTemplates);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sMenuGfx: crate::global::Global<crate::global::Link<u16>> =
@@ -807,10 +801,7 @@ fn PlaySlotMachine_Internal(machineId: u8, exitCallback: Option<fn()>) {
     crate::gl!(task.data[tMachineId] = machineId as i16);
     StoreWordInTwoHalfwords(
         crate::global::Loan::to(crate::gl!(&task.data[tExitCallback])).cast(),
-        unsafe {
-            /* SAFETY: a pointer of the same size, stored as a number. */
-            core::mem::transmute::<_, usize>(exitCallback)
-        } as i32 as u32,
+        exitCallback.map_or(0, |f| f as usize) as i32 as u32,
     );
 }
 fn SlotMachine_InitFromTask() {
@@ -2663,7 +2654,7 @@ fn TryStopSlotMachineLights() -> u8 {
     if task_get(taskId, sFlashState) == 0 {
         DestroyTask(taskId);
         LoadPalette(
-            unsafe { crate::global::Link::new((*sSlotMachineMenu_Pal as *mut c_void).cast()) },
+            crate::global::Link::<u8>::mapped(*sSlotMachineMenu_Pal as usize),
             16,
             32,
         );
@@ -3379,12 +3370,14 @@ fn CreateReelSymbolSprites() {
         j = 0;
         while j < 120 {
             let sprite: &crate::global::Global<Sprite> =
-                crate::global::cell(crate::gl!(&gSprites[0]).as_ptr().at(CreateSprite(
-                    crate::global::Rom::of(&*sSpriteTemplate_ReelSymbol),
-                    x,
-                    0,
-                    14,
-                )));
+                crate::global::Loan::to(crate::gl!(&gSprites[0]))
+                    .at(CreateSprite(
+                        crate::global::Rom::of(&*sSpriteTemplate_ReelSymbol),
+                        x,
+                        0,
+                        14,
+                    ))
+                    .r();
             crate::gl!(sprite.oam.set_priority(3));
             crate::gl!(sprite.data[0] = i);
             crate::gl!(sprite.data[1] = j);
@@ -4453,7 +4446,7 @@ pub(crate) fn EndDigitalDisplayScene_StopReel() {
 }
 pub(crate) fn EndDigitalDisplayScene_Win() {
     LoadPalette(
-        unsafe { crate::global::Link::new((*sDigitalDisplay_Pal as *mut c_void).cast()) },
+        crate::global::Link::<u8>::mapped(*sDigitalDisplay_Pal as usize),
         0x100 + IndexOfSpritePaletteTag(PALTAG_DIG_DISPLAY) as u16 * 16,
         32,
     );
@@ -4501,10 +4494,7 @@ fn LoadReelBackground() {
     for i in 0..0x40 {
         j = 0;
         while j < 0x20 {
-            *dest = unsafe {
-                /* SAFETY: a pointer the game made itself, as in C. */
-                *(*sReelBackground_Tilemap).at(j)
-            };
+            *dest = *crate::global::Link::<u8>::mapped(*sReelBackground_Tilemap as usize).at(j);
             j += 1;
             dest = dest.at(1);
         }

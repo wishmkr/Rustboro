@@ -127,27 +127,27 @@ const RIBBONS_MON_LIST_FUNC_PAGE_DOWN: u32 = 4;
 const RIBBONS_MON_LIST_FUNC_PAGE_UP: u32 = 3;
 
 static sMonRibbonListBgTemplates: Table<CArray<BgTemplate, 2>> =
-    Table((&raw const crate::data::pokenav_ribbons_list::sMonRibbonListBgTemplates).cast());
+    Table::of(&crate::data::pokenav_ribbons_list::sMonRibbonListBgTemplates);
 static sMonRibbonListFramePal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::pokenav_ribbons_list::sMonRibbonListFramePal).cast());
+    Table::of(&crate::data::pokenav_ribbons_list::sMonRibbonListFramePal);
 static sMonRibbonListFrameTilemap: Table<CArray<u32, 49>> =
-    Table((&raw const crate::data::pokenav_ribbons_list::sMonRibbonListFrameTilemap).cast());
+    Table::of(&crate::data::pokenav_ribbons_list::sMonRibbonListFrameTilemap);
 static sMonRibbonListFrameTiles: Table<CArray<u32, 50>> =
-    Table((&raw const crate::data::pokenav_ribbons_list::sMonRibbonListFrameTiles).cast());
+    Table::of(&crate::data::pokenav_ribbons_list::sMonRibbonListFrameTiles);
 static sMonRibbonListLoopTaskFuncs: Table<CArray<Option<fn(i32) -> u32>, 3>> =
-    Table((&raw const crate::data::pokenav_ribbons_list::sMonRibbonListLoopTaskFuncs).cast());
+    Table::of(&crate::data::pokenav_ribbons_list::sMonRibbonListLoopTaskFuncs);
 static sMonRibbonListUi_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::pokenav_ribbons_list::sMonRibbonListUi_Pal).cast());
+    Table::of(&crate::data::pokenav_ribbons_list::sMonRibbonListUi_Pal);
 static sRibbonsMonListWindowTemplate: Table<WindowTemplate> =
-    Table((&raw const crate::data::pokenav_ribbons_list::sRibbonsMonListWindowTemplate).cast());
+    Table::of(&crate::data::pokenav_ribbons_list::sRibbonsMonListWindowTemplate);
 static sRibbonsMonMenuLoopTaskFuncs: Table<CArray<Option<fn(i32) -> u32>, 7>> =
-    Table((&raw const crate::data::pokenav_ribbons_list::sRibbonsMonMenuLoopTaskFuncs).cast());
+    Table::of(&crate::data::pokenav_ribbons_list::sRibbonsMonMenuLoopTaskFuncs);
 static sText_FemaleSymbol: Table<CArray<u8, 12>> =
-    Table((&raw const crate::data::pokenav_ribbons_list::sText_FemaleSymbol).cast());
+    Table::of(&crate::data::pokenav_ribbons_list::sText_FemaleSymbol);
 static sText_MaleSymbol: Table<CArray<u8, 12>> =
-    Table((&raw const crate::data::pokenav_ribbons_list::sText_MaleSymbol).cast());
+    Table::of(&crate::data::pokenav_ribbons_list::sText_MaleSymbol);
 static sText_NoGenderSymbol: Table<CArray<u8, 2>> =
-    Table((&raw const crate::data::pokenav_ribbons_list::sText_NoGenderSymbol).cast());
+    Table::of(&crate::data::pokenav_ribbons_list::sText_NoGenderSymbol);
 
 /// `AddTextPrinterParameterized` with this module's view of its types.
 #[inline]
@@ -848,8 +848,9 @@ pub(crate) fn BufferRibbonMonInfoText(
     let mut gender: u8 = 0;
     let mut level: u8 = 0;
     let mut genderStr: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
-    let item: &crate::global::Global<PokenavMonListItem> =
-        crate::global::cell(listItem.as_ptr().cast::<PokenavMonListItem>());
+    let item: &crate::global::Global<PokenavMonListItem> = crate::global::Loan::to(listItem)
+        .cast::<PokenavMonListItem>()
+        .r();
     if crate::gl!(item.boxId) == TOTAL_BOXES_COUNT {
         let mon: &crate::global::Global<Pokemon> = {
             let gl_i0 = crate::gl!(item.monId);

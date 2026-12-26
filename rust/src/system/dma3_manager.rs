@@ -56,22 +56,22 @@ fn request(index: usize) -> crate::global::Link<Dma3Request> {
 fn size_of_request(index: usize) -> u16 {
     // SAFETY: `request` gives a slot of the ring. (Volatile: the vblank
     // interrupt empties it.)
-    unsafe { (&raw const (*request(index)).size).read_volatile() }
+    crate::global::Loan::to(crate::gl!(&(request(index).r()).size)).read_volatile()
 }
 
 fn set_locked(locked: bool) {
     // SAFETY: a global. (Volatile: the vblank interrupt reads it.)
-    unsafe { MANAGER_LOCKED.as_ptr().write_volatile(locked) };
+    crate::global::Loan::to(&MANAGER_LOCKED).write_volatile(locked);
 }
 
 fn vcount() -> u8 {
     // SAFETY: a hardware register.
-    unsafe { ((REG_BASE + REG_OFFSET_VCOUNT) as *const u8).read_volatile() }
+    crate::global::Link::<u8>::io(REG_BASE + REG_OFFSET_VCOUNT).read_volatile()
 }
 
 fn cursor_now() -> usize {
     // SAFETY: a global. (Volatile: the vblank interrupt moves it.)
-    unsafe { REQUEST_CURSOR.as_ptr().cast_const().read_volatile() as usize }
+    REQUEST_CURSOR.read_volatile() as usize
 }
 
 #[unsafe(no_mangle)]
@@ -81,12 +81,14 @@ pub fn ClearDma3Requests() {
 
     let mut i = 0usize;
     while i < MAX_DMA_REQUESTS {
-        let mut slot = { request(i) };
+        let slot = { request(i) };
         // SAFETY: `request` gives a slot of the ring.
-        unsafe {
-            (&raw mut (*slot).size).write_volatile(0);
-            (&raw mut (*slot).src).write_volatile(crate::global::Rom::NULL);
-            (&raw mut (*slot).dest).write_volatile(crate::global::Link::NULL);
+        {
+            crate::global::Loan::to(crate::gl!(&(slot.r()).size)).write_volatile(0);
+            crate::global::Loan::to(crate::gl!(&(slot.r()).src))
+                .write_volatile(crate::global::Rom::NULL);
+            crate::global::Loan::to(crate::gl!(&(slot.r()).dest))
+                .write_volatile(crate::global::Link::NULL);
         }
         i += 1;
     }
@@ -106,13 +108,8 @@ pub fn ProcessDma3Requests() {
 
     while { size_of_request(cursor_now()) } != 0 {
         let cursor = cursor_now();
-        let mut slot = { request(cursor) };
-        let size = {
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                (&raw const (*slot).size).read_volatile()
-            }
-        };
+        let slot = { request(cursor) };
+        let size = { crate::global::Loan::to(crate::gl!(&(slot.r()).size)).read_volatile() };
 
         bytes_transferred = bytes_transferred.wrapping_add(size);
         if u32::from(bytes_transferred) > MAX_BYTES_PER_VBLANK {
@@ -122,30 +119,10 @@ pub fn ProcessDma3Requests() {
             return;
         }
 
-        let src = {
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                (&raw const (*slot).src).read_volatile()
-            }
-        };
-        let dest = {
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                (&raw const (*slot).dest).read_volatile()
-            }
-        };
-        let value = {
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                (&raw const (*slot).value).read_volatile()
-            }
-        };
-        match {
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                (&raw const (*slot).mode).read_volatile()
-            }
-        } {
+        let src = { crate::global::Loan::to(crate::gl!(&(slot.r()).src)).read_volatile() };
+        let dest = { crate::global::Loan::to(crate::gl!(&(slot.r()).dest)).read_volatile() };
+        let value = { crate::global::Loan::to(crate::gl!(&(slot.r()).value)).read_volatile() };
+        match { crate::global::Loan::to(crate::gl!(&(slot.r()).mode)).read_volatile() } {
             DMA_REQUEST_COPY32 => dma3_copy_large(src.as_ptr(), dest.ptr(), u32::from(size), true),
             DMA_REQUEST_FILL32 => dma3_fill_large(value, dest, u32::from(size), true),
             DMA_REQUEST_COPY16 => dma3_copy_large(src.as_ptr(), dest.ptr(), u32::from(size), false),
@@ -154,34 +131,21 @@ pub fn ProcessDma3Requests() {
         }
 
         {
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                (&raw mut (*slot).src).write_volatile(crate::global::Rom::NULL)
-            }
+            crate::global::Loan::to(crate::gl!(&(slot.r()).src))
+                .write_volatile(crate::global::Rom::NULL)
         };
         {
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                (&raw mut (*slot).dest).write_volatile(crate::global::Link::NULL)
-            }
+            crate::global::Loan::to(crate::gl!(&(slot.r()).dest))
+                .write_volatile(crate::global::Link::NULL)
         };
         {
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                (&raw mut (*slot).size).write_volatile(0)
-            }
+            crate::global::Loan::to(crate::gl!(&(slot.r()).size)).write_volatile(0)
         };
         {
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                (&raw mut (*slot).mode).write_volatile(0)
-            }
+            crate::global::Loan::to(crate::gl!(&(slot.r()).mode)).write_volatile(0)
         };
         {
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                (&raw mut (*slot).value).write_volatile(0)
-            }
+            crate::global::Loan::to(crate::gl!(&(slot.r()).value)).write_volatile(0)
         };
 
         let next = cursor + 1;
@@ -231,34 +195,22 @@ pub fn RequestDma3Copy(
         return -1;
     }
 
-    let mut slot = { request(cursor as usize) };
+    let slot = { request(cursor as usize) };
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            (&raw mut (*slot).src).write_volatile(src)
-        }
+        crate::global::Loan::to(crate::gl!(&(slot.r()).src)).write_volatile(src)
     };
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            (&raw mut (*slot).dest).write_volatile(dest.cast())
-        }
+        crate::global::Loan::to(crate::gl!(&(slot.r()).dest)).write_volatile(dest.cast())
     };
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            (&raw mut (*slot).size).write_volatile(size)
-        }
+        crate::global::Loan::to(crate::gl!(&(slot.r()).size)).write_volatile(size)
     };
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            (&raw mut (*slot).mode).write_volatile(if mode == 1 {
-                DMA_REQUEST_COPY32
-            } else {
-                DMA_REQUEST_COPY16
-            })
-        }
+        crate::global::Loan::to(crate::gl!(&(slot.r()).mode)).write_volatile(if mode == 1 {
+            DMA_REQUEST_COPY32
+        } else {
+            DMA_REQUEST_COPY16
+        })
     };
 
     {
@@ -283,42 +235,27 @@ pub fn RequestDma3Fill(value: i32, dest: crate::global::Link<u8>, size: u16, mod
         return -1;
     }
 
-    let mut slot = { request(cursor as usize) };
+    let slot = { request(cursor as usize) };
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            (&raw mut (*slot).dest).write_volatile(dest.cast())
-        }
+        crate::global::Loan::to(crate::gl!(&(slot.r()).dest)).write_volatile(dest.cast())
     };
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            (&raw mut (*slot).size).write_volatile(size)
-        }
+        crate::global::Loan::to(crate::gl!(&(slot.r()).size)).write_volatile(size)
     };
     // The original writes `mode` here and then immediately overwrites it with
     // the fill request kind; the intermediate store is preserved for fidelity.
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            (&raw mut (*slot).mode).write_volatile(u16::from(mode))
-        }
+        crate::global::Loan::to(crate::gl!(&(slot.r()).mode)).write_volatile(u16::from(mode))
     };
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            (&raw mut (*slot).value).write_volatile(value as u32)
-        }
+        crate::global::Loan::to(crate::gl!(&(slot.r()).value)).write_volatile(value as u32)
     };
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            (&raw mut (*slot).mode).write_volatile(if mode == 1 {
-                DMA_REQUEST_FILL32
-            } else {
-                DMA_REQUEST_FILL16
-            })
-        }
+        crate::global::Loan::to(crate::gl!(&(slot.r()).mode)).write_volatile(if mode == 1 {
+            DMA_REQUEST_FILL32
+        } else {
+            DMA_REQUEST_FILL16
+        })
     };
 
     {

@@ -123,17 +123,17 @@ const _: () = {
 const TAG_VS_LETTERS: u16 = 10000;
 
 static gBattleBgTemplates: Table<CArray<BgTemplate, 4>> =
-    Table((&raw const crate::data::battle_bg::gBattleBgTemplates).cast());
+    Table::of(&crate::data::battle_bg::gBattleBgTemplates);
 pub(crate) static gBattleWindowTemplates: Table<CArray<crate::global::Link<WindowTemplate>, 2>> =
-    Table((&raw const crate::data::battle_bg::gBattleWindowTemplates).cast());
+    Table::of(&crate::data::battle_bg::gBattleWindowTemplates);
 static sBattleEnvironmentTable: Table<CArray<BattleBackground, 10>> =
-    Table((&raw const crate::data::battle_bg::sBattleEnvironmentTable).cast());
+    Table::of(&crate::data::battle_bg::sBattleEnvironmentTable);
 static sVsLetter_S_SpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::battle_bg::sVsLetter_S_SpriteTemplate).cast());
+    Table::of(&crate::data::battle_bg::sVsLetter_S_SpriteTemplate);
 static sVsLetter_V_SpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::battle_bg::sVsLetter_V_SpriteTemplate).cast());
+    Table::of(&crate::data::battle_bg::sVsLetter_V_SpriteTemplate);
 static sVsLettersSpriteSheet: Table<CompressedSpriteSheet> =
-    Table((&raw const crate::data::battle_bg::sVsLettersSpriteSheet).cast());
+    Table::of(&crate::data::battle_bg::sVsLettersSpriteSheet);
 
 /// `CpuSet` with this module's view of its types.
 #[inline]

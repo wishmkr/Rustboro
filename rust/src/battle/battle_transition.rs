@@ -288,194 +288,194 @@ const SPIRAL_REBOUND: i16 = -2;
 const SQUARE_SIZE: u8 = 4;
 
 static sAngledWipes_EndDelays: Table<CArray<i16, 7>> =
-    Table((&raw const crate::data::battle_transition::sAngledWipes_EndDelays).cast());
+    Table::of(&crate::data::battle_transition::sAngledWipes_EndDelays);
 static sAngledWipes_Funcs: Table<CArray<Option<fn(crate::global::Ref<Task>) -> u8>, 5>> =
-    Table((&raw const crate::data::battle_transition::sAngledWipes_Funcs).cast());
+    Table::of(&crate::data::battle_transition::sAngledWipes_Funcs);
 static sAngledWipes_MoveData: Table<CArray<CArray<i16, 5>, 7>> =
-    Table((&raw const crate::data::battle_transition::sAngledWipes_MoveData).cast());
+    Table::of(&crate::data::battle_transition::sAngledWipes_MoveData);
 static sAqua_Funcs: Table<CArray<Option<fn(crate::global::Ref<Task>) -> u8>, 7>> =
-    Table((&raw const crate::data::battle_transition::sAqua_Funcs).cast());
+    Table::of(&crate::data::battle_transition::sAqua_Funcs);
 static sBigPokeball_Funcs: Table<CArray<Option<fn(crate::global::Ref<Task>) -> u8>, 6>> =
-    Table((&raw const crate::data::battle_transition::sBigPokeball_Funcs).cast());
+    Table::of(&crate::data::battle_transition::sBigPokeball_Funcs);
 static sBigPokeball_Tilemap: Table<CArray<u16, 600>> =
-    Table((&raw const crate::data::battle_transition::sBigPokeball_Tilemap).cast());
+    Table::of(&crate::data::battle_transition::sBigPokeball_Tilemap);
 static sBigPokeball_Tileset: Table<CArray<u32, 352>> =
-    Table((&raw const crate::data::battle_transition::sBigPokeball_Tileset).cast());
+    Table::of(&crate::data::battle_transition::sBigPokeball_Tileset);
 static sBlackholePulsate_Funcs: Table<CArray<Option<fn(crate::global::Ref<Task>) -> u8>, 2>> =
-    Table((&raw const crate::data::battle_transition::sBlackholePulsate_Funcs).cast());
+    Table::of(&crate::data::battle_transition::sBlackholePulsate_Funcs);
 static sBlackhole_Funcs: Table<CArray<Option<fn(crate::global::Ref<Task>) -> u8>, 3>> =
-    Table((&raw const crate::data::battle_transition::sBlackhole_Funcs).cast());
+    Table::of(&crate::data::battle_transition::sBlackhole_Funcs);
 static sBlackhole_Vibrations: Table<CArray<i16, 2>> =
-    Table((&raw const crate::data::battle_transition::sBlackhole_Vibrations).cast());
+    Table::of(&crate::data::battle_transition::sBlackhole_Vibrations);
 static sBlur_Funcs: Table<CArray<Option<fn(crate::global::Ref<Task>) -> u8>, 3>> =
-    Table((&raw const crate::data::battle_transition::sBlur_Funcs).cast());
+    Table::of(&crate::data::battle_transition::sBlur_Funcs);
 static sClockwiseWipe_Funcs: Table<CArray<Option<fn(crate::global::Ref<Task>) -> u8>, 7>> =
-    Table((&raw const crate::data::battle_transition::sClockwiseWipe_Funcs).cast());
+    Table::of(&crate::data::battle_transition::sClockwiseWipe_Funcs);
 static sEliteFour_Tileset: Table<CArray<u32, 120>> =
-    Table((&raw const crate::data::battle_transition::sEliteFour_Tileset).cast());
+    Table::of(&crate::data::battle_transition::sEliteFour_Tileset);
 static sEvilTeam_Palette: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::battle_transition::sEvilTeam_Palette).cast());
+    Table::of(&crate::data::battle_transition::sEvilTeam_Palette);
 static sFieldEffectPal_Pokeball: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::battle_transition::sFieldEffectPal_Pokeball).cast());
+    Table::of(&crate::data::battle_transition::sFieldEffectPal_Pokeball);
 static sFrontierLogoWave_Funcs: Table<CArray<Option<fn(crate::global::Ref<Task>) -> u8>, 4>> =
-    Table((&raw const crate::data::battle_transition::sFrontierLogoWave_Funcs).cast());
+    Table::of(&crate::data::battle_transition::sFrontierLogoWave_Funcs);
 static sFrontierLogoWiggle_Funcs: Table<CArray<Option<fn(crate::global::Ref<Task>) -> u8>, 6>> =
-    Table((&raw const crate::data::battle_transition::sFrontierLogoWiggle_Funcs).cast());
+    Table::of(&crate::data::battle_transition::sFrontierLogoWiggle_Funcs);
 static sFrontierLogo_Palette: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::battle_transition::sFrontierLogo_Palette).cast());
+    Table::of(&crate::data::battle_transition::sFrontierLogo_Palette);
 static sFrontierLogo_Tilemap: Table<CArray<u32, 187>> =
-    Table((&raw const crate::data::battle_transition::sFrontierLogo_Tilemap).cast());
+    Table::of(&crate::data::battle_transition::sFrontierLogo_Tilemap);
 static sFrontierLogo_Tileset: Table<CArray<u32, 419>> =
-    Table((&raw const crate::data::battle_transition::sFrontierLogo_Tileset).cast());
+    Table::of(&crate::data::battle_transition::sFrontierLogo_Tileset);
 static sFrontierSquaresScroll_Funcs: Table<CArray<Option<fn(crate::global::Ref<Task>) -> u8>, 5>> =
-    Table((&raw const crate::data::battle_transition::sFrontierSquaresScroll_Funcs).cast());
+    Table::of(&crate::data::battle_transition::sFrontierSquaresScroll_Funcs);
 static sFrontierSquaresScroll_Positions: Table<CArray<u8, 64>> =
-    Table((&raw const crate::data::battle_transition::sFrontierSquaresScroll_Positions).cast());
+    Table::of(&crate::data::battle_transition::sFrontierSquaresScroll_Positions);
 static sFrontierSquaresSpiral_Funcs: Table<CArray<Option<fn(crate::global::Ref<Task>) -> u8>, 5>> =
-    Table((&raw const crate::data::battle_transition::sFrontierSquaresSpiral_Funcs).cast());
+    Table::of(&crate::data::battle_transition::sFrontierSquaresSpiral_Funcs);
 static sFrontierSquaresSpiral_Positions: Table<CArray<u8, 35>> =
-    Table((&raw const crate::data::battle_transition::sFrontierSquaresSpiral_Positions).cast());
+    Table::of(&crate::data::battle_transition::sFrontierSquaresSpiral_Positions);
 static sFrontierSquares_EmptyBg_Tileset: Table<CArray<u32, 64>> =
-    Table((&raw const crate::data::battle_transition::sFrontierSquares_EmptyBg_Tileset).cast());
+    Table::of(&crate::data::battle_transition::sFrontierSquares_EmptyBg_Tileset);
 static sFrontierSquares_FilledBg_Tileset: Table<CArray<u32, 87>> =
-    Table((&raw const crate::data::battle_transition::sFrontierSquares_FilledBg_Tileset).cast());
+    Table::of(&crate::data::battle_transition::sFrontierSquares_FilledBg_Tileset);
 static sFrontierSquares_Funcs: Table<CArray<Option<fn(crate::global::Ref<Task>) -> u8>, 4>> =
-    Table((&raw const crate::data::battle_transition::sFrontierSquares_Funcs).cast());
+    Table::of(&crate::data::battle_transition::sFrontierSquares_Funcs);
 static sFrontierSquares_Palette: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::battle_transition::sFrontierSquares_Palette).cast());
+    Table::of(&crate::data::battle_transition::sFrontierSquares_Palette);
 static sFrontierSquares_Shrink1_Tileset: Table<CArray<u32, 44>> =
-    Table((&raw const crate::data::battle_transition::sFrontierSquares_Shrink1_Tileset).cast());
+    Table::of(&crate::data::battle_transition::sFrontierSquares_Shrink1_Tileset);
 static sFrontierSquares_Shrink2_Tileset: Table<CArray<u32, 33>> =
-    Table((&raw const crate::data::battle_transition::sFrontierSquares_Shrink2_Tileset).cast());
+    Table::of(&crate::data::battle_transition::sFrontierSquares_Shrink2_Tileset);
 static sFrontierSquares_Tilemap: Table<CArray<u32, 8>> =
-    Table((&raw const crate::data::battle_transition::sFrontierSquares_Tilemap).cast());
+    Table::of(&crate::data::battle_transition::sFrontierSquares_Tilemap);
 static sGridSquares_Funcs: Table<CArray<Option<fn(crate::global::Ref<Task>) -> u8>, 3>> =
-    Table((&raw const crate::data::battle_transition::sGridSquares_Funcs).cast());
+    Table::of(&crate::data::battle_transition::sGridSquares_Funcs);
 static sGroudon1_Palette: Table<CArray<u16, 256>> =
-    Table((&raw const crate::data::battle_transition::sGroudon1_Palette).cast());
+    Table::of(&crate::data::battle_transition::sGroudon1_Palette);
 static sGroudon2_Palette: Table<CArray<u16, 256>> =
-    Table((&raw const crate::data::battle_transition::sGroudon2_Palette).cast());
+    Table::of(&crate::data::battle_transition::sGroudon2_Palette);
 static sGroudon_Funcs: Table<CArray<Option<fn(crate::global::Ref<Task>) -> u8>, 8>> =
-    Table((&raw const crate::data::battle_transition::sGroudon_Funcs).cast());
+    Table::of(&crate::data::battle_transition::sGroudon_Funcs);
 static sGroudon_Tilemap: Table<CArray<u32, 198>> =
-    Table((&raw const crate::data::battle_transition::sGroudon_Tilemap).cast());
+    Table::of(&crate::data::battle_transition::sGroudon_Tilemap);
 static sGroudon_Tileset: Table<CArray<u32, 347>> =
-    Table((&raw const crate::data::battle_transition::sGroudon_Tileset).cast());
+    Table::of(&crate::data::battle_transition::sGroudon_Tileset);
 static sKyogre1_Palette: Table<CArray<u16, 160>> =
-    Table((&raw const crate::data::battle_transition::sKyogre1_Palette).cast());
+    Table::of(&crate::data::battle_transition::sKyogre1_Palette);
 static sKyogre2_Palette: Table<CArray<u16, 224>> =
-    Table((&raw const crate::data::battle_transition::sKyogre2_Palette).cast());
+    Table::of(&crate::data::battle_transition::sKyogre2_Palette);
 static sKyogre_Funcs: Table<CArray<Option<fn(crate::global::Ref<Task>) -> u8>, 8>> =
-    Table((&raw const crate::data::battle_transition::sKyogre_Funcs).cast());
+    Table::of(&crate::data::battle_transition::sKyogre_Funcs);
 static sKyogre_Tilemap: Table<CArray<u32, 205>> =
-    Table((&raw const crate::data::battle_transition::sKyogre_Tilemap).cast());
+    Table::of(&crate::data::battle_transition::sKyogre_Tilemap);
 static sKyogre_Tileset: Table<CArray<u32, 429>> =
-    Table((&raw const crate::data::battle_transition::sKyogre_Tileset).cast());
+    Table::of(&crate::data::battle_transition::sKyogre_Tileset);
 static sMagma_Funcs: Table<CArray<Option<fn(crate::global::Ref<Task>) -> u8>, 7>> =
-    Table((&raw const crate::data::battle_transition::sMagma_Funcs).cast());
+    Table::of(&crate::data::battle_transition::sMagma_Funcs);
 static sMugshotTrainerPicFuncs: Table<CArray<Option<fn(crate::global::Ref<Sprite>) -> u8>, 7>> =
-    Table((&raw const crate::data::battle_transition::sMugshotTrainerPicFuncs).cast());
+    Table::of(&crate::data::battle_transition::sMugshotTrainerPicFuncs);
 static sMugshot_Funcs: Table<CArray<Option<fn(crate::global::Ref<Task>) -> u8>, 10>> =
-    Table((&raw const crate::data::battle_transition::sMugshot_Funcs).cast());
+    Table::of(&crate::data::battle_transition::sMugshot_Funcs);
 static sMugshotsOpponentCoords: Table<CArray<CArray<i16, 2>, 5>> =
-    Table((&raw const crate::data::battle_transition::sMugshotsOpponentCoords).cast());
+    Table::of(&crate::data::battle_transition::sMugshotsOpponentCoords);
 static sMugshotsOpponentRotationScales: Table<CArray<CArray<i16, 2>, 5>> =
-    Table((&raw const crate::data::battle_transition::sMugshotsOpponentRotationScales).cast());
+    Table::of(&crate::data::battle_transition::sMugshotsOpponentRotationScales);
 static sMugshotsTilemap: Table<CArray<u16, 640>> =
-    Table((&raw const crate::data::battle_transition::sMugshotsTilemap).cast());
+    Table::of(&crate::data::battle_transition::sMugshotsTilemap);
 static sMugshotsTrainerPicIDsTable: Table<CArray<u8, 5>> =
-    Table((&raw const crate::data::battle_transition::sMugshotsTrainerPicIDsTable).cast());
+    Table::of(&crate::data::battle_transition::sMugshotsTrainerPicIDsTable);
 static sOpponentMugshotsPals: Table<CArray<crate::global::Link<u16>, 5>> =
-    Table((&raw const crate::data::battle_transition::sOpponentMugshotsPals).cast());
+    Table::of(&crate::data::battle_transition::sOpponentMugshotsPals);
 static sPlayerMugshotsPals: Table<CArray<crate::global::Link<u16>, 2>> =
-    Table((&raw const crate::data::battle_transition::sPlayerMugshotsPals).cast());
+    Table::of(&crate::data::battle_transition::sPlayerMugshotsPals);
 static sPokeballTrail_Tileset: Table<CArray<u32, 16>> =
-    Table((&raw const crate::data::battle_transition::sPokeballTrail_Tileset).cast());
+    Table::of(&crate::data::battle_transition::sPokeballTrail_Tileset);
 static sPokeballsTrail_Delays: Table<CArray<i16, 5>> =
-    Table((&raw const crate::data::battle_transition::sPokeballsTrail_Delays).cast());
+    Table::of(&crate::data::battle_transition::sPokeballsTrail_Delays);
 static sPokeballsTrail_Funcs: Table<CArray<Option<fn(crate::global::Ref<Task>) -> u8>, 3>> =
-    Table((&raw const crate::data::battle_transition::sPokeballsTrail_Funcs).cast());
+    Table::of(&crate::data::battle_transition::sPokeballsTrail_Funcs);
 static sPokeballsTrail_Speeds: Table<CArray<i16, 2>> =
-    Table((&raw const crate::data::battle_transition::sPokeballsTrail_Speeds).cast());
+    Table::of(&crate::data::battle_transition::sPokeballsTrail_Speeds);
 static sPokeballsTrail_StartXCoords: Table<CArray<i16, 2>> =
-    Table((&raw const crate::data::battle_transition::sPokeballsTrail_StartXCoords).cast());
+    Table::of(&crate::data::battle_transition::sPokeballsTrail_StartXCoords);
 static sRayquaza_Funcs: Table<CArray<Option<fn(crate::global::Ref<Task>) -> u8>, 11>> =
-    Table((&raw const crate::data::battle_transition::sRayquaza_Funcs).cast());
+    Table::of(&crate::data::battle_transition::sRayquaza_Funcs);
 static sRayquaza_Palette: Table<CArray<u16, 256>> =
-    Table((&raw const crate::data::battle_transition::sRayquaza_Palette).cast());
+    Table::of(&crate::data::battle_transition::sRayquaza_Palette);
 static sRayquaza_Tilemap: Table<CArray<u32, 1024>> =
-    Table((&raw const crate::data::battle_transition::sRayquaza_Tilemap).cast());
+    Table::of(&crate::data::battle_transition::sRayquaza_Tilemap);
 static sRayquaza_Tileset: Table<CArray<u32, 7504>> =
-    Table((&raw const crate::data::battle_transition::sRayquaza_Tileset).cast());
+    Table::of(&crate::data::battle_transition::sRayquaza_Tileset);
 static sRectangularSpiral_Funcs: Table<CArray<Option<fn(crate::global::Ref<Task>) -> u8>, 3>> =
-    Table((&raw const crate::data::battle_transition::sRectangularSpiral_Funcs).cast());
+    Table::of(&crate::data::battle_transition::sRectangularSpiral_Funcs);
 static sRectangularSpiral_MoveDataTables: Table<
     CArray<crate::global::Link<crate::global::Link<i16>>, 2>,
-> = Table((&raw const crate::data::battle_transition::sRectangularSpiral_MoveDataTables).cast());
+> = Table::of(&crate::data::battle_transition::sRectangularSpiral_MoveDataTables);
 static sRegice_Funcs: Table<CArray<Option<fn(crate::global::Ref<Task>) -> u8>, 6>> =
-    Table((&raw const crate::data::battle_transition::sRegice_Funcs).cast());
+    Table::of(&crate::data::battle_transition::sRegice_Funcs);
 static sRegice_Palette: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::battle_transition::sRegice_Palette).cast());
+    Table::of(&crate::data::battle_transition::sRegice_Palette);
 static sRegice_Tilemap: Table<CArray<u32, 512>> =
-    Table((&raw const crate::data::battle_transition::sRegice_Tilemap).cast());
+    Table::of(&crate::data::battle_transition::sRegice_Tilemap);
 static sRegirock_Funcs: Table<CArray<Option<fn(crate::global::Ref<Task>) -> u8>, 6>> =
-    Table((&raw const crate::data::battle_transition::sRegirock_Funcs).cast());
+    Table::of(&crate::data::battle_transition::sRegirock_Funcs);
 static sRegirock_Palette: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::battle_transition::sRegirock_Palette).cast());
+    Table::of(&crate::data::battle_transition::sRegirock_Palette);
 static sRegirock_Tilemap: Table<CArray<u32, 512>> =
-    Table((&raw const crate::data::battle_transition::sRegirock_Tilemap).cast());
+    Table::of(&crate::data::battle_transition::sRegirock_Tilemap);
 static sRegis_Tileset: Table<CArray<u32, 424>> =
-    Table((&raw const crate::data::battle_transition::sRegis_Tileset).cast());
+    Table::of(&crate::data::battle_transition::sRegis_Tileset);
 static sRegisteel_Funcs: Table<CArray<Option<fn(crate::global::Ref<Task>) -> u8>, 6>> =
-    Table((&raw const crate::data::battle_transition::sRegisteel_Funcs).cast());
+    Table::of(&crate::data::battle_transition::sRegisteel_Funcs);
 static sRegisteel_Palette: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::battle_transition::sRegisteel_Palette).cast());
+    Table::of(&crate::data::battle_transition::sRegisteel_Palette);
 static sRegisteel_Tilemap: Table<CArray<u32, 512>> =
-    Table((&raw const crate::data::battle_transition::sRegisteel_Tilemap).cast());
+    Table::of(&crate::data::battle_transition::sRegisteel_Tilemap);
 static sRipple_Funcs: Table<CArray<Option<fn(crate::global::Ref<Task>) -> u8>, 2>> =
-    Table((&raw const crate::data::battle_transition::sRipple_Funcs).cast());
+    Table::of(&crate::data::battle_transition::sRipple_Funcs);
 static sShredSplit_Funcs: Table<CArray<Option<fn(crate::global::Ref<Task>) -> u8>, 4>> =
-    Table((&raw const crate::data::battle_transition::sShredSplit_Funcs).cast());
+    Table::of(&crate::data::battle_transition::sShredSplit_Funcs);
 static sShredSplit_SectionMoveDirs: Table<CArray<i16, 2>> =
-    Table((&raw const crate::data::battle_transition::sShredSplit_SectionMoveDirs).cast());
+    Table::of(&crate::data::battle_transition::sShredSplit_SectionMoveDirs);
 static sShredSplit_SectionYCoords: Table<CArray<u8, 2>> =
-    Table((&raw const crate::data::battle_transition::sShredSplit_SectionYCoords).cast());
+    Table::of(&crate::data::battle_transition::sShredSplit_SectionYCoords);
 static sShrinkingBoxTileset: Table<CArray<u32, 120>> =
-    Table((&raw const crate::data::battle_transition::sShrinkingBoxTileset).cast());
+    Table::of(&crate::data::battle_transition::sShrinkingBoxTileset);
 static sShuffle_Funcs: Table<CArray<Option<fn(crate::global::Ref<Task>) -> u8>, 2>> =
-    Table((&raw const crate::data::battle_transition::sShuffle_Funcs).cast());
+    Table::of(&crate::data::battle_transition::sShuffle_Funcs);
 static sSlice_Funcs: Table<CArray<Option<fn(crate::global::Ref<Task>) -> u8>, 3>> =
-    Table((&raw const crate::data::battle_transition::sSlice_Funcs).cast());
+    Table::of(&crate::data::battle_transition::sSlice_Funcs);
 static sSpriteTemplate_Pokeball: Table<SpriteTemplate> =
-    Table((&raw const crate::data::battle_transition::sSpriteTemplate_Pokeball).cast());
+    Table::of(&crate::data::battle_transition::sSpriteTemplate_Pokeball);
 static sSwirl_Funcs: Table<CArray<Option<fn(crate::global::Ref<Task>) -> u8>, 2>> =
-    Table((&raw const crate::data::battle_transition::sSwirl_Funcs).cast());
+    Table::of(&crate::data::battle_transition::sSwirl_Funcs);
 static sTaskHandlers: Table<CArray<Option<fn(crate::global::Ref<Task>) -> u8>, 4>> =
-    Table((&raw const crate::data::battle_transition::sTaskHandlers).cast());
+    Table::of(&crate::data::battle_transition::sTaskHandlers);
 static sTasks_Intro: Table<CArray<Option<fn(u8)>, 42>> =
-    Table((&raw const crate::data::battle_transition::sTasks_Intro).cast());
+    Table::of(&crate::data::battle_transition::sTasks_Intro);
 static sTasks_Main: Table<CArray<Option<fn(u8)>, 42>> =
-    Table((&raw const crate::data::battle_transition::sTasks_Main).cast());
+    Table::of(&crate::data::battle_transition::sTasks_Main);
 static sTeamAqua_Tilemap: Table<CArray<u32, 151>> =
-    Table((&raw const crate::data::battle_transition::sTeamAqua_Tilemap).cast());
+    Table::of(&crate::data::battle_transition::sTeamAqua_Tilemap);
 static sTeamAqua_Tileset: Table<CArray<u32, 222>> =
-    Table((&raw const crate::data::battle_transition::sTeamAqua_Tileset).cast());
+    Table::of(&crate::data::battle_transition::sTeamAqua_Tileset);
 static sTeamMagma_Tilemap: Table<CArray<u32, 185>> =
-    Table((&raw const crate::data::battle_transition::sTeamMagma_Tilemap).cast());
+    Table::of(&crate::data::battle_transition::sTeamMagma_Tilemap);
 static sTeamMagma_Tileset: Table<CArray<u32, 291>> =
-    Table((&raw const crate::data::battle_transition::sTeamMagma_Tileset).cast());
+    Table::of(&crate::data::battle_transition::sTeamMagma_Tileset);
 static sTrainerPicSlideAccels: Table<CArray<i16, 2>> =
-    Table((&raw const crate::data::battle_transition::sTrainerPicSlideAccels).cast());
+    Table::of(&crate::data::battle_transition::sTrainerPicSlideAccels);
 static sTrainerPicSlideSpeeds: Table<CArray<i16, 2>> =
-    Table((&raw const crate::data::battle_transition::sTrainerPicSlideSpeeds).cast());
+    Table::of(&crate::data::battle_transition::sTrainerPicSlideSpeeds);
 static sTransitionIntroFuncs: Table<CArray<Option<fn(crate::global::Ref<Task>) -> u8>, 2>> =
-    Table((&raw const crate::data::battle_transition::sTransitionIntroFuncs).cast());
+    Table::of(&crate::data::battle_transition::sTransitionIntroFuncs);
 static sWave_Funcs: Table<CArray<Option<fn(crate::global::Ref<Task>) -> u8>, 3>> =
-    Table((&raw const crate::data::battle_transition::sWave_Funcs).cast());
+    Table::of(&crate::data::battle_transition::sWave_Funcs);
 static sWhiteBarsFade_Funcs: Table<CArray<Option<fn(crate::global::Ref<Task>) -> u8>, 5>> =
-    Table((&raw const crate::data::battle_transition::sWhiteBarsFade_Funcs).cast());
+    Table::of(&crate::data::battle_transition::sWhiteBarsFade_Funcs);
 static sWhiteBarsFade_StartDelays: Table<CArray<i16, 8>> =
-    Table((&raw const crate::data::battle_transition::sWhiteBarsFade_StartDelays).cast());
+    Table::of(&crate::data::battle_transition::sWhiteBarsFade_StartDelays);
 
 pub(crate) static sDebug_RectangularSpiralData: crate::global::Global<i16> =
     crate::global::Global::new(0);

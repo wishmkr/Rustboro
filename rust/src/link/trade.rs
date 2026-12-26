@@ -290,15 +290,15 @@ fn LoadSpriteSheet(a0: crate::global::Loan<'_, SpriteSheet>) -> u16 {
 #[inline]
 fn StringAppend<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringAppend(a0 as _, a1.rom().cast()).cast()
 }
 /// `StringCompareWithoutExtCtrlCodes` with this module's view of its types.
 #[inline]
 fn StringCompareWithoutExtCtrlCodes(
-    a0: crate::global::Link<u8>,
-    a1: crate::global::Link<u8>,
+    a0: crate::global::Loan<'_, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> i32 {
     crate::string_util::StringCompareWithoutExtCtrlCodes(a0.rom().cast(), a1.rom().cast())
 }
@@ -306,7 +306,7 @@ fn StringCompareWithoutExtCtrlCodes(
 #[inline]
 fn StringCopy<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringCopy(a0 as _, a1.rom().cast()).cast()
 }
@@ -314,7 +314,7 @@ fn StringCopy<'a>(
 #[inline]
 fn StringCopy_Nickname<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringCopy_Nickname(a0 as _, a1.rom().cast()).cast()
 }
@@ -322,7 +322,7 @@ fn StringCopy_Nickname<'a>(
 #[inline]
 fn StringExpandPlaceholders<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringExpandPlaceholders(a0 as _, a1.rom().cast()).cast()
 }
@@ -691,127 +691,118 @@ const TEXT_CANCEL_TRADE: i32 = 4;
 const TEXT_CHOOSE_MON: i32 = 1;
 
 static gTradePlatform_Tilemap: Table<CArray<u16, 2048>> =
-    Table((&raw const crate::data::trade::gTradePlatform_Tilemap).cast());
+    Table::of(&crate::data::trade::gTradePlatform_Tilemap);
 static sActionTexts: Table<CArray<crate::global::Link<u8>, 6>> =
-    Table((&raw const crate::data::trade::sActionTexts).cast());
+    Table::of(&crate::data::trade::sActionTexts);
 static sAffineAnims_CrossingMonPics: Table<CArray<crate::global::Rom<AffineAnimCmd>, 1>> =
-    Table((&raw const crate::data::trade::sAffineAnims_CrossingMonPics).cast());
-static sBgTemplates: Table<CArray<BgTemplate, 4>> =
-    Table((&raw const crate::data::trade::sBgTemplates).cast());
+    Table::of(&crate::data::trade::sAffineAnims_CrossingMonPics);
+static sBgTemplates: Table<CArray<BgTemplate, 4>> = Table::of(&crate::data::trade::sBgTemplates);
 static sCableCloseup_Map: Table<CArray<u16, 1024>> =
-    Table((&raw const crate::data::trade::sCableCloseup_Map).cast());
+    Table::of(&crate::data::trade::sCableCloseup_Map);
 static sCursorMoveDestinations: Table<CArray<CArray<CArray<u8, 6>, 4>, 13>> =
-    Table((&raw const crate::data::trade::sCursorMoveDestinations).cast());
+    Table::of(&crate::data::trade::sCursorMoveDestinations);
 static sCursor_SpritePalette: Table<SpritePalette> =
-    Table((&raw const crate::data::trade::sCursor_SpritePalette).cast());
+    Table::of(&crate::data::trade::sCursor_SpritePalette);
 static sCursor_SpriteSheet: Table<SpriteSheet> =
-    Table((&raw const crate::data::trade::sCursor_SpriteSheet).cast());
+    Table::of(&crate::data::trade::sCursor_SpriteSheet);
 static sGbaAffineMapCable: Table<CArray<u8, 256>> =
-    Table((&raw const crate::data::trade::sGbaAffineMapCable).cast());
+    Table::of(&crate::data::trade::sGbaAffineMapCable);
 static sGbaAffineMapWireless: Table<CArray<u8, 256>> =
-    Table((&raw const crate::data::trade::sGbaAffineMapWireless).cast());
-static sGbaAffine_Gfx: Table<CArray<u8, 10240>> =
-    Table((&raw const crate::data::trade::sGbaAffine_Gfx).cast());
-static sGbaMapCable: Table<CArray<u16, 2048>> =
-    Table((&raw const crate::data::trade::sGbaMapCable).cast());
-static sGbaMapWireless: Table<CArray<u16, 2048>> =
-    Table((&raw const crate::data::trade::sGbaMapWireless).cast());
+    Table::of(&crate::data::trade::sGbaAffineMapWireless);
+static sGbaAffine_Gfx: Table<CArray<u8, 10240>> = Table::of(&crate::data::trade::sGbaAffine_Gfx);
+static sGbaMapCable: Table<CArray<u16, 2048>> = Table::of(&crate::data::trade::sGbaMapCable);
+static sGbaMapWireless: Table<CArray<u16, 2048>> = Table::of(&crate::data::trade::sGbaMapWireless);
 static sIngameTradeMail: Table<CArray<CArray<u16, 10>, 3>> =
-    Table((&raw const crate::data::trade::sIngameTradeMail).cast());
-static sIngameTrades: Table<CArray<InGameTrade, 4>> =
-    Table((&raw const crate::data::trade::sIngameTrades).cast());
+    Table::of(&crate::data::trade::sIngameTradeMail);
+static sIngameTrades: Table<CArray<InGameTrade, 4>> = Table::of(&crate::data::trade::sIngameTrades);
 static sLinkMonShadow_Pal: Table<CArray<u16, 12>> =
-    Table((&raw const crate::data::trade::sLinkMonShadow_Pal).cast());
+    Table::of(&crate::data::trade::sLinkMonShadow_Pal);
 static sMessages: Table<CArray<crate::global::Link<u8>, 9>> =
-    Table((&raw const crate::data::trade::sMessages).cast());
+    Table::of(&crate::data::trade::sMessages);
 static sPokeBallSpritePalette: Table<SpritePalette> =
-    Table((&raw const crate::data::trade::sPokeBallSpritePalette).cast());
+    Table::of(&crate::data::trade::sPokeBallSpritePalette);
 static sPokeBallSpriteSheet: Table<SpriteSheet> =
-    Table((&raw const crate::data::trade::sPokeBallSpriteSheet).cast());
+    Table::of(&crate::data::trade::sPokeBallSpriteSheet);
 static sSelectTradeMonActions: Table<CArray<MenuAction, 2>> =
-    Table((&raw const crate::data::trade::sSelectTradeMonActions).cast());
+    Table::of(&crate::data::trade::sSelectTradeMonActions);
 static sSelectedMonLevelGenderCoords: Table<CArray<CArray<u8, 2>, 3>> =
-    Table((&raw const crate::data::trade::sSelectedMonLevelGenderCoords).cast());
+    Table::of(&crate::data::trade::sSelectedMonLevelGenderCoords);
 static sSpritePalette_Gba: Table<SpritePalette> =
-    Table((&raw const crate::data::trade::sSpritePalette_Gba).cast());
+    Table::of(&crate::data::trade::sSpritePalette_Gba);
 static sSpritePalette_LinkMon: Table<SpritePalette> =
-    Table((&raw const crate::data::trade::sSpritePalette_LinkMon).cast());
+    Table::of(&crate::data::trade::sSpritePalette_LinkMon);
 static sSpritePalette_MenuText: Table<SpritePalette> =
-    Table((&raw const crate::data::trade::sSpritePalette_MenuText).cast());
+    Table::of(&crate::data::trade::sSpritePalette_MenuText);
 static sSpriteSheet_CableEnd: Table<SpriteSheet> =
-    Table((&raw const crate::data::trade::sSpriteSheet_CableEnd).cast());
+    Table::of(&crate::data::trade::sSpriteSheet_CableEnd);
 static sSpriteSheet_GbaScreen: Table<SpriteSheet> =
-    Table((&raw const crate::data::trade::sSpriteSheet_GbaScreen).cast());
+    Table::of(&crate::data::trade::sSpriteSheet_GbaScreen);
 static sSpriteSheet_LinkMonGlow: Table<SpriteSheet> =
-    Table((&raw const crate::data::trade::sSpriteSheet_LinkMonGlow).cast());
+    Table::of(&crate::data::trade::sSpriteSheet_LinkMonGlow);
 static sSpriteSheet_LinkMonShadow: Table<SpriteSheet> =
-    Table((&raw const crate::data::trade::sSpriteSheet_LinkMonShadow).cast());
+    Table::of(&crate::data::trade::sSpriteSheet_LinkMonShadow);
 static sSpriteTemplate_CableEnd: Table<SpriteTemplate> =
-    Table((&raw const crate::data::trade::sSpriteTemplate_CableEnd).cast());
+    Table::of(&crate::data::trade::sSpriteTemplate_CableEnd);
 static sSpriteTemplate_Cursor: Table<SpriteTemplate> =
-    Table((&raw const crate::data::trade::sSpriteTemplate_Cursor).cast());
+    Table::of(&crate::data::trade::sSpriteTemplate_Cursor);
 static sSpriteTemplate_GbaScreenFlash_Long: Table<SpriteTemplate> =
-    Table((&raw const crate::data::trade::sSpriteTemplate_GbaScreenFlash_Long).cast());
+    Table::of(&crate::data::trade::sSpriteTemplate_GbaScreenFlash_Long);
 static sSpriteTemplate_GbaScreenFlash_Short: Table<SpriteTemplate> =
-    Table((&raw const crate::data::trade::sSpriteTemplate_GbaScreenFlash_Short).cast());
+    Table::of(&crate::data::trade::sSpriteTemplate_GbaScreenFlash_Short);
 static sSpriteTemplate_LinkMonGlow: Table<SpriteTemplate> =
-    Table((&raw const crate::data::trade::sSpriteTemplate_LinkMonGlow).cast());
+    Table::of(&crate::data::trade::sSpriteTemplate_LinkMonGlow);
 static sSpriteTemplate_LinkMonShadow: Table<SpriteTemplate> =
-    Table((&raw const crate::data::trade::sSpriteTemplate_LinkMonShadow).cast());
+    Table::of(&crate::data::trade::sSpriteTemplate_LinkMonShadow);
 static sSpriteTemplate_MenuText: Table<SpriteTemplate> =
-    Table((&raw const crate::data::trade::sSpriteTemplate_MenuText).cast());
+    Table::of(&crate::data::trade::sSpriteTemplate_MenuText);
 static sSpriteTemplate_Pokeball: Table<SpriteTemplate> =
-    Table((&raw const crate::data::trade::sSpriteTemplate_Pokeball).cast());
-static sText_EmptyString: Table<CArray<u8, 1>> =
-    Table((&raw const crate::data::trade::sText_EmptyString).cast());
+    Table::of(&crate::data::trade::sSpriteTemplate_Pokeball);
+static sText_EmptyString: Table<CArray<u8, 1>> = Table::of(&crate::data::trade::sText_EmptyString);
 static sText_FourQuestionMarks: Table<CArray<u8, 5>> =
-    Table((&raw const crate::data::trade::sText_FourQuestionMarks).cast());
+    Table::of(&crate::data::trade::sText_FourQuestionMarks);
 static sText_IsThisTradeOkay: Table<CArray<u8, 20>> =
-    Table((&raw const crate::data::trade::sText_IsThisTradeOkay).cast());
-static sText_NewLine: Table<CArray<u8, 2>> =
-    Table((&raw const crate::data::trade::sText_NewLine).cast());
-static sText_ShedinjaJP: Table<CArray<u8, 5>> =
-    Table((&raw const crate::data::trade::sText_ShedinjaJP).cast());
+    Table::of(&crate::data::trade::sText_IsThisTradeOkay);
+static sText_NewLine: Table<CArray<u8, 2>> = Table::of(&crate::data::trade::sText_NewLine);
+static sText_ShedinjaJP: Table<CArray<u8, 5>> = Table::of(&crate::data::trade::sText_ShedinjaJP);
 static sTradeBallVerticalVelocityTable: Table<CArray<i8, 108>> =
-    Table((&raw const crate::data::trade::sTradeBallVerticalVelocityTable).cast());
+    Table::of(&crate::data::trade::sTradeBallVerticalVelocityTable);
 static sTradeMonBoxCoords: Table<CArray<CArray<u8, 2>, 12>> =
-    Table((&raw const crate::data::trade::sTradeMonBoxCoords).cast());
+    Table::of(&crate::data::trade::sTradeMonBoxCoords);
 static sTradeMonLevelCoords: Table<CArray<CArray<u8, 2>, 12>> =
-    Table((&raw const crate::data::trade::sTradeMonLevelCoords).cast());
+    Table::of(&crate::data::trade::sTradeMonLevelCoords);
 static sTradeMonSpriteCoords: Table<CArray<CArray<u8, 2>, 13>> =
-    Table((&raw const crate::data::trade::sTradeMonSpriteCoords).cast());
+    Table::of(&crate::data::trade::sTradeMonSpriteCoords);
 static sTradeMovesBoxTilemap: Table<CArray<u16, 255>> =
-    Table((&raw const crate::data::trade::sTradeMovesBoxTilemap).cast());
+    Table::of(&crate::data::trade::sTradeMovesBoxTilemap);
 static sTradePartyBoxTilemap: Table<CArray<u16, 255>> =
-    Table((&raw const crate::data::trade::sTradePartyBoxTilemap).cast());
+    Table::of(&crate::data::trade::sTradePartyBoxTilemap);
 static sTradeSequenceBgTemplates: Table<CArray<BgTemplate, 4>> =
-    Table((&raw const crate::data::trade::sTradeSequenceBgTemplates).cast());
+    Table::of(&crate::data::trade::sTradeSequenceBgTemplates);
 static sTradeSequenceWindowTemplates: Table<CArray<WindowTemplate, 2>> =
-    Table((&raw const crate::data::trade::sTradeSequenceWindowTemplates).cast());
+    Table::of(&crate::data::trade::sTradeSequenceWindowTemplates);
 static sTradeStripesBG2Tilemap: Table<CArray<u8, 2048>> =
-    Table((&raw const crate::data::trade::sTradeStripesBG2Tilemap).cast());
+    Table::of(&crate::data::trade::sTradeStripesBG2Tilemap);
 static sTradeStripesBG3Tilemap: Table<CArray<u8, 2048>> =
-    Table((&raw const crate::data::trade::sTradeStripesBG3Tilemap).cast());
-static sTradeTextColors: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::trade::sTradeTextColors).cast());
+    Table::of(&crate::data::trade::sTradeStripesBG3Tilemap);
+static sTradeTextColors: Table<CArray<u8, 3>> = Table::of(&crate::data::trade::sTradeTextColors);
 static sTradeYesNoWindowTemplate: Table<WindowTemplate> =
-    Table((&raw const crate::data::trade::sTradeYesNoWindowTemplate).cast());
+    Table::of(&crate::data::trade::sTradeYesNoWindowTemplate);
 static sWindowTemplates: Table<CArray<WindowTemplate, 19>> =
-    Table((&raw const crate::data::trade::sWindowTemplates).cast());
+    Table::of(&crate::data::trade::sWindowTemplates);
 static sWirelessCloseup_Map: Table<CArray<u32, 64>> =
-    Table((&raw const crate::data::trade::sWirelessCloseup_Map).cast());
+    Table::of(&crate::data::trade::sWirelessCloseup_Map);
 static sWirelessSignalAnimParams: Table<CArray<CArray<u8, 2>, 34>> =
-    Table((&raw const crate::data::trade::sWirelessSignalAnimParams).cast());
+    Table::of(&crate::data::trade::sWirelessSignalAnimParams);
 static sWirelessSignalNone_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::trade::sWirelessSignalNone_Pal).cast());
+    Table::of(&crate::data::trade::sWirelessSignalNone_Pal);
 static sWirelessSignalRecv_Pal: Table<CArray<u16, 256>> =
-    Table((&raw const crate::data::trade::sWirelessSignalRecv_Pal).cast());
+    Table::of(&crate::data::trade::sWirelessSignalRecv_Pal);
 static sWirelessSignalSend_Pal: Table<CArray<u16, 256>> =
-    Table((&raw const crate::data::trade::sWirelessSignalSend_Pal).cast());
+    Table::of(&crate::data::trade::sWirelessSignalSend_Pal);
 static sWirelessSignal_Gfx: Table<CArray<u32, 420>> =
-    Table((&raw const crate::data::trade::sWirelessSignal_Gfx).cast());
+    Table::of(&crate::data::trade::sWirelessSignal_Gfx);
 static sWirelessSignal_Tilemap: Table<CArray<u32, 445>> =
-    Table((&raw const crate::data::trade::sWirelessSignal_Tilemap).cast());
+    Table::of(&crate::data::trade::sWirelessSignal_Tilemap);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sMenuTextTileBuffer: crate::global::Global<crate::global::Link<u8>> =
@@ -1876,10 +1867,7 @@ fn BufferTradeParties() -> u8 {
                         crate::global::Loan::items(&mut name),
                     );
                     if StringCompareWithoutExtCtrlCodes(
-                        unsafe {
-                            /* SAFETY: a local, which `StringCompareWithoutExtCtrlCodes` doesn't keep. */
-                            crate::global::Link::new(name.as_mut_ptr())
-                        },
+                        crate::global::Loan::items(&mut name),
                         crate::global::Link::first(&sText_ShedinjaJP),
                     ) == 0
                     {
@@ -5019,14 +5007,9 @@ fn DoTradeAnim_Cable() -> u8 {
         STATE_CROSSING_CREATE_MON_PICS => {
             if IsMonSpriteNotFlipped(crate::gl!((sTradeAnim.r()).monSpecies[0])) == 0 {
                 {
-                    let gl_v = sAffineAnims_CrossingMonPics.as_ptr().cast_mut();
+                    let gl_v = crate::global::Rom::first(&sAffineAnims_CrossingMonPics);
                     let gl_i52 = crate::gl!((sTradeAnim.r()).monSpriteIds[0]);
-                    crate::gl!(
-                        gSprites[gl_i52].affineAnims = unsafe {
-                            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                            crate::global::Rom::new(gl_v)
-                        }
-                    )
+                    crate::gl!(gSprites[gl_i52].affineAnims = gl_v)
                 };
                 crate::gl!(
                     gSprites[crate::gl!((sTradeAnim.r()).monSpriteIds[0])]
@@ -5916,14 +5899,9 @@ fn DoTradeAnim_Wireless() -> u8 {
         STATE_CROSSING_CREATE_MON_PICS => {
             if IsMonSpriteNotFlipped(crate::gl!((sTradeAnim.r()).monSpecies[0])) == 0 {
                 {
-                    let gl_v = sAffineAnims_CrossingMonPics.as_ptr().cast_mut();
+                    let gl_v = crate::global::Rom::first(&sAffineAnims_CrossingMonPics);
                     let gl_i118 = crate::gl!((sTradeAnim.r()).monSpriteIds[0]);
-                    crate::gl!(
-                        gSprites[gl_i118].affineAnims = unsafe {
-                            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                            crate::global::Rom::new(gl_v)
-                        }
-                    )
+                    crate::gl!(gSprites[gl_i118].affineAnims = gl_v)
                 };
                 crate::gl!(
                     gSprites[crate::gl!((sTradeAnim.r()).monSpriteIds[0])]

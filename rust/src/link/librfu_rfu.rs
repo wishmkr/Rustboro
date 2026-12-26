@@ -122,10 +122,9 @@ const _: () = {
     assert!(offset_of!(RfuLocalStruct, frame) == 6);
 };
 
-static llsf_struct: Table<CArray<LLSFStruct, 2>> =
-    Table((&raw const crate::data::librfu_rfu::llsf_struct).cast());
+static llsf_struct: Table<CArray<LLSFStruct, 2>> = Table::of(&crate::data::librfu_rfu::llsf_struct);
 static str_checkMbootLL: Table<CArray<u8, 10>> =
-    Table((&raw const crate::data::librfu_rfu::str_checkMbootLL).cast());
+    Table::of(&crate::data::librfu_rfu::str_checkMbootLL);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gRfuSlotStatusUNI: crate::global::Global<
@@ -210,51 +209,13 @@ pub fn rfu_initializeAPI(
         (*crate::gl!(gRfuSlotStatusUNI[i])).recvBuffer = crate::global::Link::NULL;
         (*crate::gl!(gRfuSlotStatusUNI[i])).recvBufferSize = 0;
     }
-    {
-        let mut _src: crate::global::Loan<'_, u16> = unsafe {
-            crate::global::Link::new(
-                (core::mem::transmute::<_, usize>(Some(
-                    rfu_STC_fastCopy
-                        as fn(
-                            &mut crate::global::Loan<'_, u8>,
-                            &mut crate::global::Loan<'_, u8>,
-                            i32,
-                        ),
-                )) as u32
-                    & 0xfffffffe) as usize as *mut u16,
-            )
-        };
-        let mut _dst: crate::global::Loan<'_, u16> =
-            crate::global::Loan::to(crate::gl!(&(gRfuFixed.r()).fastCopyBuffer[0])).cast();
-        buffByteSizeMax = 48;
-        while ({
-            let t1 = buffByteSizeMax;
-            buffByteSizeMax -= 1;
-            t1
-        }) != 0
-        {
-            *({
-                let t2 = _dst;
-                _dst = _dst.at(1);
-                t2
-            }) = *({
-                let t4 = _src;
-                _src = _src.at(1);
-                t4
-            });
-        }
-    }
     crate::gl!(
-        (gRfuFixed.r()).fastCopyPtr = unsafe {
-            /* SAFETY: the copy of `rfu_STC_fastCopy` made just above, in Thumb. */
-            core::mem::transmute::<
-                _,
-                Option<fn(&mut crate::global::Loan<'_, u8>, &mut crate::global::Loan<'_, u8>, i32)>,
-            >(
-                (crate::gl!(&raw(gRfuFixed.r()).fastCopyBuffer[0]) as *mut c_void as *mut u8).at(1)
-                    as *mut c_void,
-            )
-        }
+        (gRfuFixed.r()).fastCopyPtr = Some(crate::c::run_from_ram(
+            rfu_STC_fastCopy
+                as fn(&mut crate::global::Loan<'_, u8>, &mut crate::global::Loan<'_, u8>, i32),
+            crate::global::Loan::to(crate::gl!(&(gRfuFixed.r()).fastCopyBuffer[0])).cast(),
+            48,
+        ))
     );
     0
 }
@@ -409,12 +370,8 @@ pub fn rfu_getRFUStatus(mut rfuState: crate::global::Loan<'_, u8>) -> u16 {
 }
 pub fn rfu_MBOOT_CHILD_inheritanceLinkStatus() -> u16 {
     let mut s1: crate::global::Loan<'_, u8> = { crate::global::Link::first(&*str_checkMbootLL) };
-    let mut s2: crate::global::Loan<'_, u8> = {
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(50331888_usize as *mut u8)
-        }
-    };
+    let mut s2: crate::global::Loan<'_, u8> =
+        { crate::global::Link::<u8>::mapped(50331888_usize as usize) };
     while *s1 != 0 {
         if *({
             let t2 = s1;
@@ -428,12 +385,8 @@ pub fn rfu_MBOOT_CHILD_inheritanceLinkStatus() -> u16 {
             return 1;
         }
     }
-    let mut mb_buff_iwram_p: crate::global::Loan<'_, u16> = {
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(IWRAM_START as usize as *mut u16)
-        }
-    };
+    let mut mb_buff_iwram_p: crate::global::Loan<'_, u16> =
+        { crate::global::Link::<u16>::mapped(IWRAM_START as usize) };
     let mut checksum: u16 = 0;
     for i in 0..90u8 {
         checksum += *({
@@ -442,21 +395,11 @@ pub fn rfu_MBOOT_CHILD_inheritanceLinkStatus() -> u16 {
             t6
         });
     }
-    if checksum
-        != unsafe {
-            /* SAFETY: a pointer the game made itself, as in C. */
-            *(50331898_usize as *mut u16)
-        }
-    {
+    if checksum != crate::global::Link::<u16>::mapped(50331898_usize as usize).read() {
         return 1;
     }
     CpuSet(
-        {
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new((IWRAM_START as usize as *mut u16 as *mut c_void).cast())
-            }
-        },
+        crate::global::Link::<u16>::mapped(IWRAM_START as usize).cast(),
         gRfuLinkStatus.link().cast(),
         90,
     );
@@ -930,23 +873,15 @@ pub(crate) fn rfu_CB_pollConnectParent(reqCommand: u8, reqResult: u16) {
                         == crate::gl!((gRfuStatic.r()).tryPid)
                     {
                         if crate::gl!((gRfuLinkStatus.r()).findParentCount) != 0 {
-                            target_p = unsafe {
-                                /* SAFETY: a local, which `0` doesn't keep. */
-                                crate::global::Link::new((&raw mut target_local))
-                            };
                             CpuSet(
                                 crate::global::Loan::to(crate::gl!(
                                     &(gRfuLinkStatus.r()).partner[i]
                                 ))
                                 .cast(),
-                                unsafe {
-                                    /* SAFETY: a local, which `CpuSet` doesn't keep. */
-                                    crate::global::Link::new(
-                                        (&raw mut target_local as *mut c_void).cast(),
-                                    )
-                                },
+                                crate::global::Loan::of(&mut target_local).cast(),
                                 16,
                             );
+                            target_p = crate::global::Loan::of(&mut target_local);
                             {
                                 {
                                     let mut tmp: u16 = 0;
@@ -1509,20 +1444,17 @@ fn rfu_STC_fastCopy(
     dst_p: &mut crate::global::Loan<'_, u8>,
     size: i32,
 ) {
-    let (mut src, mut dst) = (src_p.ptr(), dst_p.ptr());
+    // Plain reads and writes only: this code runs from a copy in RAM.
+    let (mut src, mut dst) = (*src_p, *dst_p);
     let mut i = size - 1;
-    // SAFETY: the promise of `Link::new`. Raw pointers, as a `Loan`'s own
-    // methods look at a table this copied code can't reach.
-    unsafe {
-        while i != -1 {
-            dst.write_volatile(src.read_volatile());
-            dst = dst.add(1);
-            src = src.add(1);
-            i -= 1;
-        }
-        *src_p = crate::global::Loan::new(src);
-        *dst_p = crate::global::Loan::new(dst);
+    while i != -1 {
+        dst.poke(src.peek());
+        dst = dst.add(1);
+        src = src.add(1);
+        i -= 1;
     }
+    *src_p = src;
+    *dst_p = dst;
 }
 
 pub fn rfu_REQ_changeMasterSlave() {
@@ -1952,10 +1884,8 @@ pub fn rfu_NI_stopReceivingData(slotStatusIndex: u8) -> u16 {
     if slotStatusIndex >= RFU_CHILD_MAX {
         return ERR_SLOT_NO;
     }
-    let NI_comm: &crate::global::Global<NIComm> = crate::global::cell({
-        /* SAFETY: a pointer the game made itself, as in C. */
-        &raw mut (*crate::gl!(gRfuSlotStatusNI[slotStatusIndex])).recv
-    });
+    let NI_comm: &crate::global::Global<NIComm> =
+        crate::gl!(&(crate::gl!(gRfuSlotStatusNI[slotStatusIndex]).r()).recv);
     let imeBak: u16 = crate::global::Link::<u16>::io(67109384_).read_volatile();
     crate::global::Link::<u16>::io(67109384_).write_volatile(0);
     if crate::gl!(NI_comm.state) as i32 & SLOT_BUSY_FLAG != 0 {
@@ -1982,10 +1912,8 @@ pub fn rfu_UNI_changeAndReadySendData(
     if slotStatusIndex >= RFU_CHILD_MAX {
         return ERR_SLOT_NO;
     }
-    let UNI_send: &crate::global::Global<UNISend> = crate::global::cell({
-        /* SAFETY: a pointer the game made itself, as in C. */
-        &raw mut (*crate::gl!(gRfuSlotStatusUNI[slotStatusIndex])).send
-    });
+    let UNI_send: &crate::global::Global<UNISend> =
+        crate::gl!(&(crate::gl!(gRfuSlotStatusUNI[slotStatusIndex]).r()).send);
     if crate::gl!(UNI_send.state) != SLOT_STATE_SEND_UNI {
         return ERR_SLOT_NOT_SENDING;
     }
@@ -2116,10 +2044,7 @@ pub(crate) fn rfu_CB_sendData(reqCommand: u8, reqResult: u16) {
                 /* SAFETY: a pointer the game made itself, as in C. */
                 (*crate::gl!(gRfuSlotStatusUNI[i])).send.dataReadyFlag = 0;
             }
-            NI_comm = crate::global::cell({
-                /* SAFETY: a pointer the game made itself, as in C. */
-                &raw mut (*crate::gl!(gRfuSlotStatusNI[i])).send
-            });
+            NI_comm = crate::gl!(&(crate::gl!(gRfuSlotStatusNI[i]).r()).send);
             if crate::gl!(NI_comm.state) == SLOT_STATE_SEND_NULL {
                 rfu_STC_releaseFrame(i, 0, NI_comm);
                 crate::gl!((gRfuLinkStatus.r()).sendSlotNIFlag &= !crate::gl!(NI_comm.bmSlot));
@@ -2168,7 +2093,7 @@ fn rfu_constructSendLLFrame() {
                 currSize = rfu_STC_NI_constructLLSF(
                     i,
                     &mut llf_p,
-                    crate::global::cell(&raw mut (*crate::gl!(gRfuSlotStatusNI[i])).send),
+                    crate::gl!(&(crate::gl!(gRfuSlotStatusNI[i]).r()).send),
                 ) as u32;
             }
             if {
@@ -2181,7 +2106,7 @@ fn rfu_constructSendLLFrame() {
                 currSize += rfu_STC_NI_constructLLSF(
                     i,
                     &mut llf_p,
-                    crate::global::cell(&raw mut (*crate::gl!(gRfuSlotStatusNI[i])).recv),
+                    crate::gl!(&(crate::gl!(gRfuSlotStatusNI[i]).r()).recv),
                 ) as u32;
             }
             if {
@@ -2210,10 +2135,7 @@ fn rfu_constructSendLLFrame() {
             crate::gl!((gRfuFixed.r()).LLFBuffer[0] = pakcketSize);
             if crate::gl!((gRfuLinkStatus.r()).parentChild) == MODE_CHILD {
                 let maxSize: crate::global::Loan<'_, u8> = llf_p.at(-108);
-                pakcketSize = maxSize.addr().wrapping_sub(unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    (gRfuFixed.as_ptr() as *mut *mut u8).read_volatile()
-                } as usize) as i32 as u32;
+                pakcketSize = maxSize.addr().wrapping_sub(gRfuFixed.link().addr()) as i32 as u32;
             }
         }
         crate::gl!((gRfuStatic.r()).totalPacketSize = pakcketSize);
@@ -2225,9 +2147,10 @@ fn rfu_STC_NI_constructLLSF(
     NI_comm: &crate::global::Global<NIComm>,
 ) -> u16 {
     let mut size: u16 = 0;
-    let llsf: &crate::global::Global<LLSFStruct> = crate::global::cell(
-        (&raw const llsf_struct[crate::gl!((gRfuLinkStatus.r()).parentChild)]).cast_mut(),
-    );
+    let llsf: &crate::global::Global<LLSFStruct> =
+        crate::global::Rom::of(&llsf_struct[crate::gl!((gRfuLinkStatus.r()).parentChild)])
+            .link()
+            .r();
     if crate::gl!(NI_comm.state) == SLOT_STATE_SENDING {
         while crate::gl!(NI_comm.now_p[crate::gl!(NI_comm.phase)]) >= {
             crate::gl!(NI_comm.src).at(crate::gl!(NI_comm.dataSize))
@@ -2318,13 +2241,14 @@ fn rfu_STC_NI_constructLLSF(
 }
 fn rfu_STC_UNI_constructLLSF(bm_slot_id: u8, dest_p: &mut crate::global::Loan<'_, u8>) -> u16 {
     let UNI_send: &crate::global::Global<UNISend> =
-        crate::global::cell(&raw mut (*crate::gl!(gRfuSlotStatusUNI[bm_slot_id])).send);
+        crate::gl!(&(crate::gl!(gRfuSlotStatusUNI[bm_slot_id]).r()).send);
     if crate::gl!(UNI_send.dataReadyFlag) == 0 || crate::gl!(UNI_send.bmSlot) == 0 {
         return 0;
     }
-    let llsf: &crate::global::Global<LLSFStruct> = crate::global::cell(
-        (&raw const llsf_struct[crate::gl!((gRfuLinkStatus.r()).parentChild)]).cast_mut(),
-    );
+    let llsf: &crate::global::Global<LLSFStruct> =
+        crate::global::Rom::of(&llsf_struct[crate::gl!((gRfuLinkStatus.r()).parentChild)])
+            .link()
+            .r();
     let mut frame: u32 = shl_i32(
         crate::gl!(UNI_send.state) as i32 & 0xF,
         crate::gl!(llsf.slotStateShift) as u32,
@@ -2484,11 +2408,11 @@ fn rfu_STC_CHILD_analyzeRecvPacket() {
 }
 fn rfu_STC_analyzeLLSF(slot_id: u8, mut src: crate::global::Loan<'_, u8>, last_frame: u16) -> u16 {
     let mut llsf_NI: RfuLocalStruct = zeroed();
-    let llsf_p: &crate::global::Global<LLSFStruct> = crate::global::cell(
-        (&raw const llsf_struct
-            [!(crate::gl!((gRfuLinkStatus.r()).parentChild) as i32) & MODE_PARENT as i32])
-            .cast_mut(),
-    );
+    let llsf_p: &crate::global::Global<LLSFStruct> = crate::global::Rom::of(
+        &llsf_struct[!(crate::gl!((gRfuLinkStatus.r()).parentChild) as i32) & MODE_PARENT as i32],
+    )
+    .link()
+    .r();
     if last_frame < crate::gl!(llsf_p.frameSize) as u16 {
         return last_frame;
     }
@@ -2646,10 +2570,8 @@ fn rfu_STC_NI_receive_Sender(
     llsf_NI: &crate::global::Global<RfuLocalStruct>,
     data_p: crate::global::Loan<'_, u8>,
 ) {
-    let NI_comm: &crate::global::Global<NIComm> = crate::global::cell({
-        /* SAFETY: a pointer the game made itself, as in C. */
-        &raw mut (*crate::gl!(gRfuSlotStatusNI[NI_slot])).send
-    });
+    let NI_comm: &crate::global::Global<NIComm> =
+        crate::gl!(&(crate::gl!(gRfuSlotStatusNI[NI_slot]).r()).send);
     let state: u16 = crate::gl!(NI_comm.state);
     let n: u8 = crate::gl!(NI_comm.n[crate::gl!(llsf_NI.phase)]);
     let mut imeBak: u16 = 0;

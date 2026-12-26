@@ -140,87 +140,85 @@ const TVGROUP_OUTBREAK: u8 = 4;
 const TVGROUP_RECORD_MIX: u8 = 3;
 
 pub(crate) static gTVStringVarPtrs: Table<CArray<crate::global::Link<u8>, 3>> =
-    Table((&raw const crate::data::tv::gTVStringVarPtrs).cast());
-static sGoldSymbolFlags: Table<CArray<u16, 7>> =
-    Table((&raw const crate::data::tv::sGoldSymbolFlags).cast());
+    Table::of(&crate::data::tv::gTVStringVarPtrs);
+static sGoldSymbolFlags: Table<CArray<u16, 7>> = Table::of(&crate::data::tv::sGoldSymbolFlags);
 static sNumberOneVarsAndThresholds: Table<CArray<CArray<u16, 2>, 7>> =
-    Table((&raw const crate::data::tv::sNumberOneVarsAndThresholds).cast());
+    Table::of(&crate::data::tv::sNumberOneVarsAndThresholds);
 static sPokeNewsTextGroup_Ending: Table<CArray<crate::global::Link<u8>, 5>> =
-    Table((&raw const crate::data::tv::sPokeNewsTextGroup_Ending).cast());
+    Table::of(&crate::data::tv::sPokeNewsTextGroup_Ending);
 static sPokeNewsTextGroup_Ongoing: Table<CArray<crate::global::Link<u8>, 5>> =
-    Table((&raw const crate::data::tv::sPokeNewsTextGroup_Ongoing).cast());
+    Table::of(&crate::data::tv::sPokeNewsTextGroup_Ongoing);
 static sPokeNewsTextGroup_Upcoming: Table<CArray<crate::global::Link<u8>, 5>> =
-    Table((&raw const crate::data::tv::sPokeNewsTextGroup_Upcoming).cast());
+    Table::of(&crate::data::tv::sPokeNewsTextGroup_Upcoming);
 static sPokeOutbreakSpeciesList: Table<CArray<sPokeOutbreakSpeciesList_0_t, 5>> =
-    Table((&raw const crate::data::tv::sPokeOutbreakSpeciesList).cast());
-static sSilverSymbolFlags: Table<CArray<u16, 7>> =
-    Table((&raw const crate::data::tv::sSilverSymbolFlags).cast());
+    Table::of(&crate::data::tv::sPokeOutbreakSpeciesList);
+static sSilverSymbolFlags: Table<CArray<u16, 7>> = Table::of(&crate::data::tv::sSilverSymbolFlags);
 static sTV3CheersForPokeblocksTextGroup: Table<CArray<crate::global::Link<u8>, 6>> =
-    Table((&raw const crate::data::tv::sTV3CheersForPokeblocksTextGroup).cast());
+    Table::of(&crate::data::tv::sTV3CheersForPokeblocksTextGroup);
 static sTVBravoTrainerBattleTowerTextGroup: Table<CArray<crate::global::Link<u8>, 15>> =
-    Table((&raw const crate::data::tv::sTVBravoTrainerBattleTowerTextGroup).cast());
+    Table::of(&crate::data::tv::sTVBravoTrainerBattleTowerTextGroup);
 static sTVBravoTrainerTextGroup: Table<CArray<crate::global::Link<u8>, 9>> =
-    Table((&raw const crate::data::tv::sTVBravoTrainerTextGroup).cast());
+    Table::of(&crate::data::tv::sTVBravoTrainerTextGroup);
 static sTVBreakingNewsTextGroup: Table<CArray<crate::global::Link<u8>, 13>> =
-    Table((&raw const crate::data::tv::sTVBreakingNewsTextGroup).cast());
+    Table::of(&crate::data::tv::sTVBreakingNewsTextGroup);
 static sTVContestLiveUpdatesTextGroup: Table<CArray<crate::global::Link<u8>, 33>> =
-    Table((&raw const crate::data::tv::sTVContestLiveUpdatesTextGroup).cast());
+    Table::of(&crate::data::tv::sTVContestLiveUpdatesTextGroup);
 static sTVCutiesTextGroup: Table<CArray<crate::global::Link<u8>, 16>> =
-    Table((&raw const crate::data::tv::sTVCutiesTextGroup).cast());
+    Table::of(&crate::data::tv::sTVCutiesTextGroup);
 static sTVDewfordTrendWatcherNetworkTextGroup: Table<CArray<crate::global::Link<u8>, 7>> =
-    Table((&raw const crate::data::tv::sTVDewfordTrendWatcherNetworkTextGroup).cast());
+    Table::of(&crate::data::tv::sTVDewfordTrendWatcherNetworkTextGroup);
 static sTVFanClubOpinionsTextGroup: Table<CArray<crate::global::Link<u8>, 5>> =
-    Table((&raw const crate::data::tv::sTVFanClubOpinionsTextGroup).cast());
+    Table::of(&crate::data::tv::sTVFanClubOpinionsTextGroup);
 static sTVFanClubTextGroup: Table<CArray<crate::global::Link<u8>, 8>> =
-    Table((&raw const crate::data::tv::sTVFanClubTextGroup).cast());
+    Table::of(&crate::data::tv::sTVFanClubTextGroup);
 static sTVFindThatGamerTextGroup: Table<CArray<crate::global::Link<u8>, 4>> =
-    Table((&raw const crate::data::tv::sTVFindThatGamerTextGroup).cast());
+    Table::of(&crate::data::tv::sTVFindThatGamerTextGroup);
 static sTVHoennTreasureInvestisatorsTextGroup: Table<CArray<crate::global::Link<u8>, 3>> =
-    Table((&raw const crate::data::tv::sTVHoennTreasureInvestisatorsTextGroup).cast());
+    Table::of(&crate::data::tv::sTVHoennTreasureInvestisatorsTextGroup);
 static sTVInSearchOfTrainersTextGroup: Table<CArray<crate::global::Link<u8>, 9>> =
-    Table((&raw const crate::data::tv::sTVInSearchOfTrainersTextGroup).cast());
+    Table::of(&crate::data::tv::sTVInSearchOfTrainersTextGroup);
 static sTVLilycoveContestLadyTextGroup: Table<CArray<crate::global::Link<u8>, 4>> =
-    Table((&raw const crate::data::tv::sTVLilycoveContestLadyTextGroup).cast());
+    Table::of(&crate::data::tv::sTVLilycoveContestLadyTextGroup);
 static sTVMassOutbreakTextGroup: Table<CArray<crate::global::Link<u8>, 1>> =
-    Table((&raw const crate::data::tv::sTVMassOutbreakTextGroup).cast());
+    Table::of(&crate::data::tv::sTVMassOutbreakTextGroup);
 static sTVNameRaterTextGroup: Table<CArray<crate::global::Link<u8>, 19>> =
-    Table((&raw const crate::data::tv::sTVNameRaterTextGroup).cast());
+    Table::of(&crate::data::tv::sTVNameRaterTextGroup);
 static sTVPokemonAnglerTextGroup: Table<CArray<crate::global::Link<u8>, 2>> =
-    Table((&raw const crate::data::tv::sTVPokemonAnglerTextGroup).cast());
+    Table::of(&crate::data::tv::sTVPokemonAnglerTextGroup);
 static sTVPokemonBattleUpdateTextGroup: Table<CArray<crate::global::Link<u8>, 8>> =
-    Table((&raw const crate::data::tv::sTVPokemonBattleUpdateTextGroup).cast());
+    Table::of(&crate::data::tv::sTVPokemonBattleUpdateTextGroup);
 static sTVPokemonLotteryWinnerFlashReportTextGroup: Table<CArray<crate::global::Link<u8>, 1>> =
-    Table((&raw const crate::data::tv::sTVPokemonLotteryWinnerFlashReportTextGroup).cast());
+    Table::of(&crate::data::tv::sTVPokemonLotteryWinnerFlashReportTextGroup);
 static sTVPokemonNewsBattleFrontierTextGroup: Table<CArray<crate::global::Link<u8>, 19>> =
-    Table((&raw const crate::data::tv::sTVPokemonNewsBattleFrontierTextGroup).cast());
+    Table::of(&crate::data::tv::sTVPokemonNewsBattleFrontierTextGroup);
 static sTVPokemonTodayFailedTextGroup: Table<CArray<crate::global::Link<u8>, 7>> =
-    Table((&raw const crate::data::tv::sTVPokemonTodayFailedTextGroup).cast());
+    Table::of(&crate::data::tv::sTVPokemonTodayFailedTextGroup);
 static sTVPokemonTodaySuccessfulTextGroup: Table<CArray<crate::global::Link<u8>, 12>> =
-    Table((&raw const crate::data::tv::sTVPokemonTodaySuccessfulTextGroup).cast());
+    Table::of(&crate::data::tv::sTVPokemonTodaySuccessfulTextGroup);
 static sTVRecentHappeninssTextGroup: Table<CArray<crate::global::Link<u8>, 6>> =
-    Table((&raw const crate::data::tv::sTVRecentHappeninssTextGroup).cast());
+    Table::of(&crate::data::tv::sTVRecentHappeninssTextGroup);
 static sTVSafariFanClubTextGroup: Table<CArray<crate::global::Link<u8>, 11>> =
-    Table((&raw const crate::data::tv::sTVSafariFanClubTextGroup).cast());
+    Table::of(&crate::data::tv::sTVSafariFanClubTextGroup);
 static sTVSecretBaseSecretsActions: Table<CArray<u8, 32>> =
-    Table((&raw const crate::data::tv::sTVSecretBaseSecretsActions).cast());
+    Table::of(&crate::data::tv::sTVSecretBaseSecretsActions);
 static sTVSecretBaseSecretsTextGroup: Table<CArray<crate::global::Link<u8>, 43>> =
-    Table((&raw const crate::data::tv::sTVSecretBaseSecretsTextGroup).cast());
+    Table::of(&crate::data::tv::sTVSecretBaseSecretsTextGroup);
 static sTVSecretBaseVisitTextGroup: Table<CArray<crate::global::Link<u8>, 14>> =
-    Table((&raw const crate::data::tv::sTVSecretBaseVisitTextGroup).cast());
+    Table::of(&crate::data::tv::sTVSecretBaseVisitTextGroup);
 static sTVThePokemonBattleSeminarTextGroup: Table<CArray<crate::global::Link<u8>, 7>> =
-    Table((&raw const crate::data::tv::sTVThePokemonBattleSeminarTextGroup).cast());
+    Table::of(&crate::data::tv::sTVThePokemonBattleSeminarTextGroup);
 static sTVTodaysRivalTrainerTextGroup: Table<CArray<crate::global::Link<u8>, 11>> =
-    Table((&raw const crate::data::tv::sTVTodaysRivalTrainerTextGroup).cast());
+    Table::of(&crate::data::tv::sTVTodaysRivalTrainerTextGroup);
 static sTVTodaysSmartShopperTextGroup: Table<CArray<crate::global::Link<u8>, 13>> =
-    Table((&raw const crate::data::tv::sTVTodaysSmartShopperTextGroup).cast());
+    Table::of(&crate::data::tv::sTVTodaysSmartShopperTextGroup);
 static sTVTrainerFanClubSpecialTextGroup: Table<CArray<crate::global::Link<u8>, 6>> =
-    Table((&raw const crate::data::tv::sTVTrainerFanClubSpecialTextGroup).cast());
+    Table::of(&crate::data::tv::sTVTrainerFanClubSpecialTextGroup);
 static sTVTrainerFanClubTextGroup: Table<CArray<crate::global::Link<u8>, 12>> =
-    Table((&raw const crate::data::tv::sTVTrainerFanClubTextGroup).cast());
+    Table::of(&crate::data::tv::sTVTrainerFanClubTextGroup);
 static sTVWhatsNo1InHoennTodayTextGroup: Table<CArray<crate::global::Link<u8>, 9>> =
-    Table((&raw const crate::data::tv::sTVWhatsNo1InHoennTodayTextGroup).cast());
+    Table::of(&crate::data::tv::sTVWhatsNo1InHoennTodayTextGroup);
 static sTVWorldOfMastersTextGroup: Table<CArray<crate::global::Link<u8>, 3>> =
-    Table((&raw const crate::data::tv::sTVWorldOfMastersTextGroup).cast());
+    Table::of(&crate::data::tv::sTVWorldOfMastersTextGroup);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static sCurTVShowSlot: crate::global::Global<i8> = crate::global::Global::new(0);
@@ -3750,30 +3748,18 @@ pub fn ReceiveTvShowsData(src: crate::global::Loan<'_, u8>, size: u32, playersLi
     }
 }
 fn SetMixedTVShows(
-    mut player1: crate::global::Link<TVShow>,
-    mut player2: crate::global::Link<TVShow>,
-    mut player3: crate::global::Link<TVShow>,
-    mut player4: crate::global::Link<TVShow>,
+    player1: crate::global::Link<TVShow>,
+    player2: crate::global::Link<TVShow>,
+    player3: crate::global::Link<TVShow>,
+    player4: crate::global::Link<TVShow>,
 ) {
     let mut i: u8 = 0;
     let mut j: u8 = 0;
-    let mut tvShows: CArray<crate::global::Link<crate::global::Link<TVShow>>, 4> = zeroed();
-    tvShows[0] = unsafe {
-        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-        crate::global::Link::new(&raw mut player1)
-    };
-    tvShows[1] = unsafe {
-        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-        crate::global::Link::new(&raw mut player2)
-    };
-    tvShows[2] = unsafe {
-        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-        crate::global::Link::new(&raw mut player3)
-    };
-    tvShows[3] = unsafe {
-        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-        crate::global::Link::new(&raw mut player4)
-    };
+    let mut tvShows: CArray<crate::global::Link<TVShow>, 4> = zeroed();
+    tvShows[0] = player1;
+    tvShows[1] = player2;
+    tvShows[2] = player3;
+    tvShows[3] = player4;
     sTVShowMixingNumPlayers.set(GetLinkPlayerCount());
     loop {
         i = 0;
@@ -3781,7 +3767,7 @@ fn SetMixedTVShows(
             if i == 0 {
                 sRecordMixingPartnersWithoutShowsToShare.set(0);
             }
-            sTVShowMixingCurSlot.set(FindInactiveShowInArray(*tvShows[i]));
+            sTVShowMixingCurSlot.set(FindInactiveShowInArray(tvShows[i]));
             if sTVShowMixingCurSlot.get() == -1 {
                 sRecordMixingPartnersWithoutShowsToShare
                     .set(sRecordMixingPartnersWithoutShowsToShare.get() + 1);
@@ -3792,7 +3778,7 @@ fn SetMixedTVShows(
                 j = 0;
                 while (j as i32) < sTVShowMixingNumPlayers.get() as i32 - 1 {
                     sCurTVShowSlot.set(FindFirstEmptyRecordMixTVShowSlot(
-                        *tvShows[rem_i32(
+                        tvShows[rem_i32(
                             i as i32 + j as i32 + 1,
                             sTVShowMixingNumPlayers.get() as i32,
                         )],
@@ -3815,25 +3801,18 @@ fn SetMixedTVShows(
                     j += 1;
                 }
                 if j as i32 == sTVShowMixingNumPlayers.get() as i32 - 1 {
-                    DeleteTVShowInArrayByIdx(*tvShows[i], sTVShowMixingCurSlot.get() as u8);
+                    DeleteTVShowInArrayByIdx(tvShows[i], sTVShowMixingCurSlot.get() as u8);
                 }
             }
             i += 1;
         }
     }
 }
-fn TryMixTVShow(
-    dest: crate::global::Loan<'_, crate::global::Link<TVShow>>,
-    src: crate::global::Loan<'_, crate::global::Link<TVShow>>,
-    idx: u8,
-) -> u8 {
-    let tv1: crate::global::Loan<'_, TVShow> = *dest;
-    let tv2: crate::global::Loan<'_, TVShow> = *src;
+fn TryMixTVShow(tv1: crate::global::Link<TVShow>, tv2: crate::global::Link<TVShow>, idx: u8) -> u8 {
     let mut success: u8 = FALSE;
-    let r#type: u8 = GetTVGroupByShowId(unsafe {
-        /* SAFETY: the game is the only user, as in C. */
-        (*tv2.at(sTVShowMixingCurSlot.get())).common.kind
-    });
+    let r#type: u8 = GetTVGroupByShowId(crate::gl!(
+        (tv2.at(sTVShowMixingCurSlot.get()).r()).common.kind
+    ));
     match r#type {
         TVGROUP_NORMAL => {
             success = TryMixNormalTVShow(
@@ -4222,32 +4201,32 @@ pub fn ReceivePokeNewsData(src: crate::global::Loan<'_, u8>, size: u32, playersL
             0 => {
                 SetMixedPokeNews(
                     crate::gl!(&(crate::save_blocks::save1()).pokeNews[0]),
-                    crate::global::cell((*rmBuffer)[1].as_mut_ptr()),
-                    crate::global::cell((*rmBuffer)[2].as_mut_ptr()),
-                    crate::global::cell((*rmBuffer)[3].as_mut_ptr()),
+                    crate::gl!(&(rmBuffer.r())[1][0]),
+                    crate::gl!(&(rmBuffer.r())[2][0]),
+                    crate::gl!(&(rmBuffer.r())[3][0]),
                 );
             }
             1 => {
                 SetMixedPokeNews(
-                    crate::global::cell((*rmBuffer)[0].as_mut_ptr()),
+                    crate::gl!(&(rmBuffer.r())[0][0]),
                     crate::gl!(&(crate::save_blocks::save1()).pokeNews[0]),
-                    crate::global::cell((*rmBuffer)[2].as_mut_ptr()),
-                    crate::global::cell((*rmBuffer)[3].as_mut_ptr()),
+                    crate::gl!(&(rmBuffer.r())[2][0]),
+                    crate::gl!(&(rmBuffer.r())[3][0]),
                 );
             }
             2 => {
                 SetMixedPokeNews(
-                    crate::global::cell((*rmBuffer)[0].as_mut_ptr()),
-                    crate::global::cell((*rmBuffer)[1].as_mut_ptr()),
+                    crate::gl!(&(rmBuffer.r())[0][0]),
+                    crate::gl!(&(rmBuffer.r())[1][0]),
                     crate::gl!(&(crate::save_blocks::save1()).pokeNews[0]),
-                    crate::global::cell((*rmBuffer)[3].as_mut_ptr()),
+                    crate::gl!(&(rmBuffer.r())[3][0]),
                 );
             }
             3 => {
                 SetMixedPokeNews(
-                    crate::global::cell((*rmBuffer)[0].as_mut_ptr()),
-                    crate::global::cell((*rmBuffer)[1].as_mut_ptr()),
-                    crate::global::cell((*rmBuffer)[2].as_mut_ptr()),
+                    crate::gl!(&(rmBuffer.r())[0][0]),
+                    crate::gl!(&(rmBuffer.r())[1][0]),
+                    crate::gl!(&(rmBuffer.r())[2][0]),
                     crate::gl!(&(crate::save_blocks::save1()).pokeNews[0]),
                 );
             }
@@ -4259,61 +4238,42 @@ pub fn ReceivePokeNewsData(src: crate::global::Loan<'_, u8>, size: u32, playersL
     }
 }
 fn SetMixedPokeNews(
-    mut player1: crate::global::Ref<PokeNews>,
-    mut player2: crate::global::Ref<PokeNews>,
-    mut player3: crate::global::Ref<PokeNews>,
-    mut player4: crate::global::Ref<PokeNews>,
+    player1: crate::global::Ref<PokeNews>,
+    player2: crate::global::Ref<PokeNews>,
+    player3: crate::global::Ref<PokeNews>,
+    player4: crate::global::Ref<PokeNews>,
 ) {
     let mut j: u8 = 0;
     let mut k: u8 = 0;
-    let mut pokeNews: CArray<*mut crate::global::Ref<PokeNews>, 4> = zeroed();
-    pokeNews[0] = &raw mut player1;
-    pokeNews[1] = &raw mut player2;
-    pokeNews[2] = &raw mut player3;
-    pokeNews[3] = &raw mut player4;
+    let pokeNews: CArray<crate::global::Loan<'_, PokeNews>, 4> = CArray([
+        crate::global::Loan::to(player1),
+        crate::global::Loan::to(player2),
+        crate::global::Loan::to(player3),
+        crate::global::Loan::to(player4),
+    ]);
     sTVShowNewsMixingNumPlayers.set(GetLinkPlayerCount());
     for i in 0..POKE_NEWS_COUNT {
         j = 0;
         while j < sTVShowNewsMixingNumPlayers.get() {
-            sTVShowMixingCurSlot.set(GetPokeNewsSlotIfActive(
-                unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new((*pokeNews[j]).as_ptr())
-                },
-                i,
-            ));
+            sTVShowMixingCurSlot.set(GetPokeNewsSlotIfActive(pokeNews[j], i));
             if sTVShowMixingCurSlot.get() != -1 {
                 k = 0;
                 while (k as i32) < sTVShowNewsMixingNumPlayers.get() as i32 - 1 {
-                    sCurTVShowSlot.set(GetFirstEmptyPokeNewsSlot(unsafe {
-                        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                        crate::global::Link::new(
-                            (*pokeNews[rem_i32(
-                                j as i32 + k as i32 + 1,
-                                sTVShowNewsMixingNumPlayers.get() as i32,
-                            )])
-                            .as_ptr(),
-                        )
-                    }));
+                    sCurTVShowSlot.set(GetFirstEmptyPokeNewsSlot(
+                        pokeNews[rem_i32(
+                            j as i32 + k as i32 + 1,
+                            sTVShowNewsMixingNumPlayers.get() as i32,
+                        )],
+                    ));
                     if sCurTVShowSlot.get() != -1 {
                         InitTryMixPokeNewsShow(
                             {
-                                unsafe {
-                                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                                    crate::global::Link::new(
-                                        pokeNews[rem_i32(
-                                            j as i32 + k as i32 + 1,
-                                            sTVShowNewsMixingNumPlayers.get() as i32,
-                                        )],
-                                    )
-                                }
+                                pokeNews[rem_i32(
+                                    j as i32 + k as i32 + 1,
+                                    sTVShowNewsMixingNumPlayers.get() as i32,
+                                )]
                             },
-                            {
-                                unsafe {
-                                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                                    crate::global::Link::new(pokeNews[j])
-                                }
-                            },
+                            pokeNews[j],
                         );
                     }
                     k += 1;
@@ -4324,18 +4284,14 @@ fn SetMixedPokeNews(
     }
 }
 fn InitTryMixPokeNewsShow(
-    dest: crate::global::Loan<'_, crate::global::Ref<PokeNews>>,
-    src: crate::global::Loan<'_, crate::global::Ref<PokeNews>>,
+    dest: crate::global::Loan<'_, PokeNews>,
+    src: crate::global::Loan<'_, PokeNews>,
 ) {
-    let ptr1: crate::global::Loan<'_, PokeNews> = unsafe {
-        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-        crate::global::Link::new((*dest).as_ptr())
-    };
-    let ptr2: crate::global::Loan<'_, PokeNews> = unsafe {
-        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-        crate::global::Link::new((*src).as_ptr().at(sTVShowMixingCurSlot.get()))
-    };
-    TryMixPokeNewsShow(ptr1, ptr2.r(), sCurTVShowSlot.get());
+    TryMixPokeNewsShow(
+        dest,
+        src.at(sTVShowMixingCurSlot.get()).r(),
+        sCurTVShowSlot.get(),
+    );
 }
 fn TryMixPokeNewsShow(
     dest: crate::global::Loan<'_, PokeNews>,
@@ -4455,14 +4411,9 @@ fn TranslateShowNames(show: crate::global::Link<TVShow>, language: u32) {
             }
             TVSHOW_BRAVO_TRAINER_BATTLE_TOWER_PROFILE => {
                 *shows.at(5) = show.at(i);
-                if IsStringJapanese(unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new(
-                        (*(*shows.at(5)).bravoTrainerTower())
-                            .playerName
-                            .as_mut_ptr(),
-                    )
-                }) != 0
+                if IsStringJapanese(crate::global::Loan::items(
+                    &mut (*(*shows.at(5)).bravoTrainerTower()).playerName,
+                )) != 0
                 {
                     /* SAFETY: a pointer the game made itself, as in C. */
                     (*(*shows.at(5)).bravoTrainerTower()).playerLanguage = 1;
@@ -4493,14 +4444,9 @@ fn TranslateShowNames(show: crate::global::Link<TVShow>, language: u32) {
                     /* SAFETY: a pointer the game made itself, as in C. */
                     (*(*shows.at(4)).bravoTrainer()).language = language as u8;
                 }
-                if IsStringJapanese(unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new(
-                        (*(*shows.at(4)).bravoTrainer())
-                            .pokemonNickname
-                            .as_mut_ptr(),
-                    )
-                }) != 0
+                if IsStringJapanese(crate::global::Loan::items(
+                    &mut (*(*shows.at(4)).bravoTrainer()).pokemonNickname,
+                )) != 0
                 {
                     /* SAFETY: a pointer the game made itself, as in C. */
                     (*(*shows.at(4)).bravoTrainer()).pokemonNameLanguage = 1;
@@ -4534,14 +4480,9 @@ fn TranslateShowNames(show: crate::global::Link<TVShow>, language: u32) {
             }
             TVSHOW_POKEMON_TODAY_FAILED => {
                 *shows.at(2) = show.at(i);
-                if IsStringJapanese(unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new(
-                        (*(*shows.at(2)).pokemonTodayFailed())
-                            .playerName
-                            .as_mut_ptr(),
-                    )
-                }) != 0
+                if IsStringJapanese(crate::global::Loan::items(
+                    &mut (*(*shows.at(2)).pokemonTodayFailed()).playerName,
+                )) != 0
                 {
                     /* SAFETY: a pointer the game made itself, as in C. */
                     (*(*shows.at(2)).pokemonTodayFailed()).language = 1;

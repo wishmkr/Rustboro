@@ -235,14 +235,9 @@ pub fn Task_LinkContest_CommunicateRngRS(taskId: u8) {
                 if IsLinkTaskFinished() != 0
                     && LinkContest_SendBlock(
                         {
-                            unsafe {
-                                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                                crate::global::Link::new(
-                                    (&raw mut (*crate::random::gRngValue.as_ptr().cast::<u32>())
-                                        as *mut c_void)
-                                        .cast(),
-                                )
-                            }
+                            crate::global::Loan::to(&crate::random::gRngValue)
+                                .cast::<u32>()
+                                .cast()
                         },
                         4,
                     ) == TRUE as u32
@@ -257,13 +252,9 @@ pub fn Task_LinkContest_CommunicateRngRS(taskId: u8) {
             if LinkContest_GetBlockReceived(0) != 0 {
                 memcpy(
                     {
-                        unsafe {
-                            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                            crate::global::Link::new(
-                                &raw mut (*crate::random::gRngValue.as_ptr().cast::<u32>())
-                                    as *mut u8,
-                            )
-                        }
+                        crate::global::Loan::to(&crate::random::gRngValue)
+                            .cast::<u32>()
+                            .cast::<u8>()
                     },
                     crate::global::Loan::to(crate::gl!(&gBlockRecvBuffer[0][0])).cast(),
                     4,

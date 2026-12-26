@@ -1261,33 +1261,27 @@ unsafe impl Sync for OldMan {}
 impl OldMan {
     #[inline(always)]
     pub fn common(&self) -> &MauvilleManCommon {
-        // SAFETY: any bytes are a value of every member.
-        unsafe { &self.common }
+        crate::c::member::<MauvilleManCommon, _>(self)
     }
     #[inline(always)]
     pub fn bard(&self) -> &MauvilleManBard {
-        // SAFETY: any bytes are a value of every member.
-        unsafe { &self.bard }
+        crate::c::member::<MauvilleManBard, _>(self)
     }
     #[inline(always)]
     pub fn giddy(&self) -> &MauvilleManGiddy {
-        // SAFETY: any bytes are a value of every member.
-        unsafe { &self.giddy }
+        crate::c::member::<MauvilleManGiddy, _>(self)
     }
     #[inline(always)]
     pub fn hipster(&self) -> &MauvilleManHipster {
-        // SAFETY: any bytes are a value of every member.
-        unsafe { &self.hipster }
+        crate::c::member::<MauvilleManHipster, _>(self)
     }
     #[inline(always)]
     pub fn trader(&self) -> &MauvilleOldManTrader {
-        // SAFETY: any bytes are a value of every member.
-        unsafe { &self.trader }
+        crate::c::member::<MauvilleOldManTrader, _>(self)
     }
     #[inline(always)]
     pub fn storyteller(&self) -> &MauvilleManStoryteller {
-        // SAFETY: any bytes are a value of every member.
-        unsafe { &self.storyteller }
+        crate::c::member::<MauvilleManStoryteller, _>(self)
     }
 }
 
@@ -1529,23 +1523,19 @@ unsafe impl Sync for LilycoveLady {}
 impl LilycoveLady {
     #[inline(always)]
     pub fn quiz(&self) -> &LilycoveLadyQuiz {
-        // SAFETY: any bytes are a value of every member.
-        unsafe { &self.quiz }
+        crate::c::member::<LilycoveLadyQuiz, _>(self)
     }
     #[inline(always)]
     pub fn favor(&self) -> &LilycoveLadyFavor {
-        // SAFETY: any bytes are a value of every member.
-        unsafe { &self.favor }
+        crate::c::member::<LilycoveLadyFavor, _>(self)
     }
     #[inline(always)]
     pub fn contest(&self) -> &LilycoveLadyContest {
-        // SAFETY: any bytes are a value of every member.
-        unsafe { &self.contest }
+        crate::c::member::<LilycoveLadyContest, _>(self)
     }
     #[inline(always)]
     pub fn id(&self) -> &u8 {
-        // SAFETY: any bytes are a value of every member.
-        unsafe { &self.id }
+        crate::c::member::<u8, _>(self)
     }
 }
 
@@ -2652,3 +2642,33 @@ const _: () = {
     assert!(offset_of!(MapPosition, y) == 2);
     assert!(offset_of!(MapPosition, elevation) == 4);
 };
+
+// SAFETY: a member, plain data.
+unsafe impl crate::c::Member<MauvilleManBard> for OldMan {}
+
+// SAFETY: a member, plain data.
+unsafe impl crate::c::Member<MauvilleManCommon> for OldMan {}
+
+// SAFETY: a member, plain data.
+unsafe impl crate::c::Member<MauvilleManGiddy> for OldMan {}
+
+// SAFETY: a member, plain data.
+unsafe impl crate::c::Member<MauvilleManHipster> for OldMan {}
+
+// SAFETY: a member, plain data.
+unsafe impl crate::c::Member<MauvilleManStoryteller> for OldMan {}
+
+// SAFETY: a member, plain data.
+unsafe impl crate::c::Member<MauvilleOldManTrader> for OldMan {}
+
+// SAFETY: a member, plain data.
+unsafe impl crate::c::Member<LilycoveLadyContest> for LilycoveLady {}
+
+// SAFETY: a member, plain data.
+unsafe impl crate::c::Member<LilycoveLadyFavor> for LilycoveLady {}
+
+// SAFETY: a member, plain data.
+unsafe impl crate::c::Member<LilycoveLadyQuiz> for LilycoveLady {}
+
+// SAFETY: a member, plain data.
+unsafe impl crate::c::Member<u8> for LilycoveLady {}

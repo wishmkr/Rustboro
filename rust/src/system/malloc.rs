@@ -196,9 +196,9 @@ pub fn Alloc(requested: u32) -> *mut u8 {
 
 #[unsafe(no_mangle)]
 pub fn AllocZeroed(requested: u32) -> *mut u8 {
-    let memory = Alloc(requested);
+    let memory = crate::global::Link::<u8>::heap(false, requested);
     if memory.is_null() {
-        return memory;
+        return core::ptr::null_mut();
     }
 
     // `CpuFill32(0, mem, size)` fills from a fixed zero word.
@@ -206,11 +206,11 @@ pub fn AllocZeroed(requested: u32) -> *mut u8 {
     let words = aligned(requested) / 4 & 0x1f_ffff;
     CpuSet(
         crate::global::View::lent(&zero).cast(),
-        crate::global::Loan::to(crate::global::cell(memory)),
+        memory,
         CPU_SET_32BIT | CPU_SET_SRC_FIXED | words,
     );
 
-    memory
+    memory.ptr()
 }
 
 /// Frees what `Alloc` returned; anything else outside the heap is ignored.

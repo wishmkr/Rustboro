@@ -14,10 +14,10 @@
 //! `Global<T>` has the layout of `T`, so the symbol stays compatible with
 //! code that still declares it as a plain `T` (`extern { static gRngValue: u32; }`).
 
-use core::cell::UnsafeCell;
+use core::cell::Cell;
 
 #[repr(transparent)]
-pub struct Global<T>(UnsafeCell<T>);
+pub struct Global<T>(Cell<T>);
 
 // SAFETY: single core; see the module documentation. No `T: Send` bound:
 // there are no threads to send to, and the game's structs hold raw pointers.
@@ -25,12 +25,27 @@ unsafe impl<T> Sync for Global<T> {}
 
 impl<T> Global<T> {
     pub const fn new(value: T) -> Self {
-        Self(UnsafeCell::new(value))
+        Self(Cell::new(value))
     }
 
     /// A raw pointer to the value, for code that still works through pointers.
     pub const fn as_ptr(&self) -> *mut T {
-        self.0.get()
+        self.0.as_ptr()
+    }
+}
+
+impl<T> Global<T> {
+    /// For `gl!`: a cell, however it is given.
+    #[doc(hidden)]
+    #[inline(always)]
+    pub fn itself(&self) -> &Self {
+        self
+    }
+    /// For `gl!`: `cell` for no longer than what it is a part of.
+    #[doc(hidden)]
+    #[inline(always)]
+    pub fn part<'a, U>(&'a self, cell: &'a Global<U>) -> &'a Global<U> {
+        cell
     }
 }
 
@@ -38,27 +53,23 @@ impl<T: Copy> Global<T> {
     /// For what an interrupt handler or a DMA changes behind the compiler.
     #[inline(always)]
     pub fn read_volatile(&self) -> T {
-        // SAFETY: as `get`.
-        unsafe { self.0.get().read_volatile() }
+        Loan::to(self).peek()
     }
     #[inline(always)]
     pub fn write_volatile(&self, value: T) {
         core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::SeqCst);
-        // SAFETY: as `set`.
-        unsafe { self.0.get().write_volatile(value) }
+        Loan::to(self).poke(value)
     }
     /// The current value.
     #[inline(always)]
     pub fn get(&self) -> T {
-        // SAFETY: no reference to the value exists (none is ever handed out).
-        unsafe { *self.0.get() }
+        self.0.get()
     }
 
     /// Replaces the value.
     #[inline(always)]
     pub fn set(&self, value: T) {
-        // SAFETY: as in `get`.
-        unsafe { *self.0.get() = value }
+        self.0.set(value)
     }
 
     /// Sets the value to `f(value)` and returns the new value.
@@ -103,10 +114,7 @@ macro_rules! gl {
     (&raw ($g:expr) $($p:tt)*) => { $crate::gl!(@raw ($g) [] $($p)*) };
     (@raw $g:tt [$($acc:tt)*]) => {{
         $crate::gl!(@path $($acc)*);
-        // SAFETY: a field/element projection of a valid static; see `gl!`.
-        #[allow(unused_unsafe)]
-        let p = unsafe { &raw mut (*$g.as_ptr())$($acc)* };
-        p
+        $crate::gl!(@cell $g [$($acc)*]).as_ptr()
     }};
     (@raw $g:tt [$($acc:tt)*] [$i:ident] $($rest:tt)*) => { $crate::gl!(@raw $g [$($acc)* [$i]] $($rest)*) };
     (@raw $g:tt [$($acc:tt)*] [$i:literal] $($rest:tt)*) => { $crate::gl!(@raw $g [$($acc)* [$i]] $($rest)*) };
@@ -121,10 +129,13 @@ macro_rules! gl {
     (& ($g:expr) $($p:tt)*) => { $crate::gl!(@cell ($g) [] $($p)*) };
     (@cell $g:tt [$($acc:tt)*]) => {{
         $crate::gl!(@path $($acc)*);
-        #[allow(unused_unsafe)]
-        // SAFETY: a field/element projection of a valid `Global` is one too.
-        let cell = unsafe { $crate::global::project(&$g, |g| &raw mut (*g)$($acc)*) };
-        cell
+        let whole = $g.itself();
+        let at = whole.as_ptr();
+        // SAFETY: a field/element projection of a valid `Global` is one too,
+        // for as long (`part`), and `Global<U>` has `U`'s layout.
+        #[allow(unused_unsafe, dangerous_implicit_autorefs)]
+        let cell = unsafe { &*$crate::global::as_cell(&raw mut (*at)$($acc)*) };
+        whole.part(cell)
     }};
     (@cell $g:tt [$($acc:tt)*] [$i:ident] $($rest:tt)*) => { $crate::gl!(@cell $g [$($acc)* [$i]] $($rest)*) };
     (@cell $g:tt [$($acc:tt)*] [$i:literal] $($rest:tt)*) => { $crate::gl!(@cell $g [$($acc)* [$i]] $($rest)*) };
@@ -135,108 +146,80 @@ macro_rules! gl {
     (@cell $g:tt [$($acc:tt)*] $t:tt $($rest:tt)*) => { $crate::gl!(@cell $g [$($acc)* $t] $($rest)*) };
     // `place = value`, `place op= value` or a read of `place`
     (@w $g:tt [$($acc:tt)*] = $v:expr) => {{
+        // `Place::set` computes the value before it forms the place. (The
+        // place's type is known when the value is checked, so `Some(func)`
+        // coerces to the field's fn pointer type.)
         $crate::gl!(@path $($acc)*);
-        // SAFETY: as above; `Place::set` computes the value before it
-        // forms the place. (The place's type is known when the value is
-        // checked, so `Some(func)` coerces to the field's fn pointer type.)
-        #[allow(unused_unsafe)]
-        let place = unsafe { $crate::global::Place::new(|| &raw mut (*$g.as_ptr())$($acc)*) };
-        place.set($v);
+        $crate::gl!(@place $g [$($acc)*]).set($v);
     }};
     (@w $g:tt [$($acc:tt)*] += $v:expr) => {{
         let value = $v;
         $crate::gl!(@path $($acc)*);
-        // SAFETY: as above.
-        #[allow(unused_unsafe)]
-        let () = unsafe { (*$g.as_ptr())$($acc)* += value };
+        $crate::gl!(@place $g [$($acc)*]).touch(|it| *it += value);
     }};
     (@w $g:tt [$($acc:tt)*] -= $v:expr) => {{
         let value = $v;
         $crate::gl!(@path $($acc)*);
-        // SAFETY: as above.
-        #[allow(unused_unsafe)]
-        let () = unsafe { (*$g.as_ptr())$($acc)* -= value };
+        $crate::gl!(@place $g [$($acc)*]).touch(|it| *it -= value);
     }};
     (@w $g:tt [$($acc:tt)*] *= $v:expr) => {{
         let value = $v;
         $crate::gl!(@path $($acc)*);
-        // SAFETY: as above.
-        #[allow(unused_unsafe)]
-        let () = unsafe { (*$g.as_ptr())$($acc)* *= value };
+        $crate::gl!(@place $g [$($acc)*]).touch(|it| *it *= value);
     }};
     (@w $g:tt [$($acc:tt)*] /= $v:expr) => {{
         let value = $v;
         $crate::gl!(@path $($acc)*);
-        // SAFETY: as above.
-        #[allow(unused_unsafe)]
-        let () = unsafe { (*$g.as_ptr())$($acc)* /= value };
+        $crate::gl!(@place $g [$($acc)*]).touch(|it| *it /= value);
     }};
     (@w $g:tt [$($acc:tt)*] %= $v:expr) => {{
         let value = $v;
         $crate::gl!(@path $($acc)*);
-        // SAFETY: as above.
-        #[allow(unused_unsafe)]
-        let () = unsafe { (*$g.as_ptr())$($acc)* %= value };
+        $crate::gl!(@place $g [$($acc)*]).touch(|it| *it %= value);
     }};
     (@w $g:tt [$($acc:tt)*] &= $v:expr) => {{
         let value = $v;
         $crate::gl!(@path $($acc)*);
-        // SAFETY: as above.
-        #[allow(unused_unsafe)]
-        let () = unsafe { (*$g.as_ptr())$($acc)* &= value };
+        $crate::gl!(@place $g [$($acc)*]).touch(|it| *it &= value);
     }};
     (@w $g:tt [$($acc:tt)*] |= $v:expr) => {{
         let value = $v;
         $crate::gl!(@path $($acc)*);
-        // SAFETY: as above.
-        #[allow(unused_unsafe)]
-        let () = unsafe { (*$g.as_ptr())$($acc)* |= value };
+        $crate::gl!(@place $g [$($acc)*]).touch(|it| *it |= value);
     }};
     (@w $g:tt [$($acc:tt)*] ^= $v:expr) => {{
         let value = $v;
         $crate::gl!(@path $($acc)*);
-        // SAFETY: as above.
-        #[allow(unused_unsafe)]
-        let () = unsafe { (*$g.as_ptr())$($acc)* ^= value };
+        $crate::gl!(@place $g [$($acc)*]).touch(|it| *it ^= value);
     }};
     (@w $g:tt [$($acc:tt)*] <<= $v:expr) => {{
         let value = $v;
         $crate::gl!(@path $($acc)*);
-        // SAFETY: as above.
-        #[allow(unused_unsafe)]
-        let () = unsafe { (*$g.as_ptr())$($acc)* <<= value };
+        $crate::gl!(@place $g [$($acc)*]).touch(|it| *it <<= value);
     }};
     (@w $g:tt [$($acc:tt)*] >>= $v:expr) => {{
         let value = $v;
         $crate::gl!(@path $($acc)*);
-        // SAFETY: as above.
-        #[allow(unused_unsafe)]
-        let () = unsafe { (*$g.as_ptr())$($acc)* >>= value };
+        $crate::gl!(@place $g [$($acc)*]).touch(|it| *it >>= value);
     }};
     (@w $g:tt [$($acc:tt)*]) => {{
         $crate::gl!(@path $($acc)*);
-        // SAFETY: as above.
-        #[allow(unused_unsafe)]
-        let v = unsafe { (*$g.as_ptr())$($acc)* };
-        v
+        $crate::gl!(@place $g [$($acc)*]).touch(|it| *it)
     }};
     // a bitfield accessor
     (@w $g:tt [$($acc:tt)*] . $m:ident ()) => {{
         $crate::gl!(@path $($acc)*);
-        // SAFETY: a valid place; the reference lives for this call, and
-        // `BitFields` promises the accessor touches nothing else.
-        #[allow(unused_unsafe)]
-        let v = unsafe { $crate::global::bits(&raw mut (*$g.as_ptr())$($acc)*).$m() };
-        v
+        $crate::gl!(@place $g [$($acc)*]).fields().touch(|it| it.$m())
     }};
     (@w $g:tt [$($acc:tt)*] . $m:ident ($v:expr $(,)?)) => {{
         let value = $v;
         $crate::gl!(@path $($acc)*);
-        // SAFETY: as above.
-        #[allow(unused_unsafe)]
-        let v = unsafe { $crate::global::bits(&raw mut (*$g.as_ptr())$($acc)*).$m(value) };
-        v
+        $crate::gl!(@place $g [$($acc)*]).fields().touch(|it| it.$m(value))
     }};
+    // the place itself, formed only when it is used
+    (@place $g:tt [$($acc:tt)*]) => {
+        $crate::global::Place::of($crate::gl!(@cell $g [$($acc)*]))
+    };
     // an index: a local or a literal as is, anything else computed first
     (@w $g:tt [$($acc:tt)*] [$i:ident] $($rest:tt)*) => { $crate::gl!(@w $g [$($acc)* [$i]] $($rest)*) };
     (@w $g:tt [$($acc:tt)*] [$i:literal] $($rest:tt)*) => { $crate::gl!(@w $g [$($acc)* [$i]] $($rest)*) };
@@ -279,13 +262,13 @@ pub struct Slot<T>(Global<*mut T>);
 const NULL_PAGE_SIZE: usize = 0x10000;
 
 #[repr(C, align(8))]
-struct NullPage(UnsafeCell<[u8; NULL_PAGE_SIZE]>);
+struct NullPage(Cell<[u8; NULL_PAGE_SIZE]>);
 
 // SAFETY: as for `Global`.
 unsafe impl Sync for NullPage {}
 
 #[cfg_attr(target_os = "none", unsafe(link_section = ".rodata.null_page"))]
-static NULL_PAGE: NullPage = NullPage(UnsafeCell::new([0; NULL_PAGE_SIZE]));
+static NULL_PAGE: NullPage = NullPage(Cell::new([0; NULL_PAGE_SIZE]));
 
 impl<T> Slot<T> {
     /// Pointing nowhere yet.
@@ -352,12 +335,6 @@ impl<T> Slot<T> {
         self.0.get()
     }
 
-    /// The address of the pointer.
-    #[inline(always)]
-    pub const fn as_ptr(&self) -> *mut *mut T {
-        self.0.as_ptr()
-    }
-
     /// The same pointer as a [`Link`].
     #[inline(always)]
     pub fn link(&self) -> Link<T> {
@@ -367,50 +344,15 @@ impl<T> Slot<T> {
     /// The struct it points to.
     #[inline(always)]
     pub fn r(&self) -> Ref<T> {
-        const { assert!(size_of::<T>() <= NULL_PAGE_SIZE && align_of::<T>() <= 8) };
-        let p = self.0.get();
-        let p = if p.is_null() {
-            NULL_PAGE.0.get().cast()
-        } else {
-            p
-        };
-        // SAFETY: the promise of `point_to`, or a page of zeros big enough.
-        unsafe { &*p.cast() }
+        self.link().r()
     }
 }
 
 /// A local as a cell, for as long as it is borrowed (`Cell::from_mut`).
 #[inline(always)]
 #[allow(dead_code)]
-pub const fn lend<T>(value: &mut T) -> &Global<T> {
-    // SAFETY: `Global<T>` has `T`'s layout, and nothing else can reach the
-    // local while it is borrowed.
-    unsafe { &*(&raw mut *value).cast::<Global<T>>() }
-}
-
-/// The struct `p` points to, as a cell. For null it is a page of zeros, as
-/// with [`Slot::r`].
-///
-/// # Safety
-///
-/// `p` must be null or point to a valid `T` in memory that is never given
-/// back (a global, or `gHeap`, whose bytes stay valid for any `Zeroed` type).
-#[inline(always)]
-#[allow(dead_code)]
-pub fn cell<T>(p: *mut T) -> Ref<T> {
-    const { assert!(size_of::<T>() <= NULL_PAGE_SIZE && align_of::<T>() <= 8) };
-    let p = if p.is_null() {
-        NULL_PAGE.0.get().cast()
-    } else {
-        p
-    };
-    // SAFETY: the caller's promise, or a page of zeros big enough.
-    {
-        unsafe {
-            /* SAFETY: a pointer the game made itself, as in C. */
-            &*p.cast()
-        }
-    }
+pub fn lend<T: 'static>(value: &mut T) -> &Global<T> {
+    Loan::of(value).r()
 }
 
 /// A pointer to data that is there for good: a table in ROM, or a global.
@@ -446,13 +388,6 @@ unsafe impl<'a, T> crate::c::Zeroed for View<'a, T> {}
 impl<'a, T> View<'a, T> {
     pub const NULL: Self = Self(core::ptr::null(), core::marker::PhantomData);
 
-    /// # Safety
-    ///
-    /// `p` must be null, or point to a `T` (or a table of them) that stays
-    /// readable as long as the result is used.
-    pub const unsafe fn new(p: *const T) -> Self {
-        Self(p, core::marker::PhantomData)
-    }
     pub const fn of(value: &'static T) -> Self {
         Self(value, core::marker::PhantomData)
     }
@@ -466,6 +401,11 @@ impl<'a, T> View<'a, T> {
         let here = 0u8;
         let above = (self.0 as usize).wrapping_sub(core::hint::black_box(&raw const here) as usize);
         (above >= STACK).then_some(View(self.0, core::marker::PhantomData))
+    }
+    /// A slice, from its first item on.
+    #[inline(always)]
+    pub const fn items(slice: &'a [T]) -> Self {
+        Self(slice.as_ptr(), core::marker::PhantomData)
     }
     /// A local, for as long as it is borrowed.
     #[inline(always)]
@@ -485,6 +425,10 @@ impl<'a, T> View<'a, T> {
     /// to ROM.
     pub const fn link(self) -> Loan<'a, T> {
         Loan(self.0.cast_mut(), core::marker::PhantomData)
+    }
+    /// The same data seen as another type of the same bytes, for [`crate::c`].
+    pub(crate) const fn seen<U>(self) -> View<'a, U> {
+        View(self.0.cast(), core::marker::PhantomData)
     }
     /// The same data seen as another type of the same bytes.
     pub const fn cast<U: Copy>(self) -> View<'a, U> {
@@ -510,7 +454,7 @@ impl<'a, T> View<'a, T> {
     #[inline(always)]
     pub fn read(self) -> T
     where
-        T: Copy,
+        T: Copy + 'static,
     {
         self.get()
     }
@@ -527,10 +471,9 @@ impl<'a, T> View<'a, T> {
     #[inline(always)]
     pub fn read_volatile(self) -> T
     where
-        T: Copy,
+        T: Copy + 'static,
     {
-        // SAFETY: the promise of `new`.
-        unsafe { self.0.read_volatile() }
+        self.link().r().read_volatile()
     }
     #[inline(always)]
     pub fn offset(self, i: isize) -> Self {
@@ -540,16 +483,9 @@ impl<'a, T> View<'a, T> {
     #[inline(always)]
     pub fn get(self) -> T
     where
-        T: Copy,
+        T: Copy + 'static,
     {
-        const { assert!(size_of::<T>() <= NULL_PAGE_SIZE && align_of::<T>() <= 8) };
-        let p = if self.0.is_null() {
-            NULL_PAGE.0.get().cast_const().cast()
-        } else {
-            self.0
-        };
-        // SAFETY: the promise of `new`, or a page of zeros.
-        unsafe { *p }
+        self.link().r().get()
     }
 }
 
@@ -594,14 +530,20 @@ impl Rom<Op> {
     /// What the address at `i` is of.
     #[inline(always)]
     pub fn link_at<T: crate::c::AnyBits>(self, i: impl crate::c::CIndex) -> Link<T> {
-        // SAFETY: what `Script` promises.
-        unsafe { Link::new(self.word(i) as usize as *mut T) }
+        Link::mapped(self.word(i) as usize)
+    }
+    /// The function whose address is at `i`, as an `Option` of its type.
+    #[inline(always)]
+    pub fn code<F: Copy>(self, i: impl crate::c::CIndex) -> F {
+        const { assert!(size_of::<F>() == size_of::<usize>()) };
+        // SAFETY: what `Script` promises: where a command expects a function,
+        // the scripts have the address of one of that type, or zero.
+        unsafe { core::mem::transmute_copy(&(self.word(i) as usize)) }
     }
     /// The variable whose address is at `i`.
     #[inline(always)]
     pub fn var<I: crate::c::CIndex>(self, i: I) -> Ref<u8> {
-        // SAFETY: what `Script` promises.
-        cell(self.word(i) as usize as *mut u8)
+        self.link_at::<u8>(i).r()
     }
 }
 
@@ -619,8 +561,7 @@ impl<'a, T: 'static> Loan<'a, T> {
     where
         T: Copy,
     {
-        // SAFETY: `AllocSubstruct`'s, or null.
-        unsafe { Self::new(crate::pokenav::GetSubstructPtr(index).ptr().cast()) }
+        crate::pokenav::GetSubstructPtr(index).cast()
     }
     /// A hardware register; null for any other address.
     pub const fn io(address: usize) -> Self
@@ -636,7 +577,7 @@ impl<'a, T: 'static> Loan<'a, T> {
     #[inline(always)]
     pub fn read_volatile(self) -> T
     where
-        T: Copy,
+        T: Copy + 'static,
     {
         self.r().read_volatile()
     }
@@ -653,7 +594,10 @@ impl<'a, T: 'static> Loan<'a, T> {
         T: crate::c::AnyBits,
     {
         Self(
-            (&raw const *crate::c::view::<T, S>(table)).cast_mut(),
+            {
+                assert!(size_of::<T>() <= size_of::<S>() && align_of::<T>() <= align_of::<S>());
+                (&raw const *table).cast_mut().cast()
+            },
             core::marker::PhantomData,
         )
     }
@@ -683,6 +627,33 @@ impl<'a, T: 'static> Loan<'a, T> {
         let vram = address >= 0x0600_0000 && address < 0x0601_8000;
         let oam = address >= 0x0700_0000 && address < 0x0700_0400;
         if (palette || vram || oam) && address % align_of::<T>() == 0 {
+            Self(address as *mut T, core::marker::PhantomData)
+        } else {
+            Self::NULL
+        }
+    }
+    /// An address kept as a number (in a script, or split over a task's data):
+    /// null unless the console has memory there and it is aligned for a `T`.
+    #[inline(always)]
+    pub const fn mapped(address: usize) -> Self
+    where
+        T: crate::c::AnyBits,
+    {
+        #[cfg(target_os = "none")]
+        let there = match address >> 24 {
+            2 => address < 0x0204_0000,
+            3 => address < 0x0300_8000,
+            4 => address < 0x0400_0400,
+            5 | 7 => address & 0xFF_FFFF < 0x400,
+            6 => address < 0x0601_8000,
+            8 | 9 => true,
+            0xE => address < 0x0E01_0000,
+            _ => false,
+        };
+        // the unit tests keep whole addresses of their own globals
+        #[cfg(not(target_os = "none"))]
+        let there = address != 0;
+        if there && address % align_of::<T>() == 0 {
             Self(address as *mut T, core::marker::PhantomData)
         } else {
             Self::NULL
@@ -757,14 +728,7 @@ impl<'a, T: 'static> core::ops::Deref for View<'a, T> {
     type Target = T;
     #[inline(always)]
     fn deref(&self) -> &T {
-        const { assert!(size_of::<T>() <= NULL_PAGE_SIZE && align_of::<T>() <= 8) };
-        let p = if self.0.is_null() {
-            NULL_PAGE.0.get().cast_const().cast()
-        } else {
-            self.0
-        };
-        // SAFETY: the promise of `new`, or a page of zeros.
-        unsafe { &*p }
+        self.whole()
     }
 }
 
@@ -774,21 +738,20 @@ impl<'a, T> PartialOrd for Loan<'a, T> {
     }
 }
 
-/// `*p`, as in C. Null is a page of zeros, see [`cell`].
+/// `*p`, as in C. Null is a page of zeros, see [`Loan::r`].
 impl<'a, T: 'static> core::ops::Deref for Loan<'a, T> {
     type Target = T;
     #[inline(always)]
     fn deref(&self) -> &T {
-        // SAFETY: the promise of `new`; there are no threads, and the
-        // reference lives for one expression.
-        unsafe { &*self.r().as_ptr() }
+        self.rom().whole()
     }
 }
 
 impl<'a, T: 'static> core::ops::DerefMut for Loan<'a, T> {
     #[inline(always)]
     fn deref_mut(&mut self) -> &mut T {
-        // SAFETY: as above.
+        // SAFETY: the promise of `new`; there are no threads, and the
+        // reference lives for one expression.
         unsafe { &mut *self.r().as_ptr() }
     }
 }
@@ -801,7 +764,9 @@ macro_rules! label {
     ($name:ident) => {{
         // SAFETY: the labels are constants that point into `asmdata`'s statics.
         #[allow(unused_unsafe)]
-        let label = unsafe { $crate::global::Rom::<u8>::new($crate::asmdata::$name) };
+        let label =
+            unsafe { $crate::global::Link::<u8>::new($crate::asmdata::$name.cast_mut().cast()) }
+                .rom();
         label
     }};
 }
@@ -809,21 +774,15 @@ macro_rules! label {
 #[macro_export]
 macro_rules! script {
     ($label:ident) => {{
-        #[allow(unused_unsafe)]
-        // SAFETY: a label in the game's script data.
-        let s: $crate::global::Script =
-            unsafe { $crate::global::Rom::new($crate::asmdata::$label.cast()) };
+        let s: $crate::global::Script = $crate::label!($label).cast();
         s
     }};
     ($table:ident [$i:expr]) => {{
         let i = $i;
-        #[allow(unused_unsafe)]
-        // SAFETY: a table of script addresses in the game's script data.
-        let s: $crate::global::Script = unsafe {
-            $crate::global::Rom::<$crate::global::Script>::new($crate::asmdata::$table.cast())
-                .at(i)
-                .get()
-        };
+        let s: $crate::global::Script = $crate::label!($table)
+            .cast::<$crate::global::Script>()
+            .at(i)
+            .get();
         s
     }};
 }
@@ -894,6 +853,34 @@ impl<'a, T> Loan<'a, T> {
     {
         self.r().set(value);
     }
+    /// A plain volatile read: nothing but the load, so that code copied to RAM
+    /// can use it. Unlike [`Loan::r`] it doesn't look out for null.
+    #[inline(always)]
+    pub fn peek(self) -> T
+    where
+        T: Copy,
+    {
+        // SAFETY: the promise of `new`.
+        unsafe { self.0.read_volatile() }
+    }
+    /// The write to go with [`Loan::peek`].
+    #[inline(always)]
+    pub fn poke(self, value: T)
+    where
+        T: Copy,
+    {
+        // SAFETY: the promise of `new`.
+        unsafe { self.0.write_volatile(value) }
+    }
+    /// C's `memmove`, `n` items long.
+    #[inline(always)]
+    pub fn copy_from(self, src: View<'_, T>, n: usize)
+    where
+        T: crate::c::AnyBits,
+    {
+        // SAFETY: the promises of both `new`s; the two may overlap.
+        unsafe { core::ptr::copy(src.0, self.0, n) }
+    }
     /// C's `memset`, `n` items long.
     #[inline(always)]
     pub fn write_bytes(self, value: u8, n: usize)
@@ -907,7 +894,9 @@ impl<'a, T> Loan<'a, T> {
 
     /// # Safety
     ///
-    /// As for [`cell`].
+    /// `p` must be null, or point to a valid `T` (or a table of them) that stays
+    /// there as long as the result is used. Moving on with [`Loan::at`] isn't
+    /// checked.
     pub const unsafe fn new(p: *mut T) -> Self {
         Self(p, core::marker::PhantomData)
     }
@@ -963,9 +952,75 @@ impl<'a, T> Loan<'a, T> {
     where
         T: 'static,
     {
-        // SAFETY: the promise of `new`.
-        cell(self.0)
+        const { assert!(size_of::<T>() <= NULL_PAGE_SIZE && align_of::<T>() <= 8) };
+        let p = if self.0.is_null() {
+            NULL_PAGE.0.as_ptr().cast()
+        } else {
+            self.0
+        };
+        // SAFETY: the promise of `new`, or a page of zeros big enough.
+        unsafe { &*p.cast() }
     }
+}
+
+/// The first `len` items of a table, such as a pocket of the bag: a `Loan`
+/// that knows where it ends.
+#[derive(Clone, Copy)]
+pub struct List<'a, T> {
+    first: Loan<'a, T>,
+    len: usize,
+}
+
+#[allow(dead_code)]
+impl<'a, T: Copy + 'static> List<'a, T> {
+    pub fn new(first: Loan<'a, T>, len: usize) -> Self {
+        Self { first, len }
+    }
+    pub fn of(items: &'a mut [T]) -> Self {
+        let len = items.len();
+        Self::new(Loan::items(items), len)
+    }
+    pub fn len(self) -> usize {
+        self.len
+    }
+    pub fn get(self, i: usize) -> Option<T> {
+        (i < self.len).then(|| self.first.add(i).read())
+    }
+    /// Past the end this does nothing.
+    pub fn set(self, i: usize, item: T) {
+        if i < self.len {
+            self.first.add(i).write(item);
+        }
+    }
+    pub fn iter(self) -> impl Iterator<Item = T> + 'a {
+        (0..self.len).map(move |i| self.first.add(i).read())
+    }
+    pub fn swap(self, i: usize, j: usize) {
+        if let (Some(a), Some(b)) = (self.get(i), self.get(j)) {
+            self.set(i, b);
+            self.set(j, a);
+        }
+    }
+    /// C's sorting loop: for every pair i < j in order, swaps them when
+    /// `should_swap(self[i], self[j])`.
+    pub fn swap_pairs(self, should_swap: impl Fn(T, T) -> bool) {
+        for i in 0..self.len {
+            for j in i + 1..self.len {
+                if let (Some(a), Some(b)) = (self.get(i), self.get(j)) {
+                    if should_swap(a, b) {
+                        self.swap(i, j);
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// For `gl!`: the address of a value, as that of a cell.
+#[doc(hidden)]
+#[inline(always)]
+pub fn as_cell<T>(value: *mut T) -> *const Global<T> {
+    value.cast()
 }
 
 /// Whether two cells are the same one.
@@ -983,46 +1038,37 @@ pub fn same<T>(a: &Global<T>, b: &Global<T>) -> bool {
 /// reference into one.
 pub unsafe trait BitFields {}
 
-/// # Safety
-///
-/// `p` must be valid, with no reference into it while the result lives.
+/// A place in a [`Global`] about to be written; see `gl!`.
 #[doc(hidden)]
-#[inline(always)]
-pub unsafe fn bits<'a, T: BitFields>(p: *mut T) -> &'a mut T {
-    // SAFETY: the caller's.
-    unsafe { &mut *p }
-}
+pub struct Place<'a, T>(&'a Global<T>);
 
-/// # Safety
-///
-/// `f` must return the address of a part of the value it is given.
-#[doc(hidden)]
-#[inline(always)]
-#[allow(dead_code)]
-pub unsafe fn project<T, U>(g: &Global<T>, f: impl FnOnce(*mut T) -> *mut U) -> &Global<U> {
-    // SAFETY: part of a live `Global<T>`; `Global<U>` has U's layout.
-    unsafe { &*f(g.as_ptr()).cast::<Global<U>>() }
-}
-
-/// A place in a [`Global`] formed only when written; see `gl!`.
-#[doc(hidden)]
-pub struct Place<T, F: FnOnce() -> *mut T>(F, core::marker::PhantomData<*mut T>);
-
-impl<T, F: FnOnce() -> *mut T> Place<T, F> {
-    /// # Safety
-    ///
-    /// `f` must return a valid, aligned pointer to a `T` that no reference
-    /// points into when it is called.
+impl<'a, T> Place<'a, T> {
     #[inline(always)]
-    pub fn new(f: F) -> Self {
-        Self(f, core::marker::PhantomData)
+    pub fn of(cell: &'a Global<T>) -> Self {
+        Self(cell)
+    }
+
+    /// Reads or changes the place.
+    #[inline(always)]
+    pub fn touch<R>(self, f: impl FnOnce(&mut T) -> R) -> R {
+        // SAFETY: a cell's value; `gl!` passes closures that do one load, one
+        // store or one accessor of a `BitFields` type.
+        unsafe { f(&mut *self.0.as_ptr()) }
     }
 
     /// Stores `value` (already computed by the caller) in the place.
     #[inline(always)]
     pub fn set(self, value: T) {
-        // SAFETY: the contract of `new`.
-        unsafe { *(self.0)() = value }
+        self.touch(|it| *it = value);
+    }
+
+    /// The place, if its type's methods are bitfield accessors.
+    #[inline(always)]
+    pub fn fields(self) -> Self
+    where
+        T: BitFields,
+    {
+        self
     }
 }
 
@@ -1104,9 +1150,7 @@ macro_rules! seen_as {
                 assert!(size_of::<A>() == size_of::<B>() && align_of::<A>() >= align_of::<B>());
             }
             const { check::<_, $t>(&$g) };
-            // SAFETY: a global of that size and alignment, and any bytes are
-            // a value of the type.
-            unsafe { &*$g.as_ptr().cast() }
+            Loan::to(&$g).cast::<$t>().r()
         }
     )* };
 }

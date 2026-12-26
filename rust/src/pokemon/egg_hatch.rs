@@ -152,8 +152,8 @@ fn LoadSpriteSheet(a0: crate::global::Loan<'_, SpriteSheet>) -> u16 {
 /// `StringCompareWithoutExtCtrlCodes` with this module's view of its types.
 #[inline]
 fn StringCompareWithoutExtCtrlCodes(
-    a0: crate::global::Link<u8>,
-    a1: crate::global::Link<u8>,
+    a0: crate::global::Loan<'_, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> i32 {
     crate::string_util::StringCompareWithoutExtCtrlCodes(a0.rom().cast(), a1.rom().cast())
 }
@@ -161,7 +161,7 @@ fn StringCompareWithoutExtCtrlCodes(
 #[inline]
 fn StringCopy<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringCopy(a0 as _, a1.rom().cast()).cast()
 }
@@ -169,7 +169,7 @@ fn StringCopy<'a>(
 #[inline]
 fn StringExpandPlaceholders<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringExpandPlaceholders(a0 as _, a1.rom().cast()).cast()
 }
@@ -250,25 +250,23 @@ const EGG_X: i16 = 120;
 const EGG_Y: i16 = 75;
 
 static sBgTemplates_EggHatch: Table<CArray<BgTemplate, 2>> =
-    Table((&raw const crate::data::egg_hatch::sBgTemplates_EggHatch).cast());
-static sEggHatch_Sheet: Table<SpriteSheet> =
-    Table((&raw const crate::data::egg_hatch::sEggHatch_Sheet).cast());
+    Table::of(&crate::data::egg_hatch::sBgTemplates_EggHatch);
+static sEggHatch_Sheet: Table<SpriteSheet> = Table::of(&crate::data::egg_hatch::sEggHatch_Sheet);
 static sEggShardVelocities: Table<CArray<CArray<i16, 2>, 19>> =
-    Table((&raw const crate::data::egg_hatch::sEggShardVelocities).cast());
-static sEggShards_Sheet: Table<SpriteSheet> =
-    Table((&raw const crate::data::egg_hatch::sEggShards_Sheet).cast());
+    Table::of(&crate::data::egg_hatch::sEggShardVelocities);
+static sEggShards_Sheet: Table<SpriteSheet> = Table::of(&crate::data::egg_hatch::sEggShards_Sheet);
 static sEgg_SpritePalette: Table<SpritePalette> =
-    Table((&raw const crate::data::egg_hatch::sEgg_SpritePalette).cast());
+    Table::of(&crate::data::egg_hatch::sEgg_SpritePalette);
 static sSpriteAnimTable_EggShard: Table<CArray<crate::global::Rom<AnimCmd>, 4>> =
-    Table((&raw const crate::data::egg_hatch::sSpriteAnimTable_EggShard).cast());
+    Table::of(&crate::data::egg_hatch::sSpriteAnimTable_EggShard);
 static sSpriteTemplate_Egg: Table<SpriteTemplate> =
-    Table((&raw const crate::data::egg_hatch::sSpriteTemplate_Egg).cast());
+    Table::of(&crate::data::egg_hatch::sSpriteTemplate_Egg);
 static sSpriteTemplate_EggShard: Table<SpriteTemplate> =
-    Table((&raw const crate::data::egg_hatch::sSpriteTemplate_EggShard).cast());
+    Table::of(&crate::data::egg_hatch::sSpriteTemplate_EggShard);
 static sWinTemplates_EggHatch: Table<CArray<WindowTemplate, 2>> =
-    Table((&raw const crate::data::egg_hatch::sWinTemplates_EggHatch).cast());
+    Table::of(&crate::data::egg_hatch::sWinTemplates_EggHatch);
 static sYesNoWinTemplate: Table<WindowTemplate> =
-    Table((&raw const crate::data::egg_hatch::sYesNoWinTemplate).cast());
+    Table::of(&crate::data::egg_hatch::sYesNoWinTemplate);
 
 pub(crate) static sEggHatchData: crate::global::Slot<EggHatchData> = crate::global::Slot::new();
 
@@ -404,16 +402,13 @@ pub fn ScriptHatchMon() {
 fn _CheckDaycareMonReceivedMail(daycare: crate::global::Ref<DayCare>, daycareId: u8) -> u8 {
     let mut nickname: CArray<u8, 32> = zeroed();
     let daycareMon: &crate::global::Global<DaycareMon> = crate::gl!(&daycare.mons[daycareId]);
-    GetBoxMonNickname(crate::gl!(&daycareMon.mon), unsafe {
-        /* SAFETY: a local, which `GetBoxMonNickname` doesn't keep. */
-        crate::global::Link::new(nickname.as_mut_ptr())
-    });
+    GetBoxMonNickname(
+        crate::gl!(&daycareMon.mon),
+        crate::global::Loan::items(&mut nickname),
+    );
     if crate::gl!(daycareMon.mail.message.itemId) != ITEM_NONE
         && (StringCompareWithoutExtCtrlCodes(
-            unsafe {
-                /* SAFETY: a local, which `StringCompareWithoutExtCtrlCodes` doesn't keep. */
-                crate::global::Link::new(nickname.as_mut_ptr())
-            },
+            crate::global::Loan::items(&mut nickname),
             crate::global::Loan::to(crate::gl!(&daycareMon.mail.monName[0])),
         ) != 0
             || StringCompareWithoutExtCtrlCodes(
@@ -423,10 +418,7 @@ fn _CheckDaycareMonReceivedMail(daycare: crate::global::Ref<DayCare>, daycareId:
     {
         StringCopy(
             crate::global::Loan::to(crate::gl!(&gStringVar1[0])),
-            unsafe {
-                /* SAFETY: a local, which `StringCopy` doesn't keep. */
-                crate::global::Link::new(nickname.as_mut_ptr())
-            },
+            crate::global::Loan::items(&mut nickname),
         );
         TVShowConvertInternationalString(
             crate::global::Loan::to(crate::gl!(&gStringVar2[0])),

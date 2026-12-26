@@ -235,63 +235,59 @@ const WIN_MSG: u8 = 0;
 const WIN_TRAINER_PIC: u8 = 2;
 
 static sHoennTrainerCardBadges_Gfx: Table<CArray<u32, 146>> =
-    Table((&raw const crate::data::trainer_card::sHoennTrainerCardBadges_Gfx).cast());
+    Table::of(&crate::data::trainer_card::sHoennTrainerCardBadges_Gfx);
 static sHoennTrainerCardBadges_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::trainer_card::sHoennTrainerCardBadges_Pal).cast());
+    Table::of(&crate::data::trainer_card::sHoennTrainerCardBadges_Pal);
 static sHoennTrainerCardFemaleBg_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::trainer_card::sHoennTrainerCardFemaleBg_Pal).cast());
+    Table::of(&crate::data::trainer_card::sHoennTrainerCardFemaleBg_Pal);
 static sHoennTrainerCardPals: Table<CArray<crate::global::Link<u16>, 5>> =
-    Table((&raw const crate::data::trainer_card::sHoennTrainerCardPals).cast());
+    Table::of(&crate::data::trainer_card::sHoennTrainerCardPals);
 static sKantoTrainerCardBadges_Gfx: Table<CArray<u32, 168>> =
-    Table((&raw const crate::data::trainer_card::sKantoTrainerCardBadges_Gfx).cast());
+    Table::of(&crate::data::trainer_card::sKantoTrainerCardBadges_Gfx);
 static sKantoTrainerCardBadges_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::trainer_card::sKantoTrainerCardBadges_Pal).cast());
+    Table::of(&crate::data::trainer_card::sKantoTrainerCardBadges_Pal);
 static sKantoTrainerCardFemaleBg_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::trainer_card::sKantoTrainerCardFemaleBg_Pal).cast());
+    Table::of(&crate::data::trainer_card::sKantoTrainerCardFemaleBg_Pal);
 static sKantoTrainerCardPals: Table<CArray<crate::global::Link<u16>, 5>> =
-    Table((&raw const crate::data::trainer_card::sKantoTrainerCardPals).cast());
+    Table::of(&crate::data::trainer_card::sKantoTrainerCardPals);
 static sLinkBattleTexts: Table<CArray<crate::global::Link<u8>, 3>> =
-    Table((&raw const crate::data::trainer_card::sLinkBattleTexts).cast());
-static sText_HofTime: Table<CArray<u8, 9>> =
-    Table((&raw const crate::data::trainer_card::sText_HofTime).cast());
+    Table::of(&crate::data::trainer_card::sLinkBattleTexts);
+static sText_HofTime: Table<CArray<u8, 9>> = Table::of(&crate::data::trainer_card::sText_HofTime);
 static sTimeColonTextColors: Table<CArray<crate::global::Link<u8>, 2>> =
-    Table((&raw const crate::data::trainer_card::sTimeColonTextColors).cast());
+    Table::of(&crate::data::trainer_card::sTimeColonTextColors);
 static sTrainerCardBgTemplates: Table<CArray<BgTemplate, 4>> =
-    Table((&raw const crate::data::trainer_card::sTrainerCardBgTemplates).cast());
+    Table::of(&crate::data::trainer_card::sTrainerCardBgTemplates);
 static sTrainerCardFlipTasks: Table<CArray<Option<fn(crate::global::Ref<Task>) -> u8>, 6>> =
-    Table((&raw const crate::data::trainer_card::sTrainerCardFlipTasks).cast());
+    Table::of(&crate::data::trainer_card::sTrainerCardFlipTasks);
 static sTrainerCardStar_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::trainer_card::sTrainerCardStar_Pal).cast());
+    Table::of(&crate::data::trainer_card::sTrainerCardStar_Pal);
 static sTrainerCardStatColors: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::trainer_card::sTrainerCardStatColors).cast());
+    Table::of(&crate::data::trainer_card::sTrainerCardStatColors);
 static sTrainerCardSticker1_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::trainer_card::sTrainerCardSticker1_Pal).cast());
+    Table::of(&crate::data::trainer_card::sTrainerCardSticker1_Pal);
 static sTrainerCardSticker2_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::trainer_card::sTrainerCardSticker2_Pal).cast());
+    Table::of(&crate::data::trainer_card::sTrainerCardSticker2_Pal);
 static sTrainerCardSticker3_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::trainer_card::sTrainerCardSticker3_Pal).cast());
+    Table::of(&crate::data::trainer_card::sTrainerCardSticker3_Pal);
 static sTrainerCardSticker4_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::trainer_card::sTrainerCardSticker4_Pal).cast());
+    Table::of(&crate::data::trainer_card::sTrainerCardSticker4_Pal);
 static sTrainerCardStickers_Gfx: Table<CArray<u32, 93>> =
-    Table((&raw const crate::data::trainer_card::sTrainerCardStickers_Gfx).cast());
+    Table::of(&crate::data::trainer_card::sTrainerCardStickers_Gfx);
 static sTrainerCardTextColors: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::trainer_card::sTrainerCardTextColors).cast());
+    Table::of(&crate::data::trainer_card::sTrainerCardTextColors);
 static sTrainerCardWindowTemplates: Table<CArray<WindowTemplate, 4>> =
-    Table((&raw const crate::data::trainer_card::sTrainerCardWindowTemplates).cast());
+    Table::of(&crate::data::trainer_card::sTrainerCardWindowTemplates);
 static sTrainerPicFacilityClass: Table<CArray<CArray<u8, 2>, 3>> =
-    Table((&raw const crate::data::trainer_card::sTrainerPicFacilityClass).cast());
+    Table::of(&crate::data::trainer_card::sTrainerPicFacilityClass);
 static sTrainerPicOffset: Table<CArray<CArray<CArray<u8, 2>, 2>, 2>> =
-    Table((&raw const crate::data::trainer_card::sTrainerPicOffset).cast());
-static widths_1: Table<CArray<u8, 2>> =
-    Table((&raw const crate::data::trainer_card::widths_1).cast());
-static xOffsets_2: Table<CArray<u8, 2>> =
-    Table((&raw const crate::data::trainer_card::xOffsets_2).cast());
+    Table::of(&crate::data::trainer_card::sTrainerPicOffset);
+static widths_1: Table<CArray<u8, 2>> = Table::of(&crate::data::trainer_card::widths_1);
+static xOffsets_2: Table<CArray<u8, 2>> = Table::of(&crate::data::trainer_card::xOffsets_2);
 static yOffsetsLine1_4: Table<CArray<u8, 2>> =
-    Table((&raw const crate::data::trainer_card::yOffsetsLine1_4).cast());
+    Table::of(&crate::data::trainer_card::yOffsetsLine1_4);
 static yOffsetsLine2_3: Table<CArray<u8, 2>> =
-    Table((&raw const crate::data::trainer_card::yOffsetsLine2_3).cast());
-static yOffsets_0: Table<CArray<u8, 2>> =
-    Table((&raw const crate::data::trainer_card::yOffsets_0).cast());
+    Table::of(&crate::data::trainer_card::yOffsetsLine2_3);
+static yOffsets_0: Table<CArray<u8, 2>> = Table::of(&crate::data::trainer_card::yOffsets_0);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub static gTrainerCards: crate::global::Global<CArray<TrainerCard, 4>> =
@@ -947,11 +943,11 @@ pub fn TrainerCard_GenerateCardForLinkPlayer(
     (*trainerCard).version = GAME_VERSION;
     SetPlayerCardData(trainerCard.r(), CARD_TYPE_EMERALD);
     (*trainerCard).linkHasAllFrontierSymbols = HasAllFrontierSymbols() as u16;
-    unsafe {
-        /* SAFETY: a pointer the game made itself, as in C. */
-        *(&raw mut (*trainerCard).linkPoints.frontier as *mut u16) =
-            crate::gl!((crate::save_blocks::save2()).frontier.cardBattlePoints)
-    };
+    crate::global::Loan::to(crate::gl!(&(trainerCard.r()).linkPoints.frontier))
+        .cast::<u16>()
+        .write(crate::gl!(
+            (crate::save_blocks::save2()).frontier.cardBattlePoints
+        ));
     if (*trainerCard).linkHasAllFrontierSymbols != 0 {
         (*trainerCard).stars += 1;
     }
@@ -968,7 +964,7 @@ pub fn TrainerCard_GenerateCardForLinkPlayer(
 }
 pub fn CopyTrainerCardData(
     mut dst: crate::global::Loan<'_, TrainerCard>,
-    mut src: crate::global::Loan<'_, TrainerCard>,
+    src: crate::global::Loan<'_, TrainerCard>,
     gameVersion: u8,
 ) {
     crate::c::fill(dst.cast::<u8>(), 0, 100);
@@ -984,10 +980,9 @@ pub fn CopyTrainerCardData(
             crate::c::copy(dst.cast::<u8>(), src.cast::<u8>(), 0x60);
             (*dst).linkPoints.frontier = 0;
             (*dst).hasAllFrontierSymbols = (*src).linkHasAllFrontierSymbols;
-            (*dst).frontierBP = unsafe {
-                /* SAFETY: a pointer the game made itself, as in C. */
-                *(&raw mut (*src).linkPoints.frontier as *mut u16)
-            };
+            (*dst).frontierBP = crate::global::Loan::to(crate::gl!(&(src.r()).linkPoints.frontier))
+                .cast::<u16>()
+                .read();
         }
         _ => {}
     }

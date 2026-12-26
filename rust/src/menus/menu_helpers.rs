@@ -64,18 +64,18 @@ fn LoadCompressedSpriteSheet(a0: &crate::global::Global<CompressedSpriteSheet>) 
 #[inline]
 fn StringExpandPlaceholders<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringExpandPlaceholders(a0 as _, a1.rom().cast()).cast()
 }
 // Data tables (translate with cdata.py): sOamData_SwapLine sAnim_SwapLine_RightArrow sAnim_SwapLine_Line sAnim_SwapLine_LeftArrow sAnims_SwapLine sSpriteSheet_SwapLine sSpritePalette_SwapLine sSpriteTemplate_SwapLine
 
 static sSpritePalette_SwapLine: Table<CompressedSpritePalette> =
-    Table((&raw const crate::data::menu_helpers::sSpritePalette_SwapLine).cast());
+    Table::of(&crate::data::menu_helpers::sSpritePalette_SwapLine);
 static sSpriteSheet_SwapLine: Table<CompressedSpriteSheet> =
-    Table((&raw const crate::data::menu_helpers::sSpriteSheet_SwapLine).cast());
+    Table::of(&crate::data::menu_helpers::sSpriteSheet_SwapLine);
 static sSpriteTemplate_SwapLine: Table<SpriteTemplate> =
-    Table((&raw const crate::data::menu_helpers::sSpriteTemplate_SwapLine).cast());
+    Table::of(&crate::data::menu_helpers::sSpriteTemplate_SwapLine);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sYesNo: crate::global::Global<YesNoFuncTable> =
@@ -153,7 +153,7 @@ pub fn DisplayMessageAndContinueTask(
     fontId: u8,
     textSpeed: u8,
     string: crate::global::Loan<'_, u8>,
-    taskFunc: crate::global::Loan<'_, u8>,
+    taskFunc: Option<fn(u8)>,
 ) {
     sMessageWindowId.set(windowId);
     DrawDialogFrameWithCustomTileAndPalette(windowId, TRUE, tileNum, paletteNum);
@@ -172,12 +172,7 @@ pub fn DisplayMessageAndContinueTask(
         TEXT_COLOR_WHITE,
         TEXT_COLOR_LIGHT_GRAY,
     );
-    crate::gl!(
-        sMessageNextTask = unsafe {
-            /* SAFETY: a pointer of the same size, stored as a number. */
-            core::mem::transmute::<_, Option<fn(u8)>>(taskFunc)
-        }
-    );
+    crate::gl!(sMessageNextTask = taskFunc);
     task_set_func(taskId, Some(Task_ContinueTaskAfterMessagePrints));
 }
 pub fn RunTextPrintersRetIsActive(textPrinterId: u8) -> u16 {

@@ -158,7 +158,7 @@ pub struct SoundInfo {
     pub CgbSound: Option<fn()>,
     pub CgbOscOff: Option<fn(u8)>,
     pub MidiKeyToCgbFreq: Option<fn(u8, u8, u8) -> u32>,
-    pub MPlayJumpTable: *mut Option<fn()>,
+    pub MPlayJumpTable: *mut Option<crate::m4a::PlyFn>,
     pub plynote:
         Option<fn(u32, crate::global::Ref<MusicPlayerInfo>, crate::global::Ref<MusicPlayerTrack>)>,
     pub ExtVolPit: Option<fn()>,

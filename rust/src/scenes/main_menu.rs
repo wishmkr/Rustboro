@@ -157,40 +157,38 @@ const HAS_SAVED_GAME: i16 = 1;
 const MAIN_MENU_BORDER_TILE: u16 = 469;
 const OPTION_MENU_FLAG: i32 = 32768;
 
-static sBirchBgTemplate: Table<BgTemplate> =
-    Table((&raw const crate::data::main_menu::sBirchBgTemplate).cast());
+static sBirchBgTemplate: Table<BgTemplate> = Table::of(&crate::data::main_menu::sBirchBgTemplate);
 static sBirchSpeechBgGradientPal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::main_menu::sBirchSpeechBgGradientPal).cast());
+    Table::of(&crate::data::main_menu::sBirchSpeechBgGradientPal);
 static sBirchSpeechBgMap: Table<CArray<u32, 74>> =
-    Table((&raw const crate::data::main_menu::sBirchSpeechBgMap).cast());
+    Table::of(&crate::data::main_menu::sBirchSpeechBgMap);
 static sBirchSpeechBgPals: Table<CArray<CArray<u16, 16>, 2>> =
-    Table((&raw const crate::data::main_menu::sBirchSpeechBgPals).cast());
+    Table::of(&crate::data::main_menu::sBirchSpeechBgPals);
 static sBirchSpeechShadowGfx: Table<CArray<u32, 109>> =
-    Table((&raw const crate::data::main_menu::sBirchSpeechShadowGfx).cast());
+    Table::of(&crate::data::main_menu::sBirchSpeechShadowGfx);
 static sFemalePresetNames: Table<CArray<crate::global::Link<u8>, 20>> =
-    Table((&raw const crate::data::main_menu::sFemalePresetNames).cast());
-static sMainMenuBgPal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::main_menu::sMainMenuBgPal).cast());
+    Table::of(&crate::data::main_menu::sFemalePresetNames);
+static sMainMenuBgPal: Table<CArray<u16, 16>> = Table::of(&crate::data::main_menu::sMainMenuBgPal);
 static sMainMenuBgTemplates: Table<CArray<BgTemplate, 2>> =
-    Table((&raw const crate::data::main_menu::sMainMenuBgTemplates).cast());
+    Table::of(&crate::data::main_menu::sMainMenuBgTemplates);
 static sMainMenuTextPal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::main_menu::sMainMenuTextPal).cast());
+    Table::of(&crate::data::main_menu::sMainMenuTextPal);
 static sMalePresetNames: Table<CArray<crate::global::Link<u8>, 20>> =
-    Table((&raw const crate::data::main_menu::sMalePresetNames).cast());
+    Table::of(&crate::data::main_menu::sMalePresetNames);
 static sMenuActions_Gender: Table<CArray<MenuAction, 2>> =
-    Table((&raw const crate::data::main_menu::sMenuActions_Gender).cast());
+    Table::of(&crate::data::main_menu::sMenuActions_Gender);
 static sNewGameBirchSpeechTextWindows: Table<CArray<WindowTemplate, 4>> =
-    Table((&raw const crate::data::main_menu::sNewGameBirchSpeechTextWindows).cast());
+    Table::of(&crate::data::main_menu::sNewGameBirchSpeechTextWindows);
 static sScrollArrowsTemplate_MainMenu: Table<ScrollArrowsTemplate> =
-    Table((&raw const crate::data::main_menu::sScrollArrowsTemplate_MainMenu).cast());
+    Table::of(&crate::data::main_menu::sScrollArrowsTemplate_MainMenu);
 static sSpriteAffineAnimTable_PlayerShrink: Table<CArray<crate::global::Rom<AffineAnimCmd>, 1>> =
-    Table((&raw const crate::data::main_menu::sSpriteAffineAnimTable_PlayerShrink).cast());
+    Table::of(&crate::data::main_menu::sSpriteAffineAnimTable_PlayerShrink);
 static sTextColor_Headers: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::main_menu::sTextColor_Headers).cast());
+    Table::of(&crate::data::main_menu::sTextColor_Headers);
 static sTextColor_MenuInfo: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::main_menu::sTextColor_MenuInfo).cast());
+    Table::of(&crate::data::main_menu::sTextColor_MenuInfo);
 static sWindowTemplates_MainMenu: Table<CArray<WindowTemplate, 9>> =
-    Table((&raw const crate::data::main_menu::sWindowTemplates_MainMenu).cast());
+    Table::of(&crate::data::main_menu::sWindowTemplates_MainMenu);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sStartedPokeBallTask: crate::global::Global<u8> = crate::global::Global::new(0);

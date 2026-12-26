@@ -174,19 +174,19 @@ const TAG_SCROLL_ARROW: i32 = 5112;
 const UNREGISTERED: u8 = 0;
 
 static sDeleteRegistryYesNoFuncs: Table<YesNoFuncTable> =
-    Table((&raw const crate::data::secret_base::sDeleteRegistryYesNoFuncs).cast());
+    Table::of(&crate::data::secret_base::sDeleteRegistryYesNoFuncs);
 static sRegistryListMenuTemplate: Table<ListMenuTemplate> =
-    Table((&raw const crate::data::secret_base::sRegistryListMenuTemplate).cast());
+    Table::of(&crate::data::secret_base::sRegistryListMenuTemplate);
 static sRegistryMenuActions: Table<CArray<MenuAction, 2>> =
-    Table((&raw const crate::data::secret_base::sRegistryMenuActions).cast());
+    Table::of(&crate::data::secret_base::sRegistryMenuActions);
 static sRegistryWindowTemplates: Table<CArray<WindowTemplate, 2>> =
-    Table((&raw const crate::data::secret_base::sRegistryWindowTemplates).cast());
+    Table::of(&crate::data::secret_base::sRegistryWindowTemplates);
 static sSecretBaseEntranceMetatiles: Table<CArray<SecretBaseEntranceMetatiles, 7>> =
-    Table((&raw const crate::data::secret_base::sSecretBaseEntranceMetatiles).cast());
+    Table::of(&crate::data::secret_base::sSecretBaseEntranceMetatiles);
 static sSecretBaseEntrancePositions: Table<CArray<u8, 96>> =
-    Table((&raw const crate::data::secret_base::sSecretBaseEntrancePositions).cast());
+    Table::of(&crate::data::secret_base::sSecretBaseEntrancePositions);
 static sSecretBaseOwnerGfxIds: Table<CArray<u8, 10>> =
-    Table((&raw const crate::data::secret_base::sSecretBaseOwnerGfxIds).cast());
+    Table::of(&crate::data::secret_base::sSecretBaseOwnerGfxIds);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sCurSecretBaseId: crate::global::Global<u8> = crate::global::Global::new(0);
@@ -821,7 +821,10 @@ pub fn IsCurSecretBaseOwnedByAnotherPlayer() {
         gSpecialVar_Result.set(FALSE as u16);
     }
 }
-fn GetSecretBaseName(dest: crate::global::Link<u8>, secretBaseIdx: u8) -> crate::global::Link<u8> {
+fn GetSecretBaseName(
+    dest: crate::global::Loan<'_, u8>,
+    secretBaseIdx: u8,
+) -> crate::global::Loan<'_, u8> {
     *StringCopyN(
         dest,
         crate::global::View::of_cell(crate::gl!(
@@ -840,7 +843,7 @@ fn GetSecretBaseName(dest: crate::global::Link<u8>, secretBaseIdx: u8) -> crate:
         crate::global::Rom::table(&crate::data::strings::gText_ApostropheSBase),
     )
 }
-pub fn GetSecretBaseMapName(dest: crate::global::Link<u8>) -> crate::global::Link<u8> {
+pub fn GetSecretBaseMapName(dest: crate::global::Loan<'_, u8>) -> crate::global::Loan<'_, u8> {
     GetSecretBaseName(dest, VarGet(VAR_CURRENT_SECRET_BASE) as u8)
 }
 #[unsafe(no_mangle)]
@@ -1169,11 +1172,9 @@ pub(crate) fn HandleRegistryMenuActionsInput(taskId: u8) {
         MENU_NOTHING_CHOSEN => {}
         _ => {
             PlaySE(SE_SELECT);
-            (unsafe {
-                /* SAFETY: the game is the only user, as in C. */
+            ({
                 sRegistryMenuActions[input]
                     .func
-                    .void_u8
                     .unwrap_or_else(|| crate::c::missing())
             })(taskId);
         }

@@ -147,12 +147,10 @@ fn CreateMonWithIVsPersonality(
 #[inline]
 fn roamer() -> crate::global::Link<u8> {
     {
-        unsafe {
-            /* SAFETY: a pointer the game made itself, as in C. */
-            (*(crate::load_save::gSaveBlock1Ptr.as_ptr().cast_const())
-                .cast::<crate::global::Link<u8>>()
-                .cast_mut())
-            .add(SAVE1_ROAMER_OFFSET)
+        {
+            crate::save_blocks::save_block1()
+                .cast::<u8>()
+                .add(SAVE1_ROAMER_OFFSET)
         }
     }
 }
@@ -207,10 +205,7 @@ fn enemy_mon() -> crate::global::Link<u8> {
 #[unsafe(no_mangle)]
 pub fn ClearRoamerData() {
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            core::ptr::write_bytes(roamer().ptr(), 0, ROAMER_SIZE)
-        }
+        roamer().write_bytes(0, ROAMER_SIZE)
     };
     {
         roamer()
@@ -274,44 +269,44 @@ fn create_initial_roamer_mon(create_latios: u16) {
         roamer
             .add(R_IVS)
             .cast::<u32>()
-            .write_volatile(GetMonData2(mon.ptr(), MON_DATA_IVS))
+            .write_volatile(GetMonData2(mon, MON_DATA_IVS))
     };
     {
         roamer
             .add(R_PERSONALITY)
             .cast::<u32>()
-            .write_volatile(GetMonData2(mon.ptr(), MON_DATA_PERSONALITY))
+            .write_volatile(GetMonData2(mon, MON_DATA_PERSONALITY))
     };
     {
         roamer
             .add(R_HP)
             .cast::<u16>()
-            .write_volatile(GetMonData2(mon.ptr(), MON_DATA_MAX_HP) as u16)
+            .write_volatile(GetMonData2(mon, MON_DATA_MAX_HP) as u16)
     };
     {
         roamer
             .add(R_COOL)
-            .write_volatile(GetMonData2(mon.ptr(), MON_DATA_COOL) as u8)
+            .write_volatile(GetMonData2(mon, MON_DATA_COOL) as u8)
     };
     {
         roamer
             .add(R_BEAUTY)
-            .write_volatile(GetMonData2(mon.ptr(), MON_DATA_BEAUTY) as u8)
+            .write_volatile(GetMonData2(mon, MON_DATA_BEAUTY) as u8)
     };
     {
         roamer
             .add(R_CUTE)
-            .write_volatile(GetMonData2(mon.ptr(), MON_DATA_CUTE) as u8)
+            .write_volatile(GetMonData2(mon, MON_DATA_CUTE) as u8)
     };
     {
         roamer
             .add(R_SMART)
-            .write_volatile(GetMonData2(mon.ptr(), MON_DATA_SMART) as u8)
+            .write_volatile(GetMonData2(mon, MON_DATA_SMART) as u8)
     };
     {
         roamer
             .add(R_TOUGH)
-            .write_volatile(GetMonData2(mon.ptr(), MON_DATA_TOUGH) as u8)
+            .write_volatile(GetMonData2(mon, MON_DATA_TOUGH) as u8)
     };
 
     {
@@ -546,12 +541,12 @@ pub fn UpdateRoamerHPStatus(mon: crate::global::Loan<'_, u8>) {
         roamer
             .add(R_HP)
             .cast::<u16>()
-            .write_volatile(GetMonData2(mon.ptr(), MON_DATA_HP) as u16)
+            .write_volatile(GetMonData2(mon, MON_DATA_HP) as u16)
     };
     {
         roamer
             .add(R_STATUS)
-            .write_volatile(GetMonData2(mon.ptr(), MON_DATA_STATUS) as u8)
+            .write_volatile(GetMonData2(mon, MON_DATA_STATUS) as u8)
     };
 
     {

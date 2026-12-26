@@ -205,47 +205,47 @@ const WIN_MSG: u8 = 1;
 const WIN_UNK: u8 = 2;
 
 static sBGTemplates: Table<CArray<BgTemplate, 4>> =
-    Table((&raw const crate::data::mystery_gift_menu::sBGTemplates).cast());
+    Table::of(&crate::data::mystery_gift_menu::sBGTemplates);
 static sListMenuItems_CardsOrNews: Table<CArray<ListMenuItem, 3>> =
-    Table((&raw const crate::data::mystery_gift_menu::sListMenuItems_CardsOrNews).cast());
+    Table::of(&crate::data::mystery_gift_menu::sListMenuItems_CardsOrNews);
 static sListMenuItems_WirelessOrFriend: Table<CArray<ListMenuItem, 3>> =
-    Table((&raw const crate::data::mystery_gift_menu::sListMenuItems_WirelessOrFriend).cast());
+    Table::of(&crate::data::mystery_gift_menu::sListMenuItems_WirelessOrFriend);
 static sListMenuTemplate_ThreeOptions: Table<ListMenuTemplate> =
-    Table((&raw const crate::data::mystery_gift_menu::sListMenuTemplate_ThreeOptions).cast());
+    Table::of(&crate::data::mystery_gift_menu::sListMenuTemplate_ThreeOptions);
 static sListMenu_Receive: Table<ListMenuTemplate> =
-    Table((&raw const crate::data::mystery_gift_menu::sListMenu_Receive).cast());
+    Table::of(&crate::data::mystery_gift_menu::sListMenu_Receive);
 static sListMenu_ReceiveSend: Table<ListMenuTemplate> =
-    Table((&raw const crate::data::mystery_gift_menu::sListMenu_ReceiveSend).cast());
+    Table::of(&crate::data::mystery_gift_menu::sListMenu_ReceiveSend);
 static sListMenu_ReceiveSendToss: Table<ListMenuTemplate> =
-    Table((&raw const crate::data::mystery_gift_menu::sListMenu_ReceiveSendToss).cast());
+    Table::of(&crate::data::mystery_gift_menu::sListMenu_ReceiveSendToss);
 static sListMenu_ReceiveToss: Table<ListMenuTemplate> =
-    Table((&raw const crate::data::mystery_gift_menu::sListMenu_ReceiveToss).cast());
+    Table::of(&crate::data::mystery_gift_menu::sListMenu_ReceiveToss);
 static sMG_Ereader_TextColor_2: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::mystery_gift_menu::sMG_Ereader_TextColor_2).cast());
+    Table::of(&crate::data::mystery_gift_menu::sMG_Ereader_TextColor_2);
 static sMainWindows: Table<CArray<WindowTemplate, 4>> =
-    Table((&raw const crate::data::mystery_gift_menu::sMainWindows).cast());
+    Table::of(&crate::data::mystery_gift_menu::sMainWindows);
 static sTextColors_Header: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::mystery_gift_menu::sTextColors_Header).cast());
+    Table::of(&crate::data::mystery_gift_menu::sTextColors_Header);
 static sTextboxBorder_Gfx: Table<CArray<u32, 12>> =
-    Table((&raw const crate::data::mystery_gift_menu::sTextboxBorder_Gfx).cast());
+    Table::of(&crate::data::mystery_gift_menu::sTextboxBorder_Gfx);
 static sTextboxBorder_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::mystery_gift_menu::sTextboxBorder_Pal).cast());
+    Table::of(&crate::data::mystery_gift_menu::sTextboxBorder_Pal);
 static sWindowTemplate_GiftSelect: Table<WindowTemplate> =
-    Table((&raw const crate::data::mystery_gift_menu::sWindowTemplate_GiftSelect).cast());
+    Table::of(&crate::data::mystery_gift_menu::sWindowTemplate_GiftSelect);
 static sWindowTemplate_GiftSelect_1Option: Table<WindowTemplate> =
-    Table((&raw const crate::data::mystery_gift_menu::sWindowTemplate_GiftSelect_1Option).cast());
+    Table::of(&crate::data::mystery_gift_menu::sWindowTemplate_GiftSelect_1Option);
 static sWindowTemplate_GiftSelect_2Options: Table<WindowTemplate> =
-    Table((&raw const crate::data::mystery_gift_menu::sWindowTemplate_GiftSelect_2Options).cast());
+    Table::of(&crate::data::mystery_gift_menu::sWindowTemplate_GiftSelect_2Options);
 static sWindowTemplate_GiftSelect_3Options: Table<WindowTemplate> =
-    Table((&raw const crate::data::mystery_gift_menu::sWindowTemplate_GiftSelect_3Options).cast());
+    Table::of(&crate::data::mystery_gift_menu::sWindowTemplate_GiftSelect_3Options);
 static sWindowTemplate_ThreeOptions: Table<WindowTemplate> =
-    Table((&raw const crate::data::mystery_gift_menu::sWindowTemplate_ThreeOptions).cast());
+    Table::of(&crate::data::mystery_gift_menu::sWindowTemplate_ThreeOptions);
 static sWindowTemplate_YesNoBox: Table<WindowTemplate> =
-    Table((&raw const crate::data::mystery_gift_menu::sWindowTemplate_YesNoBox).cast());
+    Table::of(&crate::data::mystery_gift_menu::sWindowTemplate_YesNoBox);
 static sWindowTemplate_YesNoMsg: Table<WindowTemplate> =
-    Table((&raw const crate::data::mystery_gift_menu::sWindowTemplate_YesNoMsg).cast());
+    Table::of(&crate::data::mystery_gift_menu::sWindowTemplate_YesNoMsg);
 static sWindowTemplate_YesNoMsg_Wide: Table<WindowTemplate> =
-    Table((&raw const crate::data::mystery_gift_menu::sWindowTemplate_YesNoMsg_Wide).cast());
+    Table::of(&crate::data::mystery_gift_menu::sWindowTemplate_YesNoMsg_Wide);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sDownArrowCounterAndYCoordIdx: crate::global::Global<Aligned<CArray<u8, 8>>> =

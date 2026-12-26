@@ -168,21 +168,18 @@ fn var_slot(id: u16) -> Option<VarSlot> {
 
 /// `gSpecialVars`: pointers to the `gSpecialVar_*` globals, in id order
 /// (data/event_scripts.s, now crate::asmdata).
-fn special_vars() -> *const *mut u16 {
-    crate::asmdata::gSpecialVars.cast()
+fn special_vars() -> crate::global::Link<crate::global::Link<u16>> {
+    crate::label!(gSpecialVars).link().cast()
 }
 
 fn var_ptr(slot: VarSlot) -> crate::global::Link<u16> {
     match slot {
         // SAFETY: the save blocks are set up at boot; no reference is kept.
-        VarSlot::Saved(i) => unsafe {
-            // SAFETY: a global.
-            crate::global::Link::new(&raw mut { save_block1() }.vars[i])
-        },
+        VarSlot::Saved(i) => crate::global::Loan::to(crate::gl!(&(save_block1().r()).vars))
+            .cast::<u16>()
+            .at(i),
         // SAFETY: `i` is within the table, whose entries point to globals.
-        VarSlot::Special(i) => unsafe {
-            crate::global::Link::new(special_vars().add(usize::from(i)).read())
-        },
+        VarSlot::Special(i) => special_vars().at(i).read(),
     }
 }
 
@@ -334,25 +331,13 @@ pub fn GetFlagPointer(id: u16) -> crate::global::Link<u8> {
         crate::global::Link::NULL
     } else if id < SPECIAL_FLAGS_START {
         // SAFETY: the save blocks are set up at boot; no reference is kept.
-        unsafe {
-            // SAFETY: a global.
-            crate::global::Link::new(
-                { save_block1() }
-                    .flags
-                    .as_mut_ptr()
-                    .wrapping_add(usize::from(id / 8)),
-            )
-        }
+        crate::global::Loan::to(crate::gl!(&(save_block1().r()).flags))
+            .cast::<u8>()
+            .wrapping_add(usize::from(id / 8))
     } else {
-        unsafe {
-            // SAFETY: a global.
-            crate::global::Link::new(
-                SPECIAL_FLAGS
-                    .as_ptr()
-                    .cast::<u8>()
-                    .wrapping_add(usize::from((id - SPECIAL_FLAGS_START) / 8)),
-            )
-        }
+        crate::global::Loan::to(&SPECIAL_FLAGS)
+            .cast::<u8>()
+            .add(usize::from((id - SPECIAL_FLAGS_START) / 8))
     }
 }
 

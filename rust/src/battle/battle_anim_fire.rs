@@ -80,13 +80,13 @@ const tAttackerSpriteId: usize = 15;
 const IDX_ACTIVE_SPRITES: u8 = 6;
 
 static gEruptionLaunchRockSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::battle_anim_fire::gEruptionLaunchRockSpriteTemplate).cast());
+    Table::of(&crate::data::battle_anim_fire::gEruptionLaunchRockSpriteTemplate);
 static sEruptionLaunchRockSpeeds: Table<CArray<CArray<i16, 2>, 7>> =
-    Table((&raw const crate::data::battle_anim_fire::sEruptionLaunchRockSpeeds).cast());
+    Table::of(&crate::data::battle_anim_fire::sEruptionLaunchRockSpeeds);
 static sShakeDirsPattern0: Table<CArray<i8, 16>> =
-    Table((&raw const crate::data::battle_anim_fire::sShakeDirsPattern0).cast());
+    Table::of(&crate::data::battle_anim_fire::sShakeDirsPattern0);
 static sShakeDirsPattern1: Table<CArray<i8, 16>> =
-    Table((&raw const crate::data::battle_anim_fire::sShakeDirsPattern1).cast());
+    Table::of(&crate::data::battle_anim_fire::sShakeDirsPattern1);
 
 pub(crate) fn AnimFireSpiralInward(sprite: crate::global::Ref<Sprite>) {
     crate::gl!(sprite.data[0] = crate::gl!(gBattleAnimArgs[0]));

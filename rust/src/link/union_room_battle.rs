@@ -121,16 +121,7 @@ fn AddTextPrinterParameterized4(
 /// `SendBlock` with this module's view of its types.
 #[inline]
 fn SendBlock(a0: u8, a1: crate::global::View<'_, u8>, a2: u16) -> u8 {
-    {
-        crate::link::SendBlock(
-            a0,
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(a1.as_ptr())
-            },
-            a2,
-        )
-    }
+    crate::link::SendBlock(a0, a1.link(), a2)
 }
 
 #[inline]
@@ -155,14 +146,7 @@ fn cb2_set_up_parties_and_start_battle() {
     for i in 0..UNION_ROOM_PARTY_SIZE {
         let slot = usize::from(order.add(i).read()).wrapping_sub(1);
         {
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                core::ptr::copy(
-                    (mon(player, slot)).ptr(),
-                    (mon(enemy, i)).ptr(),
-                    POKEMON_SIZE,
-                )
-            }
+            (mon(enemy, i)).copy_from((mon(player, slot)).rom(), POKEMON_SIZE)
         };
     }
     for i in 0..PARTY_SIZE {
@@ -260,12 +244,7 @@ fn received(player: usize) -> u16 {
 pub fn CB2_UnionRoomBattle() {
     let state = { main_state() };
     let text_state = { crate::global::Loan::to(crate::gl!(&BATTLE)).read() };
-    match {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            state.read()
-        }
-    } {
+    match { state.read() } {
         0 => {
             {
                 SetGpuReg(0, 0)
@@ -319,10 +298,7 @@ pub fn CB2_UnionRoomBattle() {
                 SetVBlankCallback(Some(vblank_cb))
             };
             {
-                unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    state.write(1)
-                }
+                state.write(1)
             };
         }
         1 => {
@@ -336,10 +312,7 @@ pub fn CB2_UnionRoomBattle() {
                 )
             } {
                 {
-                    unsafe {
-                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                        state.write(2)
-                    }
+                    state.write(2)
                 };
             }
         }
@@ -351,10 +324,7 @@ pub fn CB2_UnionRoomBattle() {
                 ShowBg(0)
             };
             {
-                unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    state.write(3)
-                }
+                state.write(3)
             };
         }
         3 => {
@@ -381,10 +351,7 @@ pub fn CB2_UnionRoomBattle() {
                     SendBlock(0, send.rom(), 0x20)
                 };
                 {
-                    unsafe {
-                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                        state.write(4)
-                    }
+                    state.write(4)
                 };
             }
         }
@@ -395,10 +362,7 @@ pub fn CB2_UnionRoomBattle() {
                         BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_BLACK)
                     };
                     {
-                        unsafe {
-                            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                            state.write(50)
-                        }
+                        state.write(50)
                     };
                 } else {
                     {
@@ -407,10 +371,7 @@ pub fn CB2_UnionRoomBattle() {
                     let me = usize::from(GetMultiplayerId());
                     let next = if { received(me) } == DECLINE { 6 } else { 8 };
                     {
-                        unsafe {
-                            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                            state.write(next)
-                        }
+                        state.write(next)
                     };
                 }
                 {
@@ -424,10 +385,7 @@ pub fn CB2_UnionRoomBattle() {
                     SetLinkStandbyCallback()
                 };
                 {
-                    unsafe {
-                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                        state.write(51)
-                    }
+                    state.write(51)
                 };
             }
         }
@@ -440,17 +398,9 @@ pub fn CB2_UnionRoomBattle() {
         }
         6 | 8 => {
             if { gReceivedRemoteLinkPlayers.get() } == 0 {
-                let current = {
-                    unsafe {
-                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                        state.read()
-                    }
-                };
+                let current = { state.read() };
                 {
-                    unsafe {
-                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                        state.write(current + 1)
-                    }
+                    state.write(current + 1)
                 };
             }
         }

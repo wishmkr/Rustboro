@@ -48,7 +48,7 @@ fn LoadSpritePalette(a0: crate::global::Loan<'_, SpritePalette>) -> u8 {
 // Data tables (translate with cdata.py): sFarawayIslandRockCoords
 
 static sFarawayIslandRockCoords: Table<CArray<CArray<i16, 2>, 4>> =
-    Table((&raw const crate::data::faraway_island::sFarawayIslandRockCoords).cast());
+    Table::of(&crate::data::faraway_island::sFarawayIslandRockCoords);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sGrassSpriteId: crate::global::Global<u8> = crate::global::Global::new(0);

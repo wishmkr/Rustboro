@@ -148,7 +148,7 @@ fn LoadSpritePalettes(a0: crate::global::Loan<'_, SpritePalette>) {
 #[inline]
 fn StringAppend<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringAppend(a0 as _, a1.rom().cast()).cast()
 }
@@ -156,7 +156,7 @@ fn StringAppend<'a>(
 #[inline]
 fn StringCopy<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringCopy(a0 as _, a1.rom().cast()).cast()
 }
@@ -467,101 +467,94 @@ const WIN_INFO: u8 = 0;
 const WIN_VU_METER: u8 = 3;
 
 pub(crate) static gMonFootprintTable: Table<CArray<crate::global::Link<u8>, 413>> =
-    Table((&raw const crate::data::pokedex::gMonFootprintTable).cast());
+    Table::of(&crate::data::pokedex::gMonFootprintTable);
 static gPokedexEntries: Table<CArray<PokedexEntry, 387>> =
-    Table((&raw const crate::data::pokedex::gPokedexEntries).cast());
+    Table::of(&crate::data::pokedex::gPokedexEntries);
 static gPokedexOrder_Alphabetical: Table<CArray<u16, 411>> =
-    Table((&raw const crate::data::pokedex::gPokedexOrder_Alphabetical).cast());
+    Table::of(&crate::data::pokedex::gPokedexOrder_Alphabetical);
 static gPokedexOrder_Height: Table<CArray<u16, 386>> =
-    Table((&raw const crate::data::pokedex::gPokedexOrder_Height).cast());
+    Table::of(&crate::data::pokedex::gPokedexOrder_Height);
 static gPokedexOrder_Weight: Table<CArray<u16, 386>> =
-    Table((&raw const crate::data::pokedex::gPokedexOrder_Weight).cast());
-static sCaughtBall_Gfx: Table<CArray<u8, 64>> =
-    Table((&raw const crate::data::pokedex::sCaughtBall_Gfx).cast());
+    Table::of(&crate::data::pokedex::gPokedexOrder_Weight);
+static sCaughtBall_Gfx: Table<CArray<u8, 64>> = Table::of(&crate::data::pokedex::sCaughtBall_Gfx);
 static sDexListStartMenuCursorSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::pokedex::sDexListStartMenuCursorSpriteTemplate).cast());
+    Table::of(&crate::data::pokedex::sDexListStartMenuCursorSpriteTemplate);
 static sDexModeOptions: Table<CArray<SearchOptionText, 3>> =
-    Table((&raw const crate::data::pokedex::sDexModeOptions).cast());
+    Table::of(&crate::data::pokedex::sDexModeOptions);
 static sDexOrderOptions: Table<CArray<SearchOptionText, 7>> =
-    Table((&raw const crate::data::pokedex::sDexOrderOptions).cast());
+    Table::of(&crate::data::pokedex::sDexOrderOptions);
 static sDexSearchColorOptions: Table<CArray<SearchOptionText, 12>> =
-    Table((&raw const crate::data::pokedex::sDexSearchColorOptions).cast());
+    Table::of(&crate::data::pokedex::sDexSearchColorOptions);
 static sDexSearchNameOptions: Table<CArray<SearchOptionText, 11>> =
-    Table((&raw const crate::data::pokedex::sDexSearchNameOptions).cast());
+    Table::of(&crate::data::pokedex::sDexSearchNameOptions);
 static sDexSearchTypeIds: Table<CArray<u8, 18>> =
-    Table((&raw const crate::data::pokedex::sDexSearchTypeIds).cast());
+    Table::of(&crate::data::pokedex::sDexSearchTypeIds);
 static sDexSearchTypeOptions: Table<CArray<SearchOptionText, 19>> =
-    Table((&raw const crate::data::pokedex::sDexSearchTypeOptions).cast());
+    Table::of(&crate::data::pokedex::sDexSearchTypeOptions);
 static sExpandedPlaceholder_PokedexDescription: Table<CArray<u8, 1>> =
-    Table((&raw const crate::data::pokedex::sExpandedPlaceholder_PokedexDescription).cast());
+    Table::of(&crate::data::pokedex::sExpandedPlaceholder_PokedexDescription);
 static sHoennDexSeenOwnNumberSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::pokedex::sHoennDexSeenOwnNumberSpriteTemplate).cast());
+    Table::of(&crate::data::pokedex::sHoennDexSeenOwnNumberSpriteTemplate);
 static sHoennNationalTextSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::pokedex::sHoennNationalTextSpriteTemplate).cast());
+    Table::of(&crate::data::pokedex::sHoennNationalTextSpriteTemplate);
 static sInfoScreen_BgTemplate: Table<CArray<BgTemplate, 4>> =
-    Table((&raw const crate::data::pokedex::sInfoScreen_BgTemplate).cast());
+    Table::of(&crate::data::pokedex::sInfoScreen_BgTemplate);
 static sInfoScreen_WindowTemplates: Table<CArray<WindowTemplate, 5>> =
-    Table((&raw const crate::data::pokedex::sInfoScreen_WindowTemplates).cast());
+    Table::of(&crate::data::pokedex::sInfoScreen_WindowTemplates);
 static sInterfaceSpritePalette: Table<CArray<SpritePalette, 2>> =
-    Table((&raw const crate::data::pokedex::sInterfaceSpritePalette).cast());
+    Table::of(&crate::data::pokedex::sInterfaceSpritePalette);
 static sInterfaceSpriteSheet: Table<CArray<CompressedSpriteSheet, 2>> =
-    Table((&raw const crate::data::pokedex::sInterfaceSpriteSheet).cast());
+    Table::of(&crate::data::pokedex::sInterfaceSpriteSheet);
 static sInterfaceTextSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::pokedex::sInterfaceTextSpriteTemplate).cast());
+    Table::of(&crate::data::pokedex::sInterfaceTextSpriteTemplate);
 static sLetterSearchRanges: Table<CArray<CArray<u8, 4>, 10>> =
-    Table((&raw const crate::data::pokedex::sLetterSearchRanges).cast());
+    Table::of(&crate::data::pokedex::sLetterSearchRanges);
 static sNationalDexSeenOwnNumberSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::pokedex::sNationalDexSeenOwnNumberSpriteTemplate).cast());
+    Table::of(&crate::data::pokedex::sNationalDexSeenOwnNumberSpriteTemplate);
 static sNewEntryInfoScreen_BgTemplate: Table<CArray<BgTemplate, 2>> =
-    Table((&raw const crate::data::pokedex::sNewEntryInfoScreen_BgTemplate).cast());
+    Table::of(&crate::data::pokedex::sNewEntryInfoScreen_BgTemplate);
 static sNewEntryInfoScreen_WindowTemplates: Table<CArray<WindowTemplate, 3>> =
-    Table((&raw const crate::data::pokedex::sNewEntryInfoScreen_WindowTemplates).cast());
-static sOrderOptions: Table<CArray<u8, 6>> =
-    Table((&raw const crate::data::pokedex::sOrderOptions).cast());
-static sPokedexModes: Table<CArray<u8, 2>> =
-    Table((&raw const crate::data::pokedex::sPokedexModes).cast());
+    Table::of(&crate::data::pokedex::sNewEntryInfoScreen_WindowTemplates);
+static sOrderOptions: Table<CArray<u8, 6>> = Table::of(&crate::data::pokedex::sOrderOptions);
+static sPokedexModes: Table<CArray<u8, 2>> = Table::of(&crate::data::pokedex::sPokedexModes);
 static sPokedex_BgTemplate: Table<CArray<BgTemplate, 4>> =
-    Table((&raw const crate::data::pokedex::sPokedex_BgTemplate).cast());
+    Table::of(&crate::data::pokedex::sPokedex_BgTemplate);
 static sPokemonList_WindowTemplate: Table<CArray<WindowTemplate, 2>> =
-    Table((&raw const crate::data::pokedex::sPokemonList_WindowTemplate).cast());
+    Table::of(&crate::data::pokedex::sPokemonList_WindowTemplate);
 static sRotatingPokeBallSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::pokedex::sRotatingPokeBallSpriteTemplate).cast());
+    Table::of(&crate::data::pokedex::sRotatingPokeBallSpriteTemplate);
 static sScrollArrowSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::pokedex::sScrollArrowSpriteTemplate).cast());
+    Table::of(&crate::data::pokedex::sScrollArrowSpriteTemplate);
 static sScrollBarSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::pokedex::sScrollBarSpriteTemplate).cast());
+    Table::of(&crate::data::pokedex::sScrollBarSpriteTemplate);
 static sScrollMonIncrements: Table<CArray<u8, 5>> =
-    Table((&raw const crate::data::pokedex::sScrollMonIncrements).cast());
-static sScrollTimers: Table<CArray<u8, 5>> =
-    Table((&raw const crate::data::pokedex::sScrollTimers).cast());
+    Table::of(&crate::data::pokedex::sScrollMonIncrements);
+static sScrollTimers: Table<CArray<u8, 5>> = Table::of(&crate::data::pokedex::sScrollTimers);
 static sSearchMenuItems: Table<CArray<SearchMenuItem, 7>> =
-    Table((&raw const crate::data::pokedex::sSearchMenuItems).cast());
+    Table::of(&crate::data::pokedex::sSearchMenuItems);
 static sSearchMenuTopBarItems: Table<CArray<SearchMenuTopBarItem, 3>> =
-    Table((&raw const crate::data::pokedex::sSearchMenuTopBarItems).cast());
+    Table::of(&crate::data::pokedex::sSearchMenuTopBarItems);
 static sSearchMenu_BgTemplate: Table<CArray<BgTemplate, 4>> =
-    Table((&raw const crate::data::pokedex::sSearchMenu_BgTemplate).cast());
+    Table::of(&crate::data::pokedex::sSearchMenu_BgTemplate);
 static sSearchMenu_WindowTemplate: Table<CArray<WindowTemplate, 2>> =
-    Table((&raw const crate::data::pokedex::sSearchMenu_WindowTemplate).cast());
+    Table::of(&crate::data::pokedex::sSearchMenu_WindowTemplate);
 static sSearchMovementMap_SearchHoennDex: Table<CArray<CArray<u8, 4>, 7>> =
-    Table((&raw const crate::data::pokedex::sSearchMovementMap_SearchHoennDex).cast());
+    Table::of(&crate::data::pokedex::sSearchMovementMap_SearchHoennDex);
 static sSearchMovementMap_SearchNatDex: Table<CArray<CArray<u8, 4>, 7>> =
-    Table((&raw const crate::data::pokedex::sSearchMovementMap_SearchNatDex).cast());
+    Table::of(&crate::data::pokedex::sSearchMovementMap_SearchNatDex);
 static sSearchMovementMap_ShiftHoennDex: Table<CArray<CArray<u8, 4>, 7>> =
-    Table((&raw const crate::data::pokedex::sSearchMovementMap_ShiftHoennDex).cast());
+    Table::of(&crate::data::pokedex::sSearchMovementMap_ShiftHoennDex);
 static sSearchMovementMap_ShiftNatDex: Table<CArray<CArray<u8, 4>, 7>> =
-    Table((&raw const crate::data::pokedex::sSearchMovementMap_ShiftNatDex).cast());
+    Table::of(&crate::data::pokedex::sSearchMovementMap_ShiftNatDex);
 static sSearchOptions: Table<CArray<SearchOption, 6>> =
-    Table((&raw const crate::data::pokedex::sSearchOptions).cast());
+    Table::of(&crate::data::pokedex::sSearchOptions);
 static sSeenOwnTextSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::pokedex::sSeenOwnTextSpriteTemplate).cast());
+    Table::of(&crate::data::pokedex::sSeenOwnTextSpriteTemplate);
 static sSizeScreenSilhouette_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::pokedex::sSizeScreenSilhouette_Pal).cast());
-static sText_No000: Table<CArray<u8, 6>> =
-    Table((&raw const crate::data::pokedex::sText_No000).cast());
-static sText_TenDashes: Table<CArray<u8, 11>> =
-    Table((&raw const crate::data::pokedex::sText_TenDashes).cast());
-static sText_TenDashes2: Table<CArray<u8, 11>> =
-    Table((&raw const crate::data::pokedex::sText_TenDashes2).cast());
+    Table::of(&crate::data::pokedex::sSizeScreenSilhouette_Pal);
+static sText_No000: Table<CArray<u8, 6>> = Table::of(&crate::data::pokedex::sText_No000);
+static sText_TenDashes: Table<CArray<u8, 11>> = Table::of(&crate::data::pokedex::sText_TenDashes);
+static sText_TenDashes2: Table<CArray<u8, 11>> = Table::of(&crate::data::pokedex::sText_TenDashes2);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sPokedexView: crate::global::Slot<PokedexView> = crate::global::Slot::new();
@@ -1582,11 +1575,12 @@ fn CreatePokedexList(dexMode: u8, order: u8) {
                             [crate::gl!((sPokedexView.r()).pokemonListCount)]
                         .set_seen(TRUE as u16)
                     );
-                    unsafe {
-                        /* SAFETY: a pointer the game made itself, as in C. */
-                        (*sPokedexView.r().as_ptr()).pokedexList
-                            [crate::gl!((sPokedexView.r()).pokemonListCount)]
-                        .set_owned(GetSetPokedexFlag(vars[2], FLAG_GET_CAUGHT) as u16)
+                    {
+                        crate::gl!(
+                            (sPokedexView.r()).pokedexList
+                                [crate::gl!((sPokedexView.r()).pokemonListCount)]
+                            .set_owned(GetSetPokedexFlag(vars[2], FLAG_GET_CAUGHT) as u16)
+                        )
                     };
                     crate::gl!((sPokedexView.r()).pokemonListCount += 1);
                 }
@@ -3399,21 +3393,12 @@ pub(crate) fn Task_LoadSizeScreen(taskId: u8) {
                 crate::global::Loan::items(&mut string),
                 crate::global::Loan::to(crate::gl!(&(crate::save_blocks::save2()).playerName[0])),
             );
-            PrintInfoScreenText(
-                unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new(string.as_mut_ptr())
-                },
-                GetStringCenterAlignXOffset(
-                    FONT_NORMAL as i32,
-                    unsafe {
-                        /* SAFETY: a local, which `GetStringCenterAlignXOffset` doesn't keep. */
-                        crate::global::Link::new(string.as_mut_ptr())
-                    },
-                    DISPLAY_WIDTH as i32,
-                ) as u8,
-                121,
-            );
+            let x = GetStringCenterAlignXOffset(
+                FONT_NORMAL as i32,
+                crate::global::Loan::items(&mut string),
+                DISPLAY_WIDTH as i32,
+            ) as u8;
+            PrintInfoScreenText(crate::global::Loan::items(&mut string), x, 121);
             crate::gl!(gMain.state += 1);
         }
         4 => {
@@ -5108,26 +5093,26 @@ pub fn SetSearchRectHighlight(flags: u8, x: u8, y: u8, width: u8) {
     let mut temp: u16 = 0;
     let ptr: u32 = GetBgTilemapBuffer(3).addr() as u32;
     for i in 0..(width as u16) {
-        temp = unsafe {
-            /* SAFETY: a pointer the game made itself, as in C. */
-            *((ptr + (y as u32) * 64 + (x as u32 + i as u32) * 2) as usize as *mut u16)
-        };
+        temp = crate::global::Link::<u16>::mapped(
+            (ptr + (y as u32) * 64 + (x as u32 + i as u32) * 2) as usize,
+        )
+        .read();
         temp &= 0x0fff;
         temp |= (flags as u16) << 12;
-        unsafe {
-            /* SAFETY: a pointer the game made itself, as in C. */
-            *((ptr + (y as u32) * 64 + (x as u32 + i as u32) * 2) as usize as *mut u16) = temp
-        };
-        temp = unsafe {
-            /* SAFETY: a pointer the game made itself, as in C. */
-            *((ptr + (y as u32 + 1) * 64 + (x as u32 + i as u32) * 2) as usize as *mut u16)
-        };
+        crate::global::Link::<u16>::mapped(
+            (ptr + (y as u32) * 64 + (x as u32 + i as u32) * 2) as usize,
+        )
+        .write(temp);
+        temp = crate::global::Link::<u16>::mapped(
+            (ptr + (y as u32 + 1) * 64 + (x as u32 + i as u32) * 2) as usize,
+        )
+        .read();
         temp &= 0x0fff;
         temp |= (flags as u16) << 12;
-        unsafe {
-            /* SAFETY: a pointer the game made itself, as in C. */
-            *((ptr + (y as u32 + 1) * 64 + (x as u32 + i as u32) * 2) as usize as *mut u16) = temp
-        };
+        crate::global::Link::<u16>::mapped(
+            (ptr + (y as u32 + 1) * 64 + (x as u32 + i as u32) * 2) as usize,
+        )
+        .write(temp);
     }
 }
 fn DrawSearchMenuItemBgHighlight(searchBg: u8, unselected: u8, disabled: u8) {

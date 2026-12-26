@@ -167,7 +167,7 @@ fn LoadCompressedSpriteSheet(a0: &crate::global::Global<CompressedSpriteSheet>) 
 #[inline]
 fn StringCopy<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringCopy(a0 as _, a1.rom().cast()).cast()
 }
@@ -175,7 +175,7 @@ fn StringCopy<'a>(
 #[inline]
 fn StringExpandPlaceholders<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringExpandPlaceholders(a0 as _, a1.rom().cast()).cast()
 }
@@ -287,33 +287,31 @@ const HALL_OF_FAME_MAX_TEAMS: u16 = 50;
 const TAG_CONFETTI: u16 = 1001;
 
 static sAnims_Confetti: Table<CArray<crate::global::Rom<AnimCmd>, 17>> =
-    Table((&raw const crate::data::hall_of_fame::sAnims_Confetti).cast());
-static sDummyFameMon: Table<HallofFameMon> =
-    Table((&raw const crate::data::hall_of_fame::sDummyFameMon).cast());
+    Table::of(&crate::data::hall_of_fame::sAnims_Confetti);
+static sDummyFameMon: Table<HallofFameMon> = Table::of(&crate::data::hall_of_fame::sDummyFameMon);
 static sHallOfFame_Gfx: Table<CArray<u32, 115>> =
-    Table((&raw const crate::data::hall_of_fame::sHallOfFame_Gfx).cast());
+    Table::of(&crate::data::hall_of_fame::sHallOfFame_Gfx);
 static sHallOfFame_MonFullTeamPositions: Table<CArray<CArray<i16, 4>, 6>> =
-    Table((&raw const crate::data::hall_of_fame::sHallOfFame_MonFullTeamPositions).cast());
+    Table::of(&crate::data::hall_of_fame::sHallOfFame_MonFullTeamPositions);
 static sHallOfFame_MonHalfTeamPositions: Table<CArray<CArray<i16, 4>, 3>> =
-    Table((&raw const crate::data::hall_of_fame::sHallOfFame_MonHalfTeamPositions).cast());
+    Table::of(&crate::data::hall_of_fame::sHallOfFame_MonHalfTeamPositions);
 static sHallOfFame_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::hall_of_fame::sHallOfFame_Pal).cast());
+    Table::of(&crate::data::hall_of_fame::sHallOfFame_Pal);
 static sHof_BgTemplates: Table<CArray<BgTemplate, 3>> =
-    Table((&raw const crate::data::hall_of_fame::sHof_BgTemplates).cast());
+    Table::of(&crate::data::hall_of_fame::sHof_BgTemplates);
 static sHof_WindowTemplate: Table<WindowTemplate> =
-    Table((&raw const crate::data::hall_of_fame::sHof_WindowTemplate).cast());
+    Table::of(&crate::data::hall_of_fame::sHof_WindowTemplate);
 static sMonInfoTextColors: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::hall_of_fame::sMonInfoTextColors).cast());
-static sOamData_Confetti: Table<OamData> =
-    Table((&raw const crate::data::hall_of_fame::sOamData_Confetti).cast());
+    Table::of(&crate::data::hall_of_fame::sMonInfoTextColors);
+static sOamData_Confetti: Table<OamData> = Table::of(&crate::data::hall_of_fame::sOamData_Confetti);
 static sPlayerInfoTextColors: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::hall_of_fame::sPlayerInfoTextColors).cast());
+    Table::of(&crate::data::hall_of_fame::sPlayerInfoTextColors);
 static sSpritePalette_Confetti: Table<CArray<CompressedSpritePalette, 2>> =
-    Table((&raw const crate::data::hall_of_fame::sSpritePalette_Confetti).cast());
+    Table::of(&crate::data::hall_of_fame::sSpritePalette_Confetti);
 static sSpriteSheet_Confetti: Table<CArray<CompressedSpriteSheet, 2>> =
-    Table((&raw const crate::data::hall_of_fame::sSpriteSheet_Confetti).cast());
+    Table::of(&crate::data::hall_of_fame::sSpriteSheet_Confetti);
 static sSpriteTemplate_HofConfetti: Table<SpriteTemplate> =
-    Table((&raw const crate::data::hall_of_fame::sSpriteTemplate_HofConfetti).cast());
+    Table::of(&crate::data::hall_of_fame::sSpriteTemplate_HofConfetti);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sHofFadePalettes: crate::global::Global<u32> = crate::global::Global::new(0);
@@ -329,8 +327,8 @@ fn AllocZeroed(a0: u32) -> crate::global::Link<u8> {
 }
 /// `ConfettiUtil_SetCallback` with this module's view of its types.
 #[inline]
-fn ConfettiUtil_SetCallback(a0: u8, a1: Option<fn(crate::global::Ref<ConfettiUtil>)>) -> u8 {
-    unsafe { crate::confetti_util::ConfettiUtil_SetCallback(a0, core::mem::transmute(a1)) }
+fn ConfettiUtil_SetCallback(a0: u8, a1: Option<crate::confetti_util::ConfettiCallback>) -> u8 {
+    crate::confetti_util::ConfettiUtil_SetCallback(a0, a1)
 }
 /// `CpuSet` with this module's view of its types.
 #[inline]
@@ -1699,7 +1697,10 @@ pub(crate) fn Task_DoDomeConfetti(taskId: u8) {
                     id as u8,
                 ) as u32;
                 if id != 0xFF {
-                    ConfettiUtil_SetCallback(id as u8, Some(UpdateDomeConfetti));
+                    ConfettiUtil_SetCallback(
+                        id as u8,
+                        Some(|util| UpdateDomeConfetti(util.cast::<ConfettiUtil>().r())),
+                    );
                     if Random() as i32 % 4 == 0 {
                         ConfettiUtil_SetData(id as u8, 1, 1);
                     }

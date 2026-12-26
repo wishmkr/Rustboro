@@ -232,10 +232,7 @@ fn SiiRtcSetAlarm(rtc: &crate::global::Global<SiiRtcInfo>) -> u8 {
     alarmData[1] = crate::gl!(rtc.alarmMinute);
     crate::c::port(crate::global::Link::<u16>::bus(0x80000C4), SCK_HI);
     crate::c::port(crate::global::Link::<u16>::bus(0x80000C4), 5);
-    unsafe {
-        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-        volatile_write(&raw mut GPIOPortDirection, DIR_ALL_OUT)
-    };
+    crate::c::port(crate::global::Link::<u16>::bus(0x80000C6), DIR_ALL_OUT);
     WriteCommand(104);
     for i in 0..2u8 {
         WriteData(alarmData[i]);
@@ -301,10 +298,8 @@ fn ReadData() -> u8 {
         crate::c::port(crate::global::Link::<u16>::bus(0x80000C4), CS_HI);
         crate::c::port(crate::global::Link::<u16>::bus(0x80000C4), CS_HI);
         crate::c::port(crate::global::Link::<u16>::bus(0x80000C4), 5);
-        temp = ((unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            (0x80000C4_usize as *mut u16).read_volatile()
-        } as i32
+        temp = ((crate::global::Link::<u16>::mapped(0x80000C4_usize as usize).read_volatile()
+            as i32
             & SIO_HI)
             >> 1) as u8;
         value = value >> 1 | temp << 7;

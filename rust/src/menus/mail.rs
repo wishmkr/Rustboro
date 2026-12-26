@@ -228,20 +228,17 @@ const ICON_TYPE_BEAD: u8 = 1;
 const ICON_TYPE_DREAM: u8 = 2;
 const ICON_TYPE_NONE: u8 = 0;
 
-static sBgColors: Table<CArray<CArray<u16, 2>, 2>> =
-    Table((&raw const crate::data::mail::sBgColors).cast());
-static sBgTemplates: Table<CArray<BgTemplate, 3>> =
-    Table((&raw const crate::data::mail::sBgTemplates).cast());
+static sBgColors: Table<CArray<CArray<u16, 2>, 2>> = Table::of(&crate::data::mail::sBgColors);
+static sBgTemplates: Table<CArray<BgTemplate, 3>> = Table::of(&crate::data::mail::sBgTemplates);
 static sMailGraphics: Table<CArray<MailGraphics, 12>> =
-    Table((&raw const crate::data::mail::sMailGraphics).cast());
+    Table::of(&crate::data::mail::sMailGraphics);
 static sMailLayouts_Tall: Table<CArray<MailLayout, 12>> =
-    Table((&raw const crate::data::mail::sMailLayouts_Tall).cast());
+    Table::of(&crate::data::mail::sMailLayouts_Tall);
 static sMailLayouts_Wide: Table<CArray<MailLayout, 12>> =
-    Table((&raw const crate::data::mail::sMailLayouts_Wide).cast());
-static sTextColors: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::mail::sTextColors).cast());
+    Table::of(&crate::data::mail::sMailLayouts_Wide);
+static sTextColors: Table<CArray<u8, 3>> = Table::of(&crate::data::mail::sTextColors);
 static sWindowTemplates: Table<CArray<WindowTemplate, 2>> =
-    Table((&raw const crate::data::mail::sWindowTemplates).cast());
+    Table::of(&crate::data::mail::sWindowTemplates);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sMailRead: crate::global::Slot<MailRead> = crate::global::Slot::new();

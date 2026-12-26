@@ -102,36 +102,18 @@ static GF_ROM_HEADER: GfRomHeader = GfRomHeader {
     version: 3,  // GAME_VERSION (VERSION_EMERALD)
     language: 2, // GAME_LANGUAGE (LANGUAGE_ENGLISH)
     game_name: game_name(),
-    mon_front_pics: RomPtr(
-        &raw const (*crate::c::view::<u8, _>(&crate::data::data_tables::gMonFrontPicTable)),
-    ),
-    mon_back_pics: RomPtr(
-        &raw const (*crate::c::view::<u8, _>(&crate::data::data_tables::gMonBackPicTable)),
-    ),
-    mon_normal_palettes: RomPtr(
-        &raw const (*crate::c::view::<u8, _>(&crate::data::data_tables::gMonPaletteTable)),
-    ),
-    mon_shiny_palettes: RomPtr(
-        &raw const (*crate::c::view::<u8, _>(&crate::data::data_tables::gMonShinyPaletteTable)),
-    ),
-    mon_icons: RomPtr(
-        &raw const (*crate::c::view::<u8, _>(&crate::data::pokemon_icon::gMonIconTable)),
-    ),
+    mon_front_pics: RomPtr((&raw const crate::data::data_tables::gMonFrontPicTable).cast()),
+    mon_back_pics: RomPtr((&raw const crate::data::data_tables::gMonBackPicTable).cast()),
+    mon_normal_palettes: RomPtr((&raw const crate::data::data_tables::gMonPaletteTable).cast()),
+    mon_shiny_palettes: RomPtr((&raw const crate::data::data_tables::gMonShinyPaletteTable).cast()),
+    mon_icons: RomPtr((&raw const crate::data::pokemon_icon::gMonIconTable).cast()),
     mon_icon_palette_ids: RomPtr(
-        &raw const (*crate::c::view::<u8, _>(&crate::data::pokemon_icon::gMonIconPaletteIndices)),
+        (&raw const crate::data::pokemon_icon::gMonIconPaletteIndices).cast(),
     ),
-    mon_icon_palettes: RomPtr(
-        &raw const (*crate::c::view::<u8, _>(&crate::data::pokemon_icon::gMonIconPaletteTable)),
-    ),
-    mon_species_names: RomPtr(
-        &raw const (*crate::c::view::<u8, _>(&crate::data::data_tables::gSpeciesNames)),
-    ),
-    move_names: RomPtr(
-        &raw const (*crate::c::view::<u8, _>(&crate::data::data_tables::gMoveNames)),
-    ),
-    decorations: RomPtr(
-        &raw const (*crate::c::view::<u8, _>(&crate::data::decoration::gDecorations)),
-    ),
+    mon_icon_palettes: RomPtr((&raw const crate::data::pokemon_icon::gMonIconPaletteTable).cast()),
+    mon_species_names: RomPtr((&raw const crate::data::data_tables::gSpeciesNames).cast()),
+    move_names: RomPtr((&raw const crate::data::data_tables::gMoveNames).cast()),
+    decorations: RomPtr((&raw const crate::data::decoration::gDecorations).cast()),
     flags_offset: 0x1270,
     vars_offset: 0x139c,
     pokedex_offset: 0x18,
@@ -160,25 +142,15 @@ static GF_ROM_HEADER: GfRomHeader = GfRomHeader {
     external_event_flags_offset: 0x31c7,
     external_event_data_offset: 0x31b3,
     unk18: 0,
-    species_info: RomPtr(
-        &raw const (*crate::c::view::<u8, _>(&crate::data::pokemon::gSpeciesInfo)),
-    ),
-    ability_names: RomPtr(
-        &raw const (*crate::c::view::<u8, _>(&crate::data::battle_main::gAbilityNames)),
-    ),
+    species_info: RomPtr((&raw const crate::data::pokemon::gSpeciesInfo).cast()),
+    ability_names: RomPtr((&raw const crate::data::battle_main::gAbilityNames).cast()),
     ability_descriptions: RomPtr(
-        &raw const (*crate::c::view::<u8, _>(
-            &crate::data::battle_main::gAbilityDescriptionPointers,
-        )),
+        (&raw const crate::data::battle_main::gAbilityDescriptionPointers).cast(),
     ),
-    items: RomPtr(&raw const (*crate::c::view::<u8, _>(&crate::data::item::gItems))),
-    moves: RomPtr(&raw const (*crate::c::view::<u8, _>(&crate::data::pokemon::gBattleMoves))),
-    ball_gfx: RomPtr(
-        &raw const (*crate::c::view::<u8, _>(&crate::data::pokeball::gBallSpriteSheets)),
-    ),
-    ball_palettes: RomPtr(
-        &raw const (*crate::c::view::<u8, _>(&crate::data::pokeball::gBallSpritePalettes)),
-    ),
+    items: RomPtr((&raw const crate::data::item::gItems).cast()),
+    moves: RomPtr((&raw const crate::data::pokemon::gBattleMoves).cast()),
+    ball_gfx: RomPtr((&raw const crate::data::pokeball::gBallSpriteSheets).cast()),
+    ball_palettes: RomPtr((&raw const crate::data::pokeball::gBallSpritePalettes).cast()),
     gcn_link_flags_offset: 0xa8,
     game_clear_flag: 0x864, // FLAG_SYS_GAME_CLEAR
     ribbon_flag: 0x89b,     // FLAG_SYS_RIBBON_GET

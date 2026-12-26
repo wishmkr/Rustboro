@@ -96,7 +96,11 @@ fn LoadSpriteSheet(a0: crate::global::Loan<'_, SpriteSheet>) -> u16 {
 }
 /// `RenderTextHandleBold` with this module's view of its types.
 #[inline]
-fn RenderTextHandleBold(a0: crate::global::Link<u8>, a1: u8, a2: crate::global::Link<u8>) -> u8 {
+fn RenderTextHandleBold(
+    a0: crate::global::Loan<'_, u8>,
+    a1: u8,
+    a2: crate::global::Loan<'_, u8>,
+) -> u8 {
     crate::text::RenderTextHandleBold(a0.cast(), a1, a2.rom().cast())
 }
 /// `SetSubspriteTables` with this module's view of its types.
@@ -110,7 +114,7 @@ fn SetSubspriteTables(a0: crate::global::Ref<Sprite>, a1: crate::global::Link<Su
 #[inline]
 fn StringAppend<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringAppend(a0 as _, a1.rom().cast()).cast()
 }
@@ -123,7 +127,7 @@ fn StringCompare(a0: crate::global::Loan<'_, u8>, a1: crate::global::Loan<'_, u8
 #[inline]
 fn StringCopy<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringCopy(a0 as _, a1.rom().cast()).cast()
 }
@@ -222,40 +226,39 @@ const PAL_STATUS_PSN: u8 = 0;
 const PAL_STATUS_SLP: u8 = 2;
 
 static sEmptyWhiteText_GrayHighlight: Table<CArray<u8, 20>> =
-    Table((&raw const crate::data::battle_interface::sEmptyWhiteText_GrayHighlight).cast());
+    Table::of(&crate::data::battle_interface::sEmptyWhiteText_GrayHighlight);
 static sEmptyWhiteText_TransparentHighlight: Table<CArray<u8, 20>> =
-    Table((&raw const crate::data::battle_interface::sEmptyWhiteText_TransparentHighlight).cast());
+    Table::of(&crate::data::battle_interface::sEmptyWhiteText_TransparentHighlight);
 static sHealthBar_SubspriteTables: Table<CArray<SubspriteTable, 2>> =
-    Table((&raw const crate::data::battle_interface::sHealthBar_SubspriteTables).cast());
+    Table::of(&crate::data::battle_interface::sHealthBar_SubspriteTables);
 static sHealthbarSpriteTemplates: Table<CArray<SpriteTemplate, 4>> =
-    Table((&raw const crate::data::battle_interface::sHealthbarSpriteTemplates).cast());
+    Table::of(&crate::data::battle_interface::sHealthbarSpriteTemplates);
 static sHealthboxOpponentSpriteTemplates: Table<CArray<SpriteTemplate, 2>> =
-    Table((&raw const crate::data::battle_interface::sHealthboxOpponentSpriteTemplates).cast());
+    Table::of(&crate::data::battle_interface::sHealthboxOpponentSpriteTemplates);
 static sHealthboxPlayerSpriteTemplates: Table<CArray<SpriteTemplate, 2>> =
-    Table((&raw const crate::data::battle_interface::sHealthboxPlayerSpriteTemplates).cast());
+    Table::of(&crate::data::battle_interface::sHealthboxPlayerSpriteTemplates);
 static sHealthboxSafariSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::battle_interface::sHealthboxSafariSpriteTemplate).cast());
+    Table::of(&crate::data::battle_interface::sHealthboxSafariSpriteTemplate);
 static sHealthboxWindowTemplate: Table<WindowTemplate> =
-    Table((&raw const crate::data::battle_interface::sHealthboxWindowTemplate).cast());
+    Table::of(&crate::data::battle_interface::sHealthboxWindowTemplate);
 static sStatusIconColors: Table<CArray<u16, 5>> =
-    Table((&raw const crate::data::battle_interface::sStatusIconColors).cast());
+    Table::of(&crate::data::battle_interface::sStatusIconColors);
 static sStatusSummaryBallsSpritePal: Table<SpritePalette> =
-    Table((&raw const crate::data::battle_interface::sStatusSummaryBallsSpritePal).cast());
+    Table::of(&crate::data::battle_interface::sStatusSummaryBallsSpritePal);
 static sStatusSummaryBallsSpriteSheet: Table<SpriteSheet> =
-    Table((&raw const crate::data::battle_interface::sStatusSummaryBallsSpriteSheet).cast());
+    Table::of(&crate::data::battle_interface::sStatusSummaryBallsSpriteSheet);
 static sStatusSummaryBallsSpriteTemplates: Table<CArray<SpriteTemplate, 2>> =
-    Table((&raw const crate::data::battle_interface::sStatusSummaryBallsSpriteTemplates).cast());
+    Table::of(&crate::data::battle_interface::sStatusSummaryBallsSpriteTemplates);
 static sStatusSummaryBarSpritePal: Table<SpritePalette> =
-    Table((&raw const crate::data::battle_interface::sStatusSummaryBarSpritePal).cast());
+    Table::of(&crate::data::battle_interface::sStatusSummaryBarSpritePal);
 static sStatusSummaryBarSpriteSheet: Table<CompressedSpriteSheet> =
-    Table((&raw const crate::data::battle_interface::sStatusSummaryBarSpriteSheet).cast());
+    Table::of(&crate::data::battle_interface::sStatusSummaryBarSpriteSheet);
 static sStatusSummaryBarSpriteTemplates: Table<CArray<SpriteTemplate, 2>> =
-    Table((&raw const crate::data::battle_interface::sStatusSummaryBarSpriteTemplates).cast());
-static sStatusSummaryBar_SubspriteTable_Enter: Table<CArray<SubspriteTable, 1>> = Table(
-    (&raw const crate::data::battle_interface::sStatusSummaryBar_SubspriteTable_Enter).cast(),
-);
+    Table::of(&crate::data::battle_interface::sStatusSummaryBarSpriteTemplates);
+static sStatusSummaryBar_SubspriteTable_Enter: Table<CArray<SubspriteTable, 1>> =
+    Table::of(&crate::data::battle_interface::sStatusSummaryBar_SubspriteTable_Enter);
 static sStatusSummaryBar_SubspriteTable_Exit: Table<CArray<SubspriteTable, 1>> =
-    Table((&raw const crate::data::battle_interface::sStatusSummaryBar_SubspriteTable_Exit).cast());
+    Table::of(&crate::data::battle_interface::sStatusSummaryBar_SubspriteTable_Exit);
 
 /// `CpuSet` with this module's view of its types.
 #[inline]
@@ -808,10 +811,7 @@ pub fn UpdateHpTextInHealthbox(healthboxSpriteId: u8, value: i16, maxOrCurrent: 
             RenderTextHandleBold(
                 crate::gl!((gMonSpritesGfxPtr.r()).barFontGfx),
                 FONT_BOLD,
-                unsafe {
-                    /* SAFETY: a local, which `RenderTextHandleBold` doesn't keep. */
-                    crate::global::Link::new(text.as_mut_ptr())
-                },
+                crate::global::Loan::items(&mut text),
             );
             for i in 0..3u8 {
                 CpuSet(
@@ -962,10 +962,7 @@ fn UpdateHpTextInHealthboxInDoubles(healthboxSpriteId: u8, value: i16, maxOrCurr
             RenderTextHandleBold(
                 crate::gl!((gMonSpritesGfxPtr.r()).barFontGfx),
                 FONT_BOLD,
-                unsafe {
-                    /* SAFETY: a local, which `RenderTextHandleBold` doesn't keep. */
-                    crate::global::Link::new(text.as_mut_ptr())
-                },
+                crate::global::Loan::items(&mut text),
             );
             let mut i: u8 = var;
             while (i as i32) < var as i32 + 3 {
@@ -1076,10 +1073,7 @@ fn PrintSafariMonInfo(healthboxSpriteId: u8, mon: crate::global::Ref<Pokemon>) {
         crate::global::Loan::items(&mut text).at(6),
         crate::pokemon_summary_screen::gNatureNamePointers[nature],
     );
-    RenderTextHandleBold(barFontGfx, FONT_BOLD, unsafe {
-        /* SAFETY: a local, which `RenderTextHandleBold` doesn't keep. */
-        crate::global::Link::new(text.as_mut_ptr())
-    });
+    RenderTextHandleBold(barFontGfx, FONT_BOLD, crate::global::Loan::items(&mut text));
     let mut j: i32 = 6;
     let mut i: u8 = 0;
     while i < var {
@@ -1134,19 +1128,13 @@ fn PrintSafariMonInfo(healthboxSpriteId: u8, mon: crate::global::Ref<Pokemon>) {
         crate::gl!(gSprites[healthboxSpriteId].data[gl_i6])
     }) as u8;
     ConvertIntToDecimalStringN(
-        unsafe {
-            /* SAFETY: a local, which `ConvertIntToDecimalStringN` doesn't keep. */
-            crate::global::Link::new(&raw mut text[6])
-        },
+        crate::global::Loan::items(&mut text).add(6 as usize),
         crate::gl!((gBattleStruct.r()).safariCatchFactor) as i32,
         STR_CONV_MODE_RIGHT_ALIGN,
         2,
     );
     ConvertIntToDecimalStringN(
-        unsafe {
-            /* SAFETY: a local, which `ConvertIntToDecimalStringN` doesn't keep. */
-            crate::global::Link::new(&raw mut text[9])
-        },
+        crate::global::Loan::items(&mut text).add(9 as usize),
         crate::gl!((gBattleStruct.r()).safariEscapeFactor) as i32,
         STR_CONV_MODE_RIGHT_ALIGN,
         2,
@@ -1156,10 +1144,7 @@ fn PrintSafariMonInfo(healthboxSpriteId: u8, mon: crate::global::Ref<Pokemon>) {
     RenderTextHandleBold(
         crate::gl!((gMonSpritesGfxPtr.r()).barFontGfx),
         FONT_BOLD,
-        unsafe {
-            /* SAFETY: a local, which `RenderTextHandleBold` doesn't keep. */
-            crate::global::Link::new(text.as_mut_ptr())
-        },
+        crate::global::Loan::items(&mut text),
     );
     j = healthBarSpriteId as i32;
     for j in 0..5i32 {
@@ -1932,20 +1917,14 @@ fn UpdateNickInHealthbox(healthboxSpriteId: u8, mon: crate::global::Ref<Pokemon>
     StringGet_Nickname(crate::global::Loan::items(&mut nickname));
     let mut ptr: crate::global::Loan<'_, u8> = (StringAppend(
         crate::global::Loan::to(crate::gl!(&gDisplayedStringBattle[0])),
-        unsafe {
-            /* SAFETY: a local, which `StringAppend` doesn't keep. */
-            crate::global::Link::new(nickname.as_mut_ptr())
-        },
+        crate::global::Loan::items(&mut nickname),
     ))
     .cast();
     let mut gender: u8 = GetMonGender(mon);
     let species: u16 = GetMonData2(mon, MON_DATA_SPECIES) as u16;
     if (species == SPECIES_NIDORAN_F || species == SPECIES_NIDORAN_M)
         && StringCompare(
-            unsafe {
-                /* SAFETY: a local, which `StringCompare` doesn't keep. */
-                crate::global::Link::new(nickname.as_mut_ptr())
-            },
+            crate::global::Loan::items(&mut nickname),
             crate::global::Link::first(
                 &(*crate::c::view::<CArray<CArray<u8, 11>, 0>, _>(
                     &crate::data::data_tables::gSpeciesNames,
@@ -2357,19 +2336,14 @@ fn UpdateLeftNoOfBallsTextOnHealthbox(healthboxSpriteId: u8) {
         STR_CONV_MODE_LEFT_ALIGN,
         2,
     );
+    let x = GetStringRightAlignXOffset(
+        FONT_SMALL as i32,
+        crate::global::Loan::items(&mut text),
+        0x2F,
+    ) as u32;
     let windowTileData: crate::global::Loan<'_, u8> = AddTextPrinterAndCreateWindowOnHealthbox(
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(text.as_mut_ptr())
-        },
-        GetStringRightAlignXOffset(
-            FONT_SMALL as i32,
-            unsafe {
-                /* SAFETY: a local, which `GetStringRightAlignXOffset` doesn't keep. */
-                crate::global::Link::new(text.as_mut_ptr())
-            },
-            0x2F,
-        ) as u32,
+        crate::global::Loan::items(&mut text),
+        x,
         3,
         2,
         crate::global::Loan::of(&mut windowId),
@@ -3040,12 +3014,7 @@ fn AddTextPrinterAndCreateWindowOnHealthbox(
         str,
     );
     *windowId = winId as u32;
-    unsafe {
-        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-        crate::global::Link::new(
-            GetWindowAttribute(winId as u8, WINDOW_TILE_DATA) as usize as *mut u8
-        )
-    }
+    crate::global::Link::<u8>::mapped((GetWindowAttribute(winId as u8, WINDOW_TILE_DATA)) as usize)
 }
 fn RemoveWindowOnHealthbox(windowId: u32) {
     RemoveWindow(windowId as u8);

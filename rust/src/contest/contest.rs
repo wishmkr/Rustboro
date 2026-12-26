@@ -247,7 +247,7 @@ fn SetTaskFuncWithFollowupFunc(a0: u8, a1: Option<fn(u8)>, a2: Option<fn(u8)>) {
 #[inline]
 fn StringAppend<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringAppend(a0 as _, a1.rom().cast()).cast()
 }
@@ -255,7 +255,7 @@ fn StringAppend<'a>(
 #[inline]
 fn StringCopy<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringCopy(a0 as _, a1.rom().cast()).cast()
 }
@@ -263,7 +263,7 @@ fn StringCopy<'a>(
 #[inline]
 fn StringExpandPlaceholders<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringExpandPlaceholders(a0 as _, a1.rom().cast()).cast()
 }
@@ -386,67 +386,66 @@ const WIN_MOVE_DESCRIPTION: u8 = 10;
 const WIN_SLASH: u32 = 9;
 
 pub(crate) static gContestEffectDescriptionPointers: Table<CArray<crate::global::Link<u8>, 48>> =
-    Table((&raw const crate::data::contest::gContestEffectDescriptionPointers).cast());
+    Table::of(&crate::data::contest::gContestEffectDescriptionPointers);
 static gContestOpponents: Table<CArray<ContestPokemon, 96>> =
-    Table((&raw const crate::data::contest::gContestOpponents).cast());
+    Table::of(&crate::data::contest::gContestOpponents);
 static gDefaultContestWinners: Table<CArray<ContestWinner, 8>> =
-    Table((&raw const crate::data::contest::gDefaultContestWinners).cast());
+    Table::of(&crate::data::contest::gDefaultContestWinners);
 static gPostgameContestOpponentFilter: Table<CArray<u8, 96>> =
-    Table((&raw const crate::data::contest::gPostgameContestOpponentFilter).cast());
+    Table::of(&crate::data::contest::gPostgameContestOpponentFilter);
 static sAppealResultTexts: Table<CArray<crate::global::Link<u8>, 62>> =
-    Table((&raw const crate::data::contest::sAppealResultTexts).cast());
+    Table::of(&crate::data::contest::sAppealResultTexts);
 static sContestBgTemplates: Table<CArray<BgTemplate, 4>> =
-    Table((&raw const crate::data::contest::sContestBgTemplates).cast());
+    Table::of(&crate::data::contest::sContestBgTemplates);
 static sContestConditions: Table<CArray<crate::global::Link<u8>, 5>> =
-    Table((&raw const crate::data::contest::sContestConditions).cast());
+    Table::of(&crate::data::contest::sContestConditions);
 static sContestExcitementTable: Table<CArray<CArray<i8, 5>, 5>> =
-    Table((&raw const crate::data::contest::sContestExcitementTable).cast());
+    Table::of(&crate::data::contest::sContestExcitementTable);
 static sContestWindowTemplates: Table<CArray<WindowTemplate, 12>> =
-    Table((&raw const crate::data::contest::sContestWindowTemplates).cast());
+    Table::of(&crate::data::contest::sContestWindowTemplates);
 static sInvalidContestMoveNames: Table<CArray<crate::global::Link<u8>, 6>> =
-    Table((&raw const crate::data::contest::sInvalidContestMoveNames).cast());
+    Table::of(&crate::data::contest::sInvalidContestMoveNames);
 static sNextTurnSpriteYPositions: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::contest::sNextTurnSpriteYPositions).cast());
+    Table::of(&crate::data::contest::sNextTurnSpriteYPositions);
 static sRoundResultTexts: Table<CArray<crate::global::Link<u8>, 32>> =
-    Table((&raw const crate::data::contest::sRoundResultTexts).cast());
+    Table::of(&crate::data::contest::sRoundResultTexts);
 static sSliderHeartYPositions: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::contest::sSliderHeartYPositions).cast());
+    Table::of(&crate::data::contest::sSliderHeartYPositions);
 static sSpritePalette_ApplauseMeter: Table<SpritePalette> =
-    Table((&raw const crate::data::contest::sSpritePalette_ApplauseMeter).cast());
+    Table::of(&crate::data::contest::sSpritePalette_ApplauseMeter);
 static sSpritePalette_JudgeSymbols: Table<CompressedSpritePalette> =
-    Table((&raw const crate::data::contest::sSpritePalette_JudgeSymbols).cast());
+    Table::of(&crate::data::contest::sSpritePalette_JudgeSymbols);
 static sSpritePalette_NextTurn: Table<SpritePalette> =
-    Table((&raw const crate::data::contest::sSpritePalette_NextTurn).cast());
+    Table::of(&crate::data::contest::sSpritePalette_NextTurn);
 static sSpritePalettes_ContestantsTurnBlinkEffect: Table<CArray<SpritePalette, 4>> =
-    Table((&raw const crate::data::contest::sSpritePalettes_ContestantsTurnBlinkEffect).cast());
+    Table::of(&crate::data::contest::sSpritePalettes_ContestantsTurnBlinkEffect);
 static sSpriteSheet_ApplauseMeter: Table<CompressedSpriteSheet> =
-    Table((&raw const crate::data::contest::sSpriteSheet_ApplauseMeter).cast());
+    Table::of(&crate::data::contest::sSpriteSheet_ApplauseMeter);
 static sSpriteSheet_Judge: Table<CompressedSpriteSheet> =
-    Table((&raw const crate::data::contest::sSpriteSheet_Judge).cast());
+    Table::of(&crate::data::contest::sSpriteSheet_Judge);
 static sSpriteSheet_JudgeSymbols: Table<CompressedSpriteSheet> =
-    Table((&raw const crate::data::contest::sSpriteSheet_JudgeSymbols).cast());
+    Table::of(&crate::data::contest::sSpriteSheet_JudgeSymbols);
 static sSpriteSheet_NextTurn: Table<CArray<CompressedSpriteSheet, 4>> =
-    Table((&raw const crate::data::contest::sSpriteSheet_NextTurn).cast());
+    Table::of(&crate::data::contest::sSpriteSheet_NextTurn);
 static sSpriteSheet_SliderHeart: Table<SpriteSheet> =
-    Table((&raw const crate::data::contest::sSpriteSheet_SliderHeart).cast());
+    Table::of(&crate::data::contest::sSpriteSheet_SliderHeart);
 static sSpriteSheets_ContestantsTurnBlinkEffect: Table<CArray<CompressedSpriteSheet, 4>> =
-    Table((&raw const crate::data::contest::sSpriteSheets_ContestantsTurnBlinkEffect).cast());
+    Table::of(&crate::data::contest::sSpriteSheets_ContestantsTurnBlinkEffect);
 static sSpriteTemplate_ApplauseMeter: Table<SpriteTemplate> =
-    Table((&raw const crate::data::contest::sSpriteTemplate_ApplauseMeter).cast());
+    Table::of(&crate::data::contest::sSpriteTemplate_ApplauseMeter);
 static sSpriteTemplate_Judge: Table<SpriteTemplate> =
-    Table((&raw const crate::data::contest::sSpriteTemplate_Judge).cast());
+    Table::of(&crate::data::contest::sSpriteTemplate_Judge);
 static sSpriteTemplate_JudgeSpeechBubble: Table<SpriteTemplate> =
-    Table((&raw const crate::data::contest::sSpriteTemplate_JudgeSpeechBubble).cast());
+    Table::of(&crate::data::contest::sSpriteTemplate_JudgeSpeechBubble);
 static sSpriteTemplate_SliderHeart: Table<SpriteTemplate> =
-    Table((&raw const crate::data::contest::sSpriteTemplate_SliderHeart).cast());
+    Table::of(&crate::data::contest::sSpriteTemplate_SliderHeart);
 static sSpriteTemplates_ContestantsTurnBlinkEffect: Table<CArray<SpriteTemplate, 4>> =
-    Table((&raw const crate::data::contest::sSpriteTemplates_ContestantsTurnBlinkEffect).cast());
+    Table::of(&crate::data::contest::sSpriteTemplates_ContestantsTurnBlinkEffect);
 static sSpriteTemplates_NextTurn: Table<CArray<SpriteTemplate, 4>> =
-    Table((&raw const crate::data::contest::sSpriteTemplates_NextTurn).cast());
+    Table::of(&crate::data::contest::sSpriteTemplates_NextTurn);
 static sSubspriteTable_NextTurn: Table<CArray<SubspriteTable, 1>> =
-    Table((&raw const crate::data::contest::sSubspriteTable_NextTurn).cast());
-static sText_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::contest::sText_Pal).cast());
+    Table::of(&crate::data::contest::sSubspriteTable_NextTurn);
+static sText_Pal: Table<CArray<u16, 16>> = Table::of(&crate::data::contest::sText_Pal);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub static gContestMons: crate::global::Global<CArray<ContestPokemon, 4>> =
@@ -573,18 +572,10 @@ pub fn LoadContestBgAfterMoveAnim() {
         let contestantWindowId: u32 = 5 + i as u32;
         LoadPalette(
             {
-                unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new(
-                        ((*(crate::global::Loan::to(crate::gl!(&@at crate::malloc::gHeap;))
-                            .cast::<u8>()
-                            .ptr()
-                            .at(106500) as *mut ContestTempSave))
-                            .cachedWindowPalettes[contestantWindowId]
-                            .as_mut_ptr() as *mut c_void)
-                            .cast(),
-                    )
-                }
+                crate::global::Loan::to(crate::gl!(
+                    &(temp_save().r()).cachedWindowPalettes[contestantWindowId]
+                ))
+                .cast()
             },
             (5 + crate::gl!(gContestantTurnOrder[i]) as u16) * 16,
             32,
@@ -888,9 +879,10 @@ pub(crate) fn Task_ReadyStartLinkContest(taskId: u8) {
             crate::gl!((crate::gl!((gContestResources.r()).contest).r()).mainTaskId),
             Some(Task_WaitToRaiseCurtainAtStart),
         );
-        unsafe {
-            /* SAFETY: a pointer the game made itself, as in C. */
-            (*crate::random::gRngValue.as_ptr().cast::<u32>()) = gContestRngValue.get()
+        {
+            crate::global::Loan::to(&crate::random::gRngValue)
+                .cast::<u32>()
+                .write(gContestRngValue.get())
         };
     }
 }
@@ -1014,21 +1006,8 @@ fn SetupContestGraphics(mut stateVar: crate::global::Loan<'_, u8>) -> u8 {
             {
                 let mut _src: crate::global::Loan<'_, u8> =
                     crate::gl!((gContestResources.r()).contestBgTilemaps[2]).cast();
-                let mut _dest: crate::global::Loan<'_, u8> = {
-                    unsafe {
-                        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                        crate::global::Link::new(
-                            ((*(crate::global::Loan::to(crate::gl!(&@at crate::malloc::gHeap;))
-                                .cast::<u8>()
-                                .ptr()
-                                .at(106500)
-                                as *mut ContestTempSave))
-                                .savedJunk
-                                .as_mut_ptr() as *mut c_void)
-                                .cast(),
-                        )
-                    }
-                };
+                let mut _dest: crate::global::Loan<'_, u8> =
+                    { crate::global::Loan::to(crate::gl!(&(temp_save().r()).savedJunk)).cast() };
                 let mut _size: u32 = 2048;
                 {
                     {
@@ -1078,19 +1057,8 @@ fn SetupContestGraphics(mut stateVar: crate::global::Loan<'_, u8>) -> u8 {
                 let mut _src: crate::global::Loan<'_, u8> =
                     crate::global::Loan::to(crate::gl!(&gPlttBufferUnfaded[0])).cast();
                 let mut _dest: crate::global::Loan<'_, u8> = {
-                    unsafe {
-                        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                        crate::global::Link::new(
-                            ((*(crate::global::Loan::to(crate::gl!(&@at crate::malloc::gHeap;))
-                                .cast::<u8>()
-                                .ptr()
-                                .at(106500)
-                                as *mut ContestTempSave))
-                                .cachedWindowPalettes
-                                .as_mut_ptr() as *mut c_void)
-                                .cast(),
-                        )
-                    }
+                    crate::global::Loan::to(crate::gl!(&(temp_save().r()).cachedWindowPalettes))
+                        .cast()
                 };
                 let mut _size: u32 = 512;
                 {
@@ -1253,18 +1221,8 @@ pub(crate) fn Task_DisplayAppealNumberText(taskId: u8) {
             let mut _src: crate::global::Loan<'_, u8> =
                 crate::global::Loan::to(crate::gl!(&gPlttBufferUnfaded[0])).cast();
             let mut _dest: crate::global::Loan<'_, u8> = {
-                unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new(
-                        ((*crate::global::Loan::to(crate::gl!(&@at crate::malloc::gHeap;))
-                            .cast::<u8>()
-                            .at(106500)
-                            .cast::<ContestTempSave>())
-                        .cachedPlttBufferUnfaded
-                        .as_mut_ptr() as *mut c_void)
-                            .cast(),
-                    )
-                }
+                crate::global::Loan::to(crate::gl!(&(temp_save().r()).cachedPlttBufferUnfaded))
+                    .cast()
             };
             let mut _size: u32 = PLTT_SIZE;
             {
@@ -1573,18 +1531,7 @@ pub(crate) fn Task_HideMoveSelectScreen(taskId: u8) {
         let mut _src: crate::global::Loan<'_, u8> =
             crate::global::Loan::to(crate::gl!(&gPlttBufferFaded[0])).cast();
         let mut _dest: crate::global::Loan<'_, u8> = {
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(
-                    ((*(crate::global::Loan::to(crate::gl!(&@at crate::malloc::gHeap;))
-                        .cast::<u8>()
-                        .ptr()
-                        .at(106500) as *mut ContestTempSave))
-                        .cachedPlttBufferFaded
-                        .as_mut_ptr() as *mut c_void)
-                        .cast(),
-                )
-            }
+            crate::global::Loan::to(crate::gl!(&(temp_save().r()).cachedPlttBufferFaded)).cast()
         };
         let mut _size: u32 = PLTT_SIZE;
         {
@@ -1601,20 +1548,7 @@ pub(crate) fn Task_HideMoveSelectScreen(taskId: u8) {
         }
     }
     LoadPalette(
-        {
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(
-                    ((*(crate::global::Loan::to(crate::gl!(&@at crate::malloc::gHeap;))
-                        .cast::<u8>()
-                        .ptr()
-                        .at(106500) as *mut ContestTempSave))
-                        .cachedPlttBufferUnfaded
-                        .as_mut_ptr() as *mut c_void)
-                        .cast(),
-                )
-            }
-        },
+        crate::global::Loan::to(crate::gl!(&(temp_save().r()).cachedPlttBufferUnfaded)).cast(),
         0,
         PLTT_SIZE as u16,
     );
@@ -3017,18 +2951,7 @@ pub(crate) fn Task_WaitForHeartSliders(taskId: u8) {
 pub(crate) fn Task_RestorePlttBufferUnfaded(taskId: u8) {
     {
         let mut _src: crate::global::Loan<'_, u8> = {
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(
-                    ((*(crate::global::Loan::to(crate::gl!(&@at crate::malloc::gHeap;))
-                        .cast::<u8>()
-                        .ptr()
-                        .at(106500) as *mut ContestTempSave))
-                        .cachedPlttBufferUnfaded
-                        .as_mut_ptr() as *mut c_void)
-                        .cast(),
-                )
-            }
+            crate::global::Loan::to(crate::gl!(&(temp_save().r()).cachedPlttBufferUnfaded)).cast()
         };
         let mut _dest: crate::global::Loan<'_, u8> =
             crate::global::Loan::to(crate::gl!(&gPlttBufferUnfaded[0])).cast();
@@ -4427,19 +4350,22 @@ fn SetContestantStatusesForNextRound() {
             (crate::gl!((gContestResources.r()).status).at(i).r()).prevMove =
                 crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).currMove)
         );
-        unsafe {
-            /* SAFETY: a pointer the game made itself, as in C. */
-            (*crate::gl!((gContestResources.r()).contest).r().as_ptr()).moveHistory
-                [crate::gl!((crate::gl!((gContestResources.r()).contest).r()).appealNumber)][i] =
-                crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).currMove)
+        {
+            crate::gl!(
+                (crate::gl!((gContestResources.r()).contest).r()).moveHistory
+                    [crate::gl!((crate::gl!((gContestResources.r()).contest).r()).appealNumber)]
+                    [i] =
+                    crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).currMove)
+            )
         };
-        unsafe {
-            /* SAFETY: a pointer the game made itself, as in C. */
-            (*crate::gl!((gContestResources.r()).contest).r().as_ptr()).excitementHistory
-                [crate::gl!((crate::gl!((gContestResources.r()).contest).r()).appealNumber)][i] =
-                Contest_GetMoveExcitement(crate::gl!(
+        {
+            crate::gl!(
+                (crate::gl!((gContestResources.r()).contest).r()).excitementHistory
+                    [crate::gl!((crate::gl!((gContestResources.r()).contest).r()).appealNumber)]
+                    [i] = Contest_GetMoveExcitement(crate::gl!(
                     (crate::gl!((gContestResources.r()).status).at(i).r()).currMove
                 )) as u8
+            )
         };
         crate::gl!((crate::gl!((gContestResources.r()).status).at(i).r()).currMove = MOVE_NONE);
     }
@@ -5505,18 +5431,10 @@ fn DrawContestantWindows() {
         let windowId: i32 = i + 5;
         LoadPalette(
             {
-                unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new(
-                        ((*(crate::global::Loan::to(crate::gl!(&@at crate::malloc::gHeap;))
-                            .cast::<u8>()
-                            .ptr()
-                            .at(106500) as *mut ContestTempSave))
-                            .cachedWindowPalettes[windowId]
-                            .as_mut_ptr() as *mut c_void)
-                            .cast(),
-                    )
-                }
+                crate::global::Loan::to(crate::gl!(
+                    &(temp_save().r()).cachedWindowPalettes[windowId]
+                ))
+                .cast()
             },
             (5 + crate::gl!(gContestantTurnOrder[i]) as u16) * 16,
             32,
@@ -7482,17 +7400,15 @@ fn SetContestLiveUpdateFlags(contestant: u8) {
         crate::gl!(
             (crate::gl!((gContestResources.r()).tv).at(contestant).r()).set_madeAppeal(TRUE)
         );
-        unsafe {
-            /* SAFETY: a pointer the game made itself, as in C. */
-            (*crate::gl!((gContestResources.r()).tv)
-                .at(contestant)
-                .r()
-                .as_ptr())
-            .appeals[crate::gl!((crate::gl!((gContestResources.r()).contest).r()).appealNumber)] = crate::gl!(
-                (crate::gl!((gContestResources.r()).status)
-                    .at(contestant)
-                    .r())
-                .currMove
+        {
+            crate::gl!(
+                (crate::gl!((gContestResources.r()).tv).at(contestant).r()).appeals
+                    [crate::gl!((crate::gl!((gContestResources.r()).contest).r()).appealNumber)] = crate::gl!(
+                    (crate::gl!((gContestResources.r()).status)
+                        .at(contestant)
+                        .r())
+                    .currMove
+                )
             )
         };
     }
@@ -7803,23 +7719,19 @@ fn ContestDebugPrintBitStrings() {
         == CONTEST_DEBUG_MODE_PRINT_WINNER_FLAGS
     {
         for i in 0..(CONTESTANT_COUNT as u8) {
-            txtPtr = StringCopy(
-                unsafe {
-                    /* SAFETY: a local, which `StringCopy` doesn't keep. */
-                    crate::global::Link::new(text1.as_mut_ptr())
-                },
+            let _ = StringCopy(
+                crate::global::Loan::items(&mut text1),
                 crate::global::Link::table(&crate::data::strings::gText_CDot),
             );
             Contest_PrintTextToBg0WindowAt(
                 crate::gl!(gContestantTurnOrder[i]) as u32,
-                unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new(text1.as_mut_ptr())
-                },
+                crate::global::Loan::items(&mut text1),
                 5,
                 1,
                 FONT_NARROW as i32,
             );
+            let end = text1.0.iter().position(|&c| c == EOS).unwrap_or(0);
+            txtPtr = crate::global::Loan::items(&mut text1).at(end);
             bits =
                 crate::gl!((crate::gl!((gContestResources.r()).tv).at(i).r()).winnerFlags) as u32;
             j = 7;
@@ -7978,4 +7890,13 @@ pub fn StripPlayerAndMonNamesForLinkContest(
 }
 pub(crate) fn SetBackdropFromColor(color: u16) {
     FillPalette(color, 0, 2);
+}
+
+/// What C kept in the unused end of the heap while an animation needs the
+/// memory: the backgrounds and palettes of the contest.
+fn temp_save() -> crate::global::Link<ContestTempSave> {
+    crate::global::Loan::to(crate::gl!(&@at crate::malloc::gHeap;))
+        .cast::<u8>()
+        .at(106500)
+        .cast()
 }

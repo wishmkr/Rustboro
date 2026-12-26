@@ -117,7 +117,7 @@ fn CreateTask(a0: Option<fn(u8)>, a1: u8) -> u8 {
 #[inline]
 fn StringCopy_Nickname<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringCopy_Nickname(a0 as _, a1.rom().cast()).cast()
 }
@@ -126,7 +126,7 @@ const sSpeedX: usize = 0;
 // Data tables (translate with cdata.py): sWallyBufferCommands
 
 static sWallyBufferCommands: Table<CArray<Option<fn()>, 57>> =
-    Table((&raw const crate::data::battle_controller_wally::sWallyBufferCommands).cast());
+    Table::of(&crate::data::battle_controller_wally::sWallyBufferCommands);
 
 fn SpriteCB_Null7() {}
 pub fn SetControllerToWally() {

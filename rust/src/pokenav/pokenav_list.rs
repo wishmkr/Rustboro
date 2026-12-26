@@ -186,16 +186,15 @@ const _: () = {
 const GFXTAG_ARROW: u16 = 10;
 const PALTAG_ARROW: u16 = 20;
 
-static lineOffsets_0: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::pokenav_list::lineOffsets_0).cast());
+static lineOffsets_0: Table<CArray<u8, 4>> = Table::of(&crate::data::pokenav_list::lineOffsets_0);
 static sListArrowPalettes: Table<CArray<SpritePalette, 2>> =
-    Table((&raw const crate::data::pokenav_list::sListArrowPalettes).cast());
+    Table::of(&crate::data::pokenav_list::sListArrowPalettes);
 static sListArrowSpriteSheets: Table<CArray<CompressedSpriteSheet, 1>> =
-    Table((&raw const crate::data::pokenav_list::sListArrowSpriteSheets).cast());
+    Table::of(&crate::data::pokenav_list::sListArrowSpriteSheets);
 static sSpriteTemplate_RightArrow: Table<SpriteTemplate> =
-    Table((&raw const crate::data::pokenav_list::sSpriteTemplate_RightArrow).cast());
+    Table::of(&crate::data::pokenav_list::sSpriteTemplate_RightArrow);
 static sSpriteTemplate_UpDownArrow: Table<SpriteTemplate> =
-    Table((&raw const crate::data::pokenav_list::sSpriteTemplate_UpDownArrow).cast());
+    Table::of(&crate::data::pokenav_list::sSpriteTemplate_UpDownArrow);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sMoveWindowDownIndex: crate::global::Global<u32> = crate::global::Global::new(0);
@@ -897,13 +896,9 @@ fn EraseListEntry(
     mut offset: i32,
     mut entries: i32,
 ) {
-    let tileData: crate::global::Loan<'_, u8> = unsafe {
-        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-        crate::global::Link::new(GetWindowAttribute(
-            crate::gl!(listWindow.windowId) as u8,
-            WINDOW_TILE_DATA,
-        ) as usize as *mut u8)
-    };
+    let tileData: crate::global::Loan<'_, u8> = crate::global::Link::<u8>::mapped(
+        (GetWindowAttribute(crate::gl!(listWindow.windowId) as u8, WINDOW_TILE_DATA)) as usize,
+    );
     let width: u32 = crate::gl!(listWindow.width) as u32 * 64;
     offset = (crate::gl!(listWindow.unkA) as i32 + offset) & 0xF;
     if offset + entries <= 16 {

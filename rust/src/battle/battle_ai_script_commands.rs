@@ -57,9 +57,9 @@ const AI_ACTION_WATCH: i32 = 4;
 const IGNORED_MOVES_END: u16 = 65535;
 
 static sBattleAICmdTable: Table<CArray<Option<fn()>, 99>> =
-    Table((&raw const crate::data::battle_ai_script_commands::sBattleAICmdTable).cast());
+    Table::of(&crate::data::battle_ai_script_commands::sBattleAICmdTable);
 static sIgnoredPowerfulMoveEffects: Table<CArray<u16, 13>> =
-    Table((&raw const crate::data::battle_ai_script_commands::sIgnoredPowerfulMoveEffects).cast());
+    Table::of(&crate::data::battle_ai_script_commands::sIgnoredPowerfulMoveEffects);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub static gAIScriptPtr: crate::global::Global<crate::global::Script> =
@@ -82,17 +82,15 @@ pub fn BattleAI_HandleItemUseBeforeAISetup(defaultScoreMoves: u8) {
             .items[i]
                 != ITEM_NONE
             {
-                unsafe {
-                    /* SAFETY: a pointer the game made itself, as in C. */
-                    (*crate::gl!((gBattleResources.r()).battleHistory)
-                        .r()
-                        .as_ptr())
-                    .trainerItems[crate::gl!(
-                        (crate::gl!((gBattleResources.r()).battleHistory).r()).itemsNo
-                    )] = (*crate::c::view::<CArray<Trainer, 0>, _>(
-                        &crate::data::data_tables::gTrainers,
-                    ))[gTrainerBattleOpponent_A.get()]
-                    .items[i]
+                {
+                    crate::gl!(
+                        (crate::gl!((gBattleResources.r()).battleHistory).r()).trainerItems[crate::gl!(
+                            (crate::gl!((gBattleResources.r()).battleHistory).r()).itemsNo
+                        )] = (*crate::c::view::<CArray<Trainer, 0>, _>(
+                            &crate::data::data_tables::gTrainers,
+                        ))[gTrainerBattleOpponent_A.get()]
+                        .items[i]
+                    )
                 };
                 crate::gl!((crate::gl!((gBattleResources.r()).battleHistory).r()).itemsNo += 1);
             }
@@ -359,10 +357,8 @@ fn BattleAI_DoAIProcessing() {
             AIState_DoNotProcess => {}
             AIState_SettingUp => {
                 gAIScriptPtr.set(crate::script!(
-                    gBattleAI_ScriptsTable[unsafe {
-                        /* SAFETY: a pointer the game made itself, as in C. */
-                        (*crate::gl!((gBattleResources.r()).ai).r().as_ptr()).aiLogicId
-                    }]
+                    gBattleAI_ScriptsTable
+                        [{ crate::gl!((crate::gl!((gBattleResources.r()).ai).r()).aiLogicId) }]
                 ));
                 if ({
                     let gl_i2 = sBattler_AI.get();
@@ -510,11 +506,12 @@ pub(crate) fn Cmd_if_random_not_equal() {
     }
 }
 pub(crate) fn Cmd_score() {
-    unsafe {
-        /* SAFETY: a pointer the game made itself, as in C. */
-        (*crate::gl!((gBattleResources.r()).ai).r().as_ptr()).score
-            [crate::gl!((crate::gl!((gBattleResources.r()).ai).r()).movesetIndex)] +=
-            gAIScriptPtr.get().byte(1) as i8
+    {
+        crate::gl!(
+            (crate::gl!((gBattleResources.r()).ai).r()).score
+                [crate::gl!((crate::gl!((gBattleResources.r()).ai).r()).movesetIndex)] +=
+                gAIScriptPtr.get().byte(1) as i8
+        )
     };
     if crate::gl!(
         (crate::gl!((gBattleResources.r()).ai).r()).score
@@ -799,10 +796,8 @@ pub(crate) fn Cmd_if_not_move() {
     }
 }
 pub(crate) fn Cmd_if_in_bytes() {
-    let mut ptr: crate::global::Loan<'_, u8> = unsafe {
-        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-        crate::global::Link::new((gAIScriptPtr.get().word(1) as i32) as usize as *mut u8)
-    };
+    let mut ptr: crate::global::Loan<'_, u8> =
+        crate::global::Link::<u8>::mapped((gAIScriptPtr.get().word(1) as i32) as usize);
     while *ptr != 0xFF {
         if crate::gl!((crate::gl!((gBattleResources.r()).ai).r()).funcResult) == *ptr as u32 {
             gAIScriptPtr.set(gAIScriptPtr.get().target(5));
@@ -813,10 +808,8 @@ pub(crate) fn Cmd_if_in_bytes() {
     gAIScriptPtr.set(gAIScriptPtr.get().at(9));
 }
 pub(crate) fn Cmd_if_not_in_bytes() {
-    let mut ptr: crate::global::Loan<'_, u8> = unsafe {
-        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-        crate::global::Link::new((gAIScriptPtr.get().word(1) as i32) as usize as *mut u8)
-    };
+    let mut ptr: crate::global::Loan<'_, u8> =
+        crate::global::Link::<u8>::mapped((gAIScriptPtr.get().word(1) as i32) as usize);
     while *ptr != 0xFF {
         if crate::gl!((crate::gl!((gBattleResources.r()).ai).r()).funcResult) == *ptr as u32 {
             gAIScriptPtr.set(gAIScriptPtr.get().at(9));
@@ -827,12 +820,9 @@ pub(crate) fn Cmd_if_not_in_bytes() {
     gAIScriptPtr.set(gAIScriptPtr.get().target(5));
 }
 pub(crate) fn Cmd_if_in_hwords() {
-    let mut ptr: crate::global::Loan<'_, u16> = unsafe {
-        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-        crate::global::Link::new(
-            (gAIScriptPtr.get().word(1) as i32) as usize as *mut u8 as *mut u16,
-        )
-    };
+    let mut ptr: crate::global::Loan<'_, u16> =
+        crate::global::Link::<u8>::mapped((gAIScriptPtr.get().word(1) as i32) as usize)
+            .cast::<u16>();
     while *ptr != 0xFFFF {
         if crate::gl!((crate::gl!((gBattleResources.r()).ai).r()).funcResult) == *ptr as u32 {
             gAIScriptPtr.set(gAIScriptPtr.get().target(5));
@@ -843,12 +833,9 @@ pub(crate) fn Cmd_if_in_hwords() {
     gAIScriptPtr.set(gAIScriptPtr.get().at(9));
 }
 pub(crate) fn Cmd_if_not_in_hwords() {
-    let mut ptr: crate::global::Loan<'_, u16> = unsafe {
-        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-        crate::global::Link::new(
-            (gAIScriptPtr.get().word(1) as i32) as usize as *mut u8 as *mut u16,
-        )
-    };
+    let mut ptr: crate::global::Loan<'_, u16> =
+        crate::global::Link::<u8>::mapped((gAIScriptPtr.get().word(1) as i32) as usize)
+            .cast::<u16>();
     while *ptr != 0xFFFF {
         if crate::gl!((crate::gl!((gBattleResources.r()).ai).r()).funcResult) == *ptr as u32 {
             gAIScriptPtr.set(gAIScriptPtr.get().at(9));
@@ -1680,10 +1667,7 @@ pub(crate) fn Cmd_if_cant_faint() {
 }
 pub(crate) fn Cmd_if_has_move() {
     let mut i: i32 = 0;
-    let movePtr: crate::global::Loan<'_, u16> = unsafe {
-        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-        crate::global::Link::new(gAIScriptPtr.get().at(2).as_ptr() as *mut u16)
-    };
+    let movePtr: crate::global::Loan<'_, u16> = gAIScriptPtr.get().at(2).link().cast::<u16>();
     'l1: {
         match gAIScriptPtr.get().byte(1) {
             AI_USER => {
@@ -1756,10 +1740,7 @@ pub(crate) fn Cmd_if_has_move() {
 }
 pub(crate) fn Cmd_if_doesnt_have_move() {
     let mut i: i32 = 0;
-    let movePtr: crate::global::Loan<'_, u16> = unsafe {
-        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-        crate::global::Link::new(gAIScriptPtr.get().at(2).as_ptr() as *mut u16)
-    };
+    let movePtr: crate::global::Loan<'_, u16> = gAIScriptPtr.get().at(2).link().cast::<u16>();
     match gAIScriptPtr.get().byte(1) {
         AI_USER | AI_USER_PARTNER => {
             i = 0;

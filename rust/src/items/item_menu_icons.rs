@@ -93,25 +93,25 @@ const TAG_BERRY_PIC_PAL: u16 = 30020;
 const TAG_ITEM_ICON: u16 = 102;
 
 static sBagSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::item_menu_icons::sBagSpriteTemplate).cast());
+    Table::of(&crate::data::item_menu_icons::sBagSpriteTemplate);
 static sBerryCheckCircleSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::item_menu_icons::sBerryCheckCircleSpriteTemplate).cast());
+    Table::of(&crate::data::item_menu_icons::sBerryCheckCircleSpriteTemplate);
 static sBerryPicRotatingSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::item_menu_icons::sBerryPicRotatingSpriteTemplate).cast());
+    Table::of(&crate::data::item_menu_icons::sBerryPicRotatingSpriteTemplate);
 static sBerryPicSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::item_menu_icons::sBerryPicSpriteTemplate).cast());
+    Table::of(&crate::data::item_menu_icons::sBerryPicSpriteTemplate);
 static sBerryPicTable: Table<CArray<CompressedTilesPal, 43>> =
-    Table((&raw const crate::data::item_menu_icons::sBerryPicTable).cast());
+    Table::of(&crate::data::item_menu_icons::sBerryPicTable);
 static sRotatingBallAnimCmds: Table<CArray<crate::global::Rom<AffineAnimCmd>, 1>> =
-    Table((&raw const crate::data::item_menu_icons::sRotatingBallAnimCmds).cast());
+    Table::of(&crate::data::item_menu_icons::sRotatingBallAnimCmds);
 static sRotatingBallAnimCmds_FullRotation: Table<CArray<crate::global::Rom<AffineAnimCmd>, 1>> =
-    Table((&raw const crate::data::item_menu_icons::sRotatingBallAnimCmds_FullRotation).cast());
+    Table::of(&crate::data::item_menu_icons::sRotatingBallAnimCmds_FullRotation);
 static sRotatingBallPaletteTable: Table<SpritePalette> =
-    Table((&raw const crate::data::item_menu_icons::sRotatingBallPaletteTable).cast());
+    Table::of(&crate::data::item_menu_icons::sRotatingBallPaletteTable);
 static sRotatingBallSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::item_menu_icons::sRotatingBallSpriteTemplate).cast());
+    Table::of(&crate::data::item_menu_icons::sRotatingBallSpriteTemplate);
 static sRotatingBallTable: Table<SpriteSheet> =
-    Table((&raw const crate::data::item_menu_icons::sRotatingBallTable).cast());
+    Table::of(&crate::data::item_menu_icons::sRotatingBallTable);
 
 pub fn RemoveBagSprite(id: u8) {
     let mut spriteId: crate::global::Loan<'_, u8> =

@@ -197,7 +197,7 @@ fn LoadSpriteSheet(a0: crate::global::Loan<'_, SpriteSheet>) -> u16 {
 #[inline]
 fn StringCopy<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringCopy(a0 as _, a1.rom().cast()).cast()
 }
@@ -709,79 +709,69 @@ const WIN_POINTS: u8 = 0;
 const WIN_TIMES: u8 = 1;
 
 static sBgTemplates: Table<CArray<BgTemplate, 4>> =
-    Table((&raw const crate::data::pokemon_jump::sBgTemplates).cast());
-static sBg_Gfx: Table<CArray<u32, 139>> =
-    Table((&raw const crate::data::pokemon_jump::sBg_Gfx).cast());
-static sBg_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::pokemon_jump::sBg_Pal).cast());
-static sBg_Tilemap: Table<CArray<u32, 108>> =
-    Table((&raw const crate::data::pokemon_jump::sBg_Tilemap).cast());
-static sBonuses_Gfx: Table<CArray<u32, 684>> =
-    Table((&raw const crate::data::pokemon_jump::sBonuses_Gfx).cast());
-static sBonuses_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::pokemon_jump::sBonuses_Pal).cast());
+    Table::of(&crate::data::pokemon_jump::sBgTemplates);
+static sBg_Gfx: Table<CArray<u32, 139>> = Table::of(&crate::data::pokemon_jump::sBg_Gfx);
+static sBg_Pal: Table<CArray<u16, 16>> = Table::of(&crate::data::pokemon_jump::sBg_Pal);
+static sBg_Tilemap: Table<CArray<u32, 108>> = Table::of(&crate::data::pokemon_jump::sBg_Tilemap);
+static sBonuses_Gfx: Table<CArray<u32, 684>> = Table::of(&crate::data::pokemon_jump::sBonuses_Gfx);
+static sBonuses_Pal: Table<CArray<u16, 16>> = Table::of(&crate::data::pokemon_jump::sBonuses_Pal);
 static sBonuses_Tilemap: Table<CArray<u32, 331>> =
-    Table((&raw const crate::data::pokemon_jump::sBonuses_Tilemap).cast());
+    Table::of(&crate::data::pokemon_jump::sBonuses_Tilemap);
 static sCompressedSpriteSheets: Table<CArray<CompressedSpriteSheet, 5>> =
-    Table((&raw const crate::data::pokemon_jump::sCompressedSpriteSheets).cast());
+    Table::of(&crate::data::pokemon_jump::sCompressedSpriteSheets);
 static sInterface_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::pokemon_jump::sInterface_Pal).cast());
+    Table::of(&crate::data::pokemon_jump::sInterface_Pal);
 static sJumpOffsets: Table<CArray<CArray<i8, 48>, 3>> =
-    Table((&raw const crate::data::pokemon_jump::sJumpOffsets).cast());
+    Table::of(&crate::data::pokemon_jump::sJumpOffsets);
 static sMonXCoords: Table<CArray<crate::global::Link<i16>, 4>> =
-    Table((&raw const crate::data::pokemon_jump::sMonXCoords).cast());
+    Table::of(&crate::data::pokemon_jump::sMonXCoords);
 static sPlayerNameWindowCoords: Table<CArray<crate::global::Link<u16>, 4>> =
-    Table((&raw const crate::data::pokemon_jump::sPlayerNameWindowCoords).cast());
+    Table::of(&crate::data::pokemon_jump::sPlayerNameWindowCoords);
 static sPokeJumpGfxFuncs: Table<CArray<sPokeJumpGfxFuncs_0_t, 10>> =
-    Table((&raw const crate::data::pokemon_jump::sPokeJumpGfxFuncs).cast());
+    Table::of(&crate::data::pokemon_jump::sPokeJumpGfxFuncs);
 static sPokeJumpLeaderFuncs: Table<CArray<Option<fn() -> u32>, 9>> =
-    Table((&raw const crate::data::pokemon_jump::sPokeJumpLeaderFuncs).cast());
+    Table::of(&crate::data::pokemon_jump::sPokeJumpLeaderFuncs);
 static sPokeJumpMemberFuncs: Table<CArray<Option<fn() -> u32>, 9>> =
-    Table((&raw const crate::data::pokemon_jump::sPokeJumpMemberFuncs).cast());
+    Table::of(&crate::data::pokemon_jump::sPokeJumpMemberFuncs);
 static sPokeJumpMons: Table<CArray<PokemonJumpMons, 100>> =
-    Table((&raw const crate::data::pokemon_jump::sPokeJumpMons).cast());
-static sPrizeItems: Table<CArray<u16, 8>> =
-    Table((&raw const crate::data::pokemon_jump::sPrizeItems).cast());
+    Table::of(&crate::data::pokemon_jump::sPokeJumpMons);
+static sPrizeItems: Table<CArray<u16, 8>> = Table::of(&crate::data::pokemon_jump::sPrizeItems);
 static sPrizeQuantityData: Table<CArray<sPrizeQuantityData_0_t, 5>> =
-    Table((&raw const crate::data::pokemon_jump::sPrizeQuantityData).cast());
+    Table::of(&crate::data::pokemon_jump::sPrizeQuantityData);
 static sRecordsTexts: Table<CArray<crate::global::Link<u8>, 3>> =
-    Table((&raw const crate::data::pokemon_jump::sRecordsTexts).cast());
-static sScoreBonuses: Table<CArray<i32, 6>> =
-    Table((&raw const crate::data::pokemon_jump::sScoreBonuses).cast());
-static sSoundEffects: Table<CArray<u16, 4>> =
-    Table((&raw const crate::data::pokemon_jump::sSoundEffects).cast());
+    Table::of(&crate::data::pokemon_jump::sRecordsTexts);
+static sScoreBonuses: Table<CArray<i32, 6>> = Table::of(&crate::data::pokemon_jump::sScoreBonuses);
+static sSoundEffects: Table<CArray<u16, 4>> = Table::of(&crate::data::pokemon_jump::sSoundEffects);
 static sSpritePalette_Digits: Table<SpritePalette> =
-    Table((&raw const crate::data::pokemon_jump::sSpritePalette_Digits).cast());
+    Table::of(&crate::data::pokemon_jump::sSpritePalette_Digits);
 static sSpritePalettes: Table<CArray<SpritePalette, 2>> =
-    Table((&raw const crate::data::pokemon_jump::sSpritePalettes).cast());
+    Table::of(&crate::data::pokemon_jump::sSpritePalettes);
 static sSpriteSheet_Digits: Table<CompressedSpriteSheet> =
-    Table((&raw const crate::data::pokemon_jump::sSpriteSheet_Digits).cast());
+    Table::of(&crate::data::pokemon_jump::sSpriteSheet_Digits);
 static sSpriteTemplate_JumpMon: Table<SpriteTemplate> =
-    Table((&raw const crate::data::pokemon_jump::sSpriteTemplate_JumpMon).cast());
+    Table::of(&crate::data::pokemon_jump::sSpriteTemplate_JumpMon);
 static sSpriteTemplate_Star: Table<SpriteTemplate> =
-    Table((&raw const crate::data::pokemon_jump::sSpriteTemplate_Star).cast());
+    Table::of(&crate::data::pokemon_jump::sSpriteTemplate_Star);
 static sSpriteTemplates_Vine: Table<CArray<crate::global::Link<SpriteTemplate>, 4>> =
-    Table((&raw const crate::data::pokemon_jump::sSpriteTemplates_Vine).cast());
+    Table::of(&crate::data::pokemon_jump::sSpriteTemplates_Vine);
 static sVenusaurStates: Table<CArray<u8, 10>> =
-    Table((&raw const crate::data::pokemon_jump::sVenusaurStates).cast());
+    Table::of(&crate::data::pokemon_jump::sVenusaurStates);
 static sVenusaur_Gfx: Table<CArray<u32, 596>> =
-    Table((&raw const crate::data::pokemon_jump::sVenusaur_Gfx).cast());
-static sVenusaur_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::pokemon_jump::sVenusaur_Pal).cast());
+    Table::of(&crate::data::pokemon_jump::sVenusaur_Gfx);
+static sVenusaur_Pal: Table<CArray<u16, 16>> = Table::of(&crate::data::pokemon_jump::sVenusaur_Pal);
 static sVenusaur_Tilemap: Table<CArray<u32, 238>> =
-    Table((&raw const crate::data::pokemon_jump::sVenusaur_Tilemap).cast());
+    Table::of(&crate::data::pokemon_jump::sVenusaur_Tilemap);
 static sVineBaseSpeeds: Table<CArray<u16, 8>> =
-    Table((&raw const crate::data::pokemon_jump::sVineBaseSpeeds).cast());
+    Table::of(&crate::data::pokemon_jump::sVineBaseSpeeds);
 static sVineSpeedDelays: Table<CArray<u16, 4>> =
-    Table((&raw const crate::data::pokemon_jump::sVineSpeedDelays).cast());
-static sVineXCoords: Table<CArray<i16, 8>> =
-    Table((&raw const crate::data::pokemon_jump::sVineXCoords).cast());
+    Table::of(&crate::data::pokemon_jump::sVineSpeedDelays);
+static sVineXCoords: Table<CArray<i16, 8>> = Table::of(&crate::data::pokemon_jump::sVineXCoords);
 static sVineYCoords: Table<CArray<CArray<i16, 10>, 4>> =
-    Table((&raw const crate::data::pokemon_jump::sVineYCoords).cast());
+    Table::of(&crate::data::pokemon_jump::sVineYCoords);
 static sWindowTemplate_Records: Table<WindowTemplate> =
-    Table((&raw const crate::data::pokemon_jump::sWindowTemplate_Records).cast());
+    Table::of(&crate::data::pokemon_jump::sWindowTemplate_Records);
 static sWindowTemplates: Table<CArray<WindowTemplate, 3>> =
-    Table((&raw const crate::data::pokemon_jump::sWindowTemplates).cast());
+    Table::of(&crate::data::pokemon_jump::sWindowTemplates);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sPokemonJump: crate::global::Slot<PokemonJump> = crate::global::Slot::new();
@@ -1828,9 +1818,9 @@ pub(crate) fn Task_CommunicateMonInfo(taskId: u8) {
     let mut data: crate::global::Loan<'_, i16> =
         crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     let jump: &crate::global::Global<PokemonJump> =
-        crate::global::cell(
-            GetWordTaskArg(taskId, DATAIDX_GAME_STRUCT) as usize as *mut PokemonJump
-        );
+        crate::global::Link::<u8>::mapped((GetWordTaskArg(taskId, DATAIDX_GAME_STRUCT)) as usize)
+            .cast::<PokemonJump>()
+            .r();
     'l1: {
         let sw1: i16 = *data;
         let mut fall = false;
@@ -2749,22 +2739,21 @@ fn SetUpPokeJumpGfxFuncById(id: i32) {
 fn IsPokeJumpGfxFuncFinished() -> u32 {
     (crate::gl!((sPokemonJumpGfx.r()).funcFinished) != TRUE as u32) as u32
 }
+#[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
+static GFX_FUNC: crate::task::TaskFns<fn()> = crate::task::TaskFns::new();
 fn SetUpPokeJumpGfxFunc(func: Option<fn()>) {
-    SetWordTaskArg(crate::gl!((sPokemonJumpGfx.r()).taskId), 0, unsafe {
-        /* SAFETY: a pointer of the same size, stored as a number. */
-        core::mem::transmute::<_, usize>(func)
-    } as u32);
+    GFX_FUNC.set(crate::gl!((sPokemonJumpGfx.r()).taskId), func);
+    SetWordTaskArg(
+        crate::gl!((sPokemonJumpGfx.r()).taskId),
+        0,
+        func.map_or(0, |f| f as usize) as u32,
+    );
     crate::gl!((sPokemonJumpGfx.r()).mainState = 0);
     crate::gl!((sPokemonJumpGfx.r()).funcFinished = FALSE as u32);
 }
 pub(crate) fn Task_RunPokeJumpGfxFunc(taskId: u8) {
     if crate::gl!((sPokemonJumpGfx.r()).funcFinished) == 0 {
-        let func: Option<fn()> = unsafe {
-            /* SAFETY: a pointer of the same size, stored as a number. */
-            core::mem::transmute::<_, Option<fn()>>(
-                GetWordTaskArg(taskId, 0) as usize as *mut c_void
-            )
-        };
+        let func = GFX_FUNC.get(taskId);
         func.unwrap_or_else(|| crate::c::missing())();
     }
 }

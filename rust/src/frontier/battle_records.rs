@@ -92,21 +92,21 @@ fn InitBgsFromTemplates(a0: u8, a1: crate::global::Loan<'_, BgTemplate>, a2: u8)
 // Data tables (translate with cdata.py): sTrainerHillWindowTileset sTrainerHillWindowPalette sTrainerHillWindowTilemap sTrainerHillRecordsBgTemplates sTrainerHillRecordsWindowTemplates sLinkBattleRecordsWindow sText_DashesNoPlayer sText_DashesNoScore
 
 static sLinkBattleRecordsWindow: Table<WindowTemplate> =
-    Table((&raw const crate::data::battle_records::sLinkBattleRecordsWindow).cast());
+    Table::of(&crate::data::battle_records::sLinkBattleRecordsWindow);
 static sText_DashesNoPlayer: Table<CArray<u8, 8>> =
-    Table((&raw const crate::data::battle_records::sText_DashesNoPlayer).cast());
+    Table::of(&crate::data::battle_records::sText_DashesNoPlayer);
 static sText_DashesNoScore: Table<CArray<u8, 5>> =
-    Table((&raw const crate::data::battle_records::sText_DashesNoScore).cast());
+    Table::of(&crate::data::battle_records::sText_DashesNoScore);
 static sTrainerHillRecordsBgTemplates: Table<CArray<BgTemplate, 2>> =
-    Table((&raw const crate::data::battle_records::sTrainerHillRecordsBgTemplates).cast());
+    Table::of(&crate::data::battle_records::sTrainerHillRecordsBgTemplates);
 static sTrainerHillRecordsWindowTemplates: Table<CArray<WindowTemplate, 2>> =
-    Table((&raw const crate::data::battle_records::sTrainerHillRecordsWindowTemplates).cast());
+    Table::of(&crate::data::battle_records::sTrainerHillRecordsWindowTemplates);
 static sTrainerHillWindowPalette: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::battle_records::sTrainerHillWindowPalette).cast());
+    Table::of(&crate::data::battle_records::sTrainerHillWindowPalette);
 static sTrainerHillWindowTilemap: Table<CArray<u32, 512>> =
-    Table((&raw const crate::data::battle_records::sTrainerHillWindowTilemap).cast());
+    Table::of(&crate::data::battle_records::sTrainerHillWindowTilemap);
 static sTrainerHillWindowTileset: Table<CArray<u32, 48>> =
-    Table((&raw const crate::data::battle_records::sTrainerHillWindowTileset).cast());
+    Table::of(&crate::data::battle_records::sTrainerHillWindowTileset);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub static gRecordsWindowId: crate::global::Global<u8> = crate::global::Global::new(0);

@@ -105,7 +105,7 @@ fn SaveWonderCard(a0: crate::global::View<'_, u8>) -> u32 {
 /// `SaveWonderNews` with this module's view of its types.
 #[inline]
 fn SaveWonderNews(a0: crate::global::View<'_, u8>) -> u32 {
-    crate::mystery_gift::SaveWonderNews(crate::global::cell(a0.as_ptr().cast()))
+    crate::mystery_gift::SaveWonderNews(a0.link().cast::<crate::types::WonderNews>().r())
 }
 /// `IsWonderNewsSameAsSaved` with this module's view of its types.
 #[inline]
@@ -160,10 +160,7 @@ fn go_to(client: crate::global::Loan<'_, u8>, func_id: u32) {
 #[inline]
 fn copy(src: crate::global::View<'_, u8>, dest: crate::global::Loan<'_, u8>, size: u32) {
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            core::ptr::copy_nonoverlapping(src.as_ptr(), dest.ptr(), size as usize)
-        }
+        dest.copy_from(src.link().rom(), size as usize)
     };
 }
 
@@ -425,15 +422,7 @@ fn client_run(client: crate::global::Link<u8>) -> u32 {
         }
         CLI_SAVE_RAM_SCRIPT => InitRamScript_NoObjectEvent(recv, RAM_SCRIPT_DATA_SIZE),
         CLI_RECV_EREADER_TRAINER => {
-            let save2 = {
-                unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    (&raw const (*(crate::load_save::gSaveBlock2Ptr.as_ptr().cast_const())
-                        .cast::<crate::global::Link<u8>>()
-                        .cast_mut()))
-                        .read()
-                }
-            };
+            let save2 = { crate::load_save::gSaveBlock2Ptr.link().cast::<u8>() };
             {
                 copy(
                     recv.rom(),
@@ -554,24 +543,8 @@ fn call_func(client: crate::global::Link<u8>) -> u32 {
                 }
             };
             let status = { client.add(C_PARAM).cast::<u32>() };
-            let save1 = {
-                unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    (&raw const (*(crate::load_save::gSaveBlock1Ptr.as_ptr().cast_const())
-                        .cast::<crate::global::Link<u8>>()
-                        .cast_mut()))
-                        .read()
-                }
-            };
-            let save2 = {
-                unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    (&raw const (*(crate::load_save::gSaveBlock2Ptr.as_ptr().cast_const())
-                        .cast::<crate::global::Link<u8>>()
-                        .cast_mut()))
-                        .read()
-                }
-            };
+            let save1 = { crate::load_save::gSaveBlock1Ptr.link().cast::<u8>() };
+            let save2 = { crate::load_save::gSaveBlock2Ptr.link().cast::<u8>() };
             if { func(status, save2, save1) } == 1 {
                 {
                     go_to(client, FUNC_RUN)

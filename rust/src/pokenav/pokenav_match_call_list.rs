@@ -83,11 +83,11 @@ const _: () = {
 };
 
 static gMatchCallFlavorTexts: Table<CArray<CArray<crate::global::Link<u8>, 4>, 78>> =
-    Table((&raw const crate::data::pokenav_match_call_list::gMatchCallFlavorTexts).cast());
+    Table::of(&crate::data::pokenav_match_call_list::gMatchCallFlavorTexts);
 static sMatchCallOptionsHasCheckPage: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::pokenav_match_call_list::sMatchCallOptionsHasCheckPage).cast());
+    Table::of(&crate::data::pokenav_match_call_list::sMatchCallOptionsHasCheckPage);
 static sMatchCallOptionsNoCheckPage: Table<CArray<u8, 2>> =
-    Table((&raw const crate::data::pokenav_match_call_list::sMatchCallOptionsNoCheckPage).cast());
+    Table::of(&crate::data::pokenav_match_call_list::sMatchCallOptionsNoCheckPage);
 
 pub fn PokenavCallback_Init_MatchCall() -> u32 {
     let mut state: crate::global::Loan<'_, Pokenav_MatchCallMenu> =
@@ -484,14 +484,8 @@ pub fn BufferMatchCallNameAndDesc(
     } else {
         MatchCall_GetNameAndDesc(
             crate::gl!(matchCallEntry.headerId) as u32,
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(&raw mut className)
-            },
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(&raw mut trainerName)
-            },
+            crate::global::Loan::of(&mut className),
+            crate::global::Loan::of(&mut trainerName),
         );
     }
     if !className.is_null() && !trainerName.is_null() {

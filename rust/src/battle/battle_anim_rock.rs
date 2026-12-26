@@ -76,11 +76,11 @@ const tState: usize = 12;
 // Data tables (translate with cdata.py): sAnim_FlyingRock_0 sAnim_FlyingRock_1 sAnim_FlyingRock_2 sAnims_FlyingRock gFallingRockSpriteTemplate gRockFragmentSpriteTemplate gSwirlingDirtSpriteTemplate sAffineAnim_Whirlpool sAffineAnims_Whirlpool gWhirlpoolSpriteTemplate gFireSpinSpriteTemplate gFlyingSandCrescentSpriteTemplate sFlyingSandSubsprites sFlyingSandSubspriteTable sAnim_Rock_Biggest sAnim_Rock_Bigger sAnim_Rock_Big sAnim_Rock_Small sAnim_Rock_Smaller sAnim_Rock_Smallest sAnims_BasicRock gAncientPowerRockSpriteTemplate gRolloutMudSpriteTemplate gRolloutRockSpriteTemplate gRockTombRockSpriteTemplate sAffineAnim_BasicRock_0 sAffineAnim_BasicRock_1 sAffineAnims_BasicRock gRockBlastRockSpriteTemplate gRockScatterSpriteTemplate gTwisterRockSpriteTemplate gWeatherBallRockDownSpriteTemplate
 
 static gRolloutMudSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::battle_anim_rock::gRolloutMudSpriteTemplate).cast());
+    Table::of(&crate::data::battle_anim_rock::gRolloutMudSpriteTemplate);
 static gRolloutRockSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::battle_anim_rock::gRolloutRockSpriteTemplate).cast());
+    Table::of(&crate::data::battle_anim_rock::gRolloutRockSpriteTemplate);
 static sFlyingSandSubspriteTable: Table<CArray<SubspriteTable, 1>> =
-    Table((&raw const crate::data::battle_anim_rock::sFlyingSandSubspriteTable).cast());
+    Table::of(&crate::data::battle_anim_rock::sFlyingSandSubspriteTable);
 
 pub(crate) fn AnimFallingRock(sprite: crate::global::Ref<Sprite>) {
     if crate::gl!(gBattleAnimArgs[3]) != 0 {

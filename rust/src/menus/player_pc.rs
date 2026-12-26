@@ -151,7 +151,7 @@ fn ScriptContext_SetupScript(a0: crate::global::Link<u8>) {
 #[inline]
 fn StringCopy<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringCopy(a0 as _, a1.rom().cast()).cast()
 }
@@ -159,7 +159,7 @@ fn StringCopy<'a>(
 #[inline]
 fn StringExpandPlaceholders<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringExpandPlaceholders(a0 as _, a1.rom().cast()).cast()
 }
@@ -224,29 +224,29 @@ const WIN_MAIN_MENU: i32 = 0;
 const WIN_MAIN_MENU_BEDROOM: i32 = 1;
 
 static ItemTossYesNoFuncs: Table<YesNoFuncTable> =
-    Table((&raw const crate::data::player_pc::ItemTossYesNoFuncs).cast());
+    Table::of(&crate::data::player_pc::ItemTossYesNoFuncs);
 static gMailboxMailOptions: Table<CArray<MenuAction, 4>> =
-    Table((&raw const crate::data::player_pc::gMailboxMailOptions).cast());
+    Table::of(&crate::data::player_pc::gMailboxMailOptions);
 static sBedroomPC_OptionOrder: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::player_pc::sBedroomPC_OptionOrder).cast());
+    Table::of(&crate::data::player_pc::sBedroomPC_OptionOrder);
 static sItemStorage_MenuActions: Table<CArray<MenuAction, 4>> =
-    Table((&raw const crate::data::player_pc::sItemStorage_MenuActions).cast());
+    Table::of(&crate::data::player_pc::sItemStorage_MenuActions);
 static sItemStorage_OptionDescriptions: Table<CArray<crate::global::Link<u8>, 4>> =
-    Table((&raw const crate::data::player_pc::sItemStorage_OptionDescriptions).cast());
+    Table::of(&crate::data::player_pc::sItemStorage_OptionDescriptions);
 static sListMenuTemplate_ItemStorage: Table<ListMenuTemplate> =
-    Table((&raw const crate::data::player_pc::sListMenuTemplate_ItemStorage).cast());
+    Table::of(&crate::data::player_pc::sListMenuTemplate_ItemStorage);
 static sNewGamePCItems: Table<CArray<CArray<u16, 2>, 2>> =
-    Table((&raw const crate::data::player_pc::sNewGamePCItems).cast());
+    Table::of(&crate::data::player_pc::sNewGamePCItems);
 static sPlayerPCMenuActions: Table<CArray<MenuAction, 4>> =
-    Table((&raw const crate::data::player_pc::sPlayerPCMenuActions).cast());
+    Table::of(&crate::data::player_pc::sPlayerPCMenuActions);
 static sPlayerPC_OptionOrder: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::player_pc::sPlayerPC_OptionOrder).cast());
+    Table::of(&crate::data::player_pc::sPlayerPC_OptionOrder);
 static sSwapArrowTextColors: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::player_pc::sSwapArrowTextColors).cast());
+    Table::of(&crate::data::player_pc::sSwapArrowTextColors);
 static sWindowTemplates_ItemStorage: Table<CArray<WindowTemplate, 6>> =
-    Table((&raw const crate::data::player_pc::sWindowTemplates_ItemStorage).cast());
+    Table::of(&crate::data::player_pc::sWindowTemplates_ItemStorage);
 static sWindowTemplates_MainMenus: Table<CArray<WindowTemplate, 3>> =
-    Table((&raw const crate::data::player_pc::sWindowTemplates_MainMenus).cast());
+    Table::of(&crate::data::player_pc::sWindowTemplates_MainMenus);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sTopMenuOptionOrder: crate::global::Global<crate::global::Link<u8>> =
@@ -372,11 +372,8 @@ pub(crate) fn PlayerPCProcessMenuInput(taskId: u8) {
             ClearWindowTilemap(*data.at(4) as u8);
             RemoveWindow(*data.at(4) as u8);
             ScheduleBgCopyTilemapToVram(0);
-            task_set_func(taskId, unsafe {
-                /* SAFETY: the game is the only user, as in C. */
-                sPlayerPCMenuActions[*sTopMenuOptionOrder.get().at(inputOptionId)]
-                    .func
-                    .void_u8
+            task_set_func(taskId, {
+                sPlayerPCMenuActions[*sTopMenuOptionOrder.get().at(inputOptionId)].func
             });
         }
     }
@@ -475,11 +472,9 @@ pub(crate) fn ItemStorageMenuProcessInput(taskId: u8) {
         }
         _ => {
             PlaySE(SE_SELECT);
-            (unsafe {
-                /* SAFETY: the game is the only user, as in C. */
+            ({
                 sItemStorage_MenuActions[inputOptionId]
                     .func
-                    .void_u8
                     .unwrap_or_else(|| crate::c::missing())
             })(taskId);
         }
@@ -727,11 +722,9 @@ pub(crate) fn Mailbox_MailOptionsProcessInput(taskId: u8) {
         }
         _ => {
             PlaySE(SE_SELECT);
-            (unsafe {
-                /* SAFETY: the game is the only user, as in C. */
+            ({
                 gMailboxMailOptions[inputOptionId]
                     .func
-                    .void_u8
                     .unwrap_or_else(|| crate::c::missing())
             })(taskId);
         }
@@ -1554,7 +1547,7 @@ fn ItemStorage_DoItemToss(taskId: u8) {
             1,
             0x214,
             0xE,
-            crate::global::cell((&raw const *ItemTossYesNoFuncs).cast_mut()),
+            crate::global::Rom::of(&*ItemTossYesNoFuncs).link().r(),
         );
     } else {
         *data.at(2) = 0;

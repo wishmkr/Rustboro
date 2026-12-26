@@ -71,16 +71,12 @@ fn SetSubspriteTables(a0: crate::global::Ref<Sprite>, a1: crate::global::Link<Su
 }
 // Data tables (translate with cdata.py): sAnim_FlickeringOrb sAnims_FlickeringOrb sFlickeringOrbSpriteTemplate sFlickeringOrbFlippedSpriteTemplate sAnim_WeatherBallNormal sAnims_WeatherBallNormal gWeatherBallUpSpriteTemplate gWeatherBallNormalDownSpriteTemplate sAnim_SpinningSparkle sAnims_SpinningSparkle gSpinningSparkleSpriteTemplate sFlickeringFootSpriteTemplate sAnim_FlickeringImpact_0 sAnim_FlickeringImpact_1 sAnim_FlickeringImpact_2 sAnims_FlickeringImpact sFlickeringImpactSpriteTemplate sAnim_FlickeringShrinkOrb sAnims_FlickeringShrinkOrb sAffineAnim_FlickeringShrinkOrb sAffineAnims_FlickeringShrinkOrb sFlickeringShrinkOrbSpriteTemplate sFrozenIceCubeSubsprites sFrozenIceCubeSubspriteTable sFrozenIceCubeSpriteTemplate sFlashingCircleImpactSpriteTemplate
 
-static sFlashingCircleImpactSpriteTemplate: Table<SpriteTemplate> = Table(
-    (&raw const crate::data::battle_anim_status_effects::sFlashingCircleImpactSpriteTemplate)
-        .cast(),
-);
-static sFrozenIceCubeSpriteTemplate: Table<SpriteTemplate> = Table(
-    (&raw const crate::data::battle_anim_status_effects::sFrozenIceCubeSpriteTemplate).cast(),
-);
-static sFrozenIceCubeSubspriteTable: Table<CArray<SubspriteTable, 1>> = Table(
-    (&raw const crate::data::battle_anim_status_effects::sFrozenIceCubeSubspriteTable).cast(),
-);
+static sFlashingCircleImpactSpriteTemplate: Table<SpriteTemplate> =
+    Table::of(&crate::data::battle_anim_status_effects::sFlashingCircleImpactSpriteTemplate);
+static sFrozenIceCubeSpriteTemplate: Table<SpriteTemplate> =
+    Table::of(&crate::data::battle_anim_status_effects::sFrozenIceCubeSpriteTemplate);
+static sFrozenIceCubeSubspriteTable: Table<CArray<SubspriteTable, 1>> =
+    Table::of(&crate::data::battle_anim_status_effects::sFrozenIceCubeSubspriteTable);
 
 fn Task_FlashingCircleImpacts(battler: u8, red: u8) -> u8 {
     let battlerSpriteId: u8 = crate::gl!(gBattlerSpriteIds[battler]);
@@ -476,16 +472,7 @@ pub fn LaunchStatusAnimation(battler: u8, statusAnimId: u8) {
     gBattleAnimAttacker.set(battler);
     gBattleAnimTarget.set(battler);
     LaunchBattleAnimation(
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(
-                ((*crate::label!(gBattleAnims_StatusConditions)
-                    .cast::<CArray<crate::global::Link<u8>, 0>>())
-                .as_ptr()
-                .cast_mut())
-                .cast(),
-            )
-        },
+        crate::label!(gBattleAnims_StatusConditions).link().cast(),
         statusAnimId as u16,
         FALSE,
     );

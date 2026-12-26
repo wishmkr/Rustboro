@@ -60,7 +60,26 @@ const REG_JOY_TRANS: crate::global::Link<u32> =
 const REG_JOYSTAT: crate::global::Link<u16> = crate::global::Link::<u16>::io(0x0400_0158 as usize);
 const INTR_FLAG_SERIAL: u16 = 0x80;
 
-type Handler = fn(crate::global::Link<u8>, u32);
+type Handler = fn(crate::global::Loan<'_, u8>, u32);
+
+/// What the handler word can stand for: 0 is none, n is the nth of these.
+static STEPS: [Handler; 10] = [
+    handler_stop,
+    handler_check_game_code_sent,
+    handler_check_handshake_response,
+    handler_receive_key_a,
+    handler_check_key_b_sent,
+    handler_check_image_size_response,
+    handler_check_image_response,
+    handler_check_counter2_sent,
+    handler_check_key_c_derivation_sent,
+    handler_check_boot_key_response,
+];
+
+fn step_number(step: Handler) -> u32 {
+    let at = STEPS.iter().position(|&s| core::ptr::fn_addr_eq(s, step));
+    at.map_or(0, |i| i as u32 + 1)
+}
 
 fn get8(mb: crate::global::Loan<'_, u8>, off: usize) -> u8 {
     mb.add(off).read_volatile()
@@ -136,21 +155,12 @@ pub fn GameCubeMultiBoot_Main(mb: crate::global::Loan<'_, u8>) {
             if received == 0 || received < LOGO_END {
                 return;
             }
-            let mut theirs = (base + LOGO_OFFSET) as *const u32;
-            let mut ours = (&raw const RomHeaderNintendoLogo).cast::<u32>();
+            let mut theirs = crate::global::Link::<u32>::mapped((base + LOGO_OFFSET) as usize);
+            let mut ours = crate::global::Rom::of(&RomHeaderNintendoLogo).cast::<u32>();
             let mut left = LOGO_LENGTH;
             let mut matched = true;
             while left != 0 {
-                let (a, b) = (
-                    unsafe {
-                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                        theirs.read_volatile()
-                    },
-                    unsafe {
-                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                        ours.read_volatile()
-                    },
-                );
+                let (a, b) = ({ theirs.read_volatile() }, { ours.read_volatile() });
                 theirs = theirs.wrapping_add(1);
                 ours = ours.wrapping_add(1);
                 if a != b {
@@ -161,19 +171,10 @@ pub fn GameCubeMultiBoot_Main(mb: crate::global::Loan<'_, u8>) {
             }
             if matched {
                 // and the first three bytes of the word after it
-                let (a, b) = (
-                    unsafe {
-                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                        theirs.read_volatile()
-                    },
-                    unsafe {
-                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                        ours.read_volatile()
-                    },
-                );
+                let (a, b) = ({ theirs.read_volatile() }, { ours.read_volatile() });
                 theirs = theirs.wrapping_add(1);
                 matched = (a ^ b) >> 8 == 0;
-                set32(mb, BASE_DEST_PTR, theirs as u32);
+                set32(mb, BASE_DEST_PTR, theirs.ptr() as usize as u32);
             }
             if !matched {
                 GameCubeMultiBoot_Init(mb);
@@ -192,14 +193,9 @@ pub fn GameCubeMultiBoot_Main(mb: crate::global::Loan<'_, u8>) {
         let mut p = get32(mb, BASE_DEST_PTR);
         let mut session = get32(mb, SESSION_KEY);
         while p < cur {
-            let word = p as *mut u32;
-            let plain = (unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                word.read_volatile()
-            } ^ session)
-                .wrapping_add(h);
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+            let word = crate::global::Link::<u32>::mapped(p as usize);
+            let plain = ({ word.read_volatile() } ^ session).wrapping_add(h);
+            {
                 word.write_volatile(plain)
             };
             p += 4;
@@ -263,11 +259,7 @@ pub fn GameCubeMultiBoot_Init(mb: crate::global::Loan<'_, u8>) {
         let ime = REG_IME.read_volatile();
         wr16(REG_IME, 0);
         // Until the first command is a device reset, every interrupt stops.
-        set32(
-            mb,
-            SERIAL_INTR_HANDLER,
-            handler_stop as Handler as usize as u32,
-        );
+        set32(mb, SERIAL_INTR_HANDLER, step_number(handler_stop));
         let saved_vcount = get8(mb, SAVEDVCOUNT);
         let counter2 = get8(mb, COUNTER2);
         // Clear everything before the destination pointers...
@@ -321,11 +313,9 @@ pub fn GameCubeMultiBoot_HandleSerialInterrupt(mb: crate::global::Link<u8>) {
             return;
         }
         // flags >> 1: bit 0 = receive complete, bit 1 = send complete
-        let step: Handler = unsafe {
-            /* SAFETY: a pointer of the same size, stored as a number. */
-            core::mem::transmute(handler as usize)
-        };
-        step(mb, joycnt >> 1);
+        if let Some(step) = STEPS.get(handler as usize - 1) {
+            step(mb, joycnt >> 1);
+        }
     }
 }
 
@@ -340,15 +330,8 @@ fn sent(flags: u32) -> bool {
 /// Next step: `handler`, and note the scanline (entropy for the keys).
 fn set_handler(mb: crate::global::Loan<'_, u8>, handler: Option<Handler>) {
     {
-        set32(
-            mb,
-            SERIAL_INTR_HANDLER,
-            handler.map_or(0, |h| h as usize as u32),
-        );
-        set8(mb, SAVEDVCOUNT, unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            REG_VCOUNT.as_ptr().read_volatile()
-        } as u8);
+        set32(mb, SERIAL_INTR_HANDLER, handler.map_or(0, step_number));
+        set8(mb, SAVEDVCOUNT, REG_VCOUNT.link().read_volatile() as u8);
     }
 }
 
@@ -492,19 +475,16 @@ fn handler_check_image_response(mb: crate::global::Loan<'_, u8>, flags: u32) {
         }
         let dest = get32(mb, CUR_DEST_PTR);
         wr16(REG_JOYSTAT, (((dest & 4) + 8) << 2) as u16);
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            (dest as *mut u32).write_volatile(REG_JOY_RECV.read_volatile())
+        {
+            crate::global::Link::<u32>::mapped(dest as usize)
+                .write_volatile(REG_JOY_RECV.read_volatile())
         };
         set32(mb, CUR_DEST_PTR, dest + 4);
         let left = get16(mb, IMAGE_SIZE).wrapping_sub(1);
         set16(mb, IMAGE_SIZE, left);
         if left != 0 {
             // keep this handler
-            set8(mb, SAVEDVCOUNT, unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                REG_VCOUNT.as_ptr().read_volatile()
-            } as u8);
+            set8(mb, SAVEDVCOUNT, REG_VCOUNT.link().read_volatile() as u8);
             return;
         }
         send_counter2(mb);
@@ -575,7 +555,8 @@ fn check_boot_key_response(mb: crate::global::Loan<'_, u8>) {
 
 unsafe extern "C" {
     /// The Nintendo logo in our own cartridge header (ld_script_modern.ld).
-    static RomHeaderNintendoLogo: u8;
+    // SAFETY: the 156 bytes of the logo in the ROM's header.
+    safe static RomHeaderNintendoLogo: [u8; 156];
 }
 
 #[cfg(test)]

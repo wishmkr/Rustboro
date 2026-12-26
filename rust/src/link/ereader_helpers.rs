@@ -75,7 +75,7 @@ const _: () = {
 };
 
 static sTrainerHillTrainerTemplates_JP: Table<CArray<TrainerHillTrainer, 4>> =
-    Table((&raw const crate::data::ereader_helpers::sTrainerHillTrainerTemplates_JP).cast());
+    Table::of(&crate::data::ereader_helpers::sTrainerHillTrainerTemplates_JP);
 
 pub(crate) static sSendRecvMgr: crate::global::Global<SendRecvMgr> =
     crate::global::Global::new(zeroed());
@@ -433,10 +433,7 @@ pub fn EReaderHandleTransfer(
 }
 fn DetermineSendRecvState(mode: u8) -> u16 {
     let mut resp: u16 = 0;
-    if unsafe {
-        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-        (REG_ADDR_SIOCNT as usize as *mut u32).read_volatile()
-    } & 12
+    if crate::global::Link::<u32>::io(REG_ADDR_SIOCNT as usize).read_volatile() & 12
         == SIO_MULTI_SD as u32
         && mode != 0
     {
@@ -492,10 +489,12 @@ pub extern "C" fn EReaderHelper_SerialCallback() {
     match crate::gl!(sSendRecvMgr.state) {
         EREADER_XFR_STATE_HANDSHAKE => {
             crate::global::Link::<u16>::io(67109162_).write_volatile(EREADER_HANDSHAKE);
-            unsafe {
-                /* SAFETY: a pointer the game made itself, as in C. */
-                *(recv.as_mut_ptr() as *mut u64) = (67109152_usize as *mut u64).read_volatile()
-            };
+            let words = crate::global::Link::<u32>::io(67109152);
+            let received = [words.read_volatile(), words.at(1).read_volatile()];
+            for (i, word) in received.into_iter().enumerate() {
+                recv[2 * i] = word as u16;
+                recv[2 * i + 1] = (word >> 16) as u16;
+            }
             cnt1 = 0;
             cnt2 = 0;
             for i in 0..4u16 {
@@ -565,13 +564,11 @@ pub extern "C" fn EReaderHelper_SerialCallback() {
                 crate::global::Link::<u16>::io(67109162_)
                     .write_volatile(crate::gl!(sSendRecvMgr.checksumResult) as u16);
             }
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                volatile_write(
-                    recv.as_mut_ptr() as *mut u64,
-                    (67109152_usize as *mut u64).read_volatile(),
-                )
-            };
+            crate::global::Loan::items(&mut recv)
+                .cast::<u64>()
+                .write_volatile(
+                    crate::global::Link::<u64>::io(67109152_usize as usize).read_volatile(),
+                );
             if recv[1] == 1 || recv[1] == EREADER_CHECKSUM_ERR as u16 {
                 if crate::gl!(sSendRecvMgr.isParent) == TRUE {
                     crate::gl!(sSendRecvMgr.checksumResult = recv[1] as u8);

@@ -93,7 +93,12 @@ fn LoadPalette(a0: crate::global::Loan<'_, u8>, a1: u16, a2: u16) {
 #[inline]
 fn CreateYesNoMenu(a0: crate::global::View<'_, WindowTemplate>, a1: u16, a2: u8, a3: u8) {
     {
-        crate::menu::CreateYesNoMenu(crate::global::cell(a0.as_ptr().cast()), a1, a2, a3);
+        crate::menu::CreateYesNoMenu(
+            a0.link().cast::<crate::types::WindowTemplate>().r(),
+            a1,
+            a2,
+            a3,
+        );
     }
 }
 
@@ -277,17 +282,19 @@ fn setup_screen() -> bool {
     // Tile 1 is solid colour 1; the whole of screen 30 uses it.
     for i in 0..0x10 {
         {
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                ((VRAM + 0x20) as *mut u16).add(i).write_volatile(0x1111)
+            {
+                crate::global::Link::<u16>::vram(VRAM + 0x20)
+                    .add(i)
+                    .write_volatile(0x1111)
             }
         };
     }
     for i in 0..0x400 {
         {
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                (BG_SCREEN_30 as *mut u16).add(i).write_volatile(0x0001)
+            {
+                crate::global::Link::<u16>::vram(BG_SCREEN_30)
+                    .add(i)
+                    .write_volatile(0x0001)
             }
         };
     }

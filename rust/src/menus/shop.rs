@@ -146,7 +146,7 @@ fn LZDecompressWram(a0: crate::global::Loan<'_, u32>, a1: crate::global::Loan<'_
 #[inline]
 fn StringCopy<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringCopy(a0 as _, a1.rom().cast()).cast()
 }
@@ -154,7 +154,7 @@ fn StringCopy<'a>(
 #[inline]
 fn StringExpandPlaceholders<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringExpandPlaceholders(a0 as _, a1.rom().cast()).cast()
 }
@@ -248,24 +248,26 @@ const WIN_QUANTITY_PRICE: u8 = 4;
 const X_COORD: i32 = 1;
 const Y_COORD: i32 = 2;
 
+#[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
+static SHOP_CALLBACKS: crate::task::TaskFns<fn()> = crate::task::TaskFns::new();
 static sShopBuyMenuBgTemplates: Table<CArray<BgTemplate, 4>> =
-    Table((&raw const crate::data::shop::sShopBuyMenuBgTemplates).cast());
+    Table::of(&crate::data::shop::sShopBuyMenuBgTemplates);
 static sShopBuyMenuListTemplate: Table<ListMenuTemplate> =
-    Table((&raw const crate::data::shop::sShopBuyMenuListTemplate).cast());
+    Table::of(&crate::data::shop::sShopBuyMenuListTemplate);
 static sShopBuyMenuTextColors: Table<CArray<CArray<u8, 3>, 3>> =
-    Table((&raw const crate::data::shop::sShopBuyMenuTextColors).cast());
+    Table::of(&crate::data::shop::sShopBuyMenuTextColors);
 static sShopBuyMenuWindowTemplates: Table<CArray<WindowTemplate, 7>> =
-    Table((&raw const crate::data::shop::sShopBuyMenuWindowTemplates).cast());
+    Table::of(&crate::data::shop::sShopBuyMenuWindowTemplates);
 static sShopBuyMenuYesNoWindowTemplates: Table<WindowTemplate> =
-    Table((&raw const crate::data::shop::sShopBuyMenuYesNoWindowTemplates).cast());
+    Table::of(&crate::data::shop::sShopBuyMenuYesNoWindowTemplates);
 static sShopMenuActions_BuyQuit: Table<CArray<MenuAction, 2>> =
-    Table((&raw const crate::data::shop::sShopMenuActions_BuyQuit).cast());
+    Table::of(&crate::data::shop::sShopMenuActions_BuyQuit);
 static sShopMenuActions_BuySellQuit: Table<CArray<MenuAction, 3>> =
-    Table((&raw const crate::data::shop::sShopMenuActions_BuySellQuit).cast());
+    Table::of(&crate::data::shop::sShopMenuActions_BuySellQuit);
 static sShopMenuWindowTemplates: Table<CArray<WindowTemplate, 2>> =
-    Table((&raw const crate::data::shop::sShopMenuWindowTemplates).cast());
+    Table::of(&crate::data::shop::sShopMenuWindowTemplates);
 static sShopPurchaseYesNoFuncs: Table<YesNoFuncTable> =
-    Table((&raw const crate::data::shop::sShopPurchaseYesNoFuncs).cast());
+    Table::of(&crate::data::shop::sShopPurchaseYesNoFuncs);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sMartInfo: crate::global::Global<MartInfo> = crate::global::Global::new(zeroed());
@@ -274,8 +276,8 @@ pub(crate) static sShopData: crate::global::Slot<ShopData> = crate::global::Slot
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sListMenuItems: crate::global::Slot<ListMenuItem> = crate::global::Slot::new();
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
-pub(crate) static sItemNames: crate::global::Global<*mut CArray<u8, 16>> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sItemNames: crate::global::Global<crate::global::Link<CArray<u8, 16>>> =
+    crate::global::Global::new(crate::global::Link::NULL);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sPurchaseHistoryId: crate::global::Global<u8> = crate::global::Global::new(0);
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
@@ -360,11 +362,9 @@ pub(crate) fn Task_ShopMenu(taskId: u8) {
             Task_HandleShopMenuQuit(taskId);
         }
         _ => {
-            (unsafe {
-                /* SAFETY: the game is the only user, as in C. */
+            ({
                 (*crate::gl!(sMartInfo.menuActions).at(inputCode))
                     .func
-                    .void_u8
                     .unwrap_or_else(|| crate::c::missing())
             })(taskId);
         }
@@ -373,6 +373,7 @@ pub(crate) fn Task_ShopMenu(taskId: u8) {
 pub(crate) fn Task_HandleShopMenuBuy(taskId: u8) {
     let data: crate::global::Loan<'_, i16> =
         crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
+    SHOP_CALLBACKS.set(taskId, Some(CB2_InitBuyMenu));
     *data.at(8) = (CB2_InitBuyMenu as *const () as usize as u32 >> 16) as i16;
     *data.at(9) = CB2_InitBuyMenu as *const () as usize as u32 as i16;
     task_set_func(taskId, Some(Task_GoToBuyOrSellMenu));
@@ -381,6 +382,7 @@ pub(crate) fn Task_HandleShopMenuBuy(taskId: u8) {
 pub(crate) fn Task_HandleShopMenuSell(taskId: u8) {
     let data: crate::global::Loan<'_, i16> =
         crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
+    SHOP_CALLBACKS.set(taskId, Some(CB2_GoToSellMenu));
     *data.at(8) = (CB2_GoToSellMenu as *const () as usize as u32 >> 16) as i16;
     *data.at(9) = CB2_GoToSellMenu as *const () as usize as u32 as i16;
     task_set_func(taskId, Some(Task_GoToBuyOrSellMenu));
@@ -405,12 +407,7 @@ pub(crate) fn Task_GoToBuyOrSellMenu(taskId: u8) {
         crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0]));
     if crate::gl!(gPaletteFade.active()) == 0 {
         DestroyTask(taskId);
-        SetMainCallback2(unsafe {
-            /* SAFETY: a pointer of the same size, stored as a number. */
-            core::mem::transmute::<usize, Option<fn()>>(
-                ((*data.at(8) as u16 as i32) << 16 | *data.at(9) as u16 as i32) as usize,
-            )
-        });
+        SetMainCallback2(SHOP_CALLBACKS.get(taskId));
     }
 }
 pub(crate) fn MapPostLoadHook_ReturnToShopMenu() {
@@ -509,45 +506,26 @@ pub(crate) fn CB2_InitBuyMenu() {
 fn BuyMenuFreeMemory() {
     Free(sShopData.link().cast());
     Free(sListMenuItems.link().cast());
-    Free({
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new((crate::gl!(sItemNames) as *mut c_void).cast())
-        }
-    });
+    Free(sItemNames.get().cast());
     FreeAllWindowBuffers();
 }
 fn BuyMenuBuildListMenuTemplate() {
     sListMenuItems.alloc((crate::gl!(sMartInfo.itemCount) as u32 + 1) * 8);
-    crate::gl!(
-        sItemNames = (Alloc((crate::gl!(sMartInfo.itemCount) as u32 + 1) * 16))
-            .ptr()
-            .cast()
-    );
+    crate::gl!(sItemNames = (Alloc((crate::gl!(sMartInfo.itemCount) as u32 + 1) * 16)).cast());
     let mut i: u16 = 0;
     while i < crate::gl!(sMartInfo.itemCount) {
         BuyMenuSetListEntry(
             sListMenuItems.link().at(i).r(),
             *crate::gl!(sMartInfo.itemList).at(i),
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new((*(*sItemNames.as_ptr()).at(i)).as_mut_ptr())
-            },
+            sItemNames.get().at(i).cast::<u8>(),
         );
         i += 1;
     }
     StringCopy(
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new((*(*sItemNames.as_ptr()).at(i)).as_mut_ptr())
-        },
+        sItemNames.get().at(i).cast::<u8>(),
         crate::global::Link::table(&crate::data::strings::gText_Cancel2),
     );
-    unsafe {
-        /* SAFETY: a pointer the game made itself, as in C. */
-        (*(*sListMenuItems.as_ptr()).at(i)).name =
-            crate::global::Link::new((*(*sItemNames.as_ptr()).at(i)).as_mut_ptr())
-    };
+    (*sListMenuItems.link().at(i)).name = sItemNames.get().at(i).cast::<u8>();
     (*sListMenuItems.link().at(i)).id = LIST_CANCEL;
     crate::gl!(gMultiuseListMenuTemplate = *sShopBuyMenuListTemplate);
     crate::gl!(gMultiuseListMenuTemplate.items = sListMenuItems.link());
@@ -826,14 +804,7 @@ fn BuyMenuDisplayMessage(taskId: u8, text: crate::global::Loan<'_, u8>, callback
         FONT_NORMAL,
         GetPlayerTextSpeedDelay(),
         text,
-        {
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(
-                    core::mem::transmute::<Option<fn(u8)>, *mut c_void>(callback).cast(),
-                )
-            }
-        },
+        callback,
     );
     ScheduleBgCopyTilemapToVram(0);
 }

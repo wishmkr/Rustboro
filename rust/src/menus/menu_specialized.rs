@@ -69,7 +69,7 @@ use core::ptr::null_mut;
 /// `gContestMoveTypeTextPointers`: texts, whose addresses the data file keeps as plain pointers.
 pub(crate) static gContestMoveTypeTextPointers: crate::c::Table<
     crate::c::CArray<crate::global::Link<u8>, 5>,
-> = crate::c::Table((&raw const crate::data::contest::gContestMoveTypeTextPointers).cast());
+> = crate::c::Table::of(&crate::data::contest::gContestMoveTypeTextPointers);
 /// `ConvertIntToDecimalStringN` with this module's view of its types.
 #[inline]
 fn ConvertIntToDecimalStringN<'a>(
@@ -132,7 +132,7 @@ fn StringCompare(a0: crate::global::Loan<'_, u8>, a1: crate::global::Loan<'_, u8
 #[inline]
 fn StringCopy<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringCopy(a0 as _, a1.rom().cast()).cast()
 }
@@ -140,7 +140,7 @@ fn StringCopy<'a>(
 #[inline]
 fn StringCopyPadded<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
     a2: u8,
     a3: u16,
 ) -> crate::global::Loan<'a, u8> {
@@ -161,41 +161,41 @@ const sNextSparkleSpriteId: usize = 5;
 // Data tables (translate with cdata.py): sWindowTemplates_MailboxMenu sPlayerNameTextColors sEmptyItemName sConditionGraphScanline sConditionToLineLength sMoveRelearnerWindowTemplates sMoveRelearnerYesNoMenuTemplate sMoveRelearnerMovesListTemplate sConditionPokeball_Gfx sConditionPokeballPlaceholder_Gfx sConditionSparkle_Gfx sConditionSparkle_Pal sOam_ConditionMonPic sOam_ConditionSelectionIcon sAnim_ConditionSelectionIcon_Selected sAnim_ConditionSelectionIcon_Unselected sAnims_ConditionSelectionIcon sOam_ConditionSparkle sAnim_ConditionSparkle sAnims_ConditionSparkle sSpriteTemplate_ConditionSparkle sConditionSparkleCoords sLvlUpStatStrings
 
 static sAnims_ConditionSelectionIcon: Table<CArray<crate::global::Rom<AnimCmd>, 2>> =
-    Table((&raw const crate::data::menu_specialized::sAnims_ConditionSelectionIcon).cast());
+    Table::of(&crate::data::menu_specialized::sAnims_ConditionSelectionIcon);
 static sConditionGraphScanline: Table<ScanlineEffectParams> =
-    Table((&raw const crate::data::menu_specialized::sConditionGraphScanline).cast());
+    Table::of(&crate::data::menu_specialized::sConditionGraphScanline);
 static sConditionPokeballPlaceholder_Gfx: Table<CArray<u32, 8>> =
-    Table((&raw const crate::data::menu_specialized::sConditionPokeballPlaceholder_Gfx).cast());
+    Table::of(&crate::data::menu_specialized::sConditionPokeballPlaceholder_Gfx);
 static sConditionPokeball_Gfx: Table<CArray<u32, 64>> =
-    Table((&raw const crate::data::menu_specialized::sConditionPokeball_Gfx).cast());
+    Table::of(&crate::data::menu_specialized::sConditionPokeball_Gfx);
 static sConditionSparkleCoords: Table<CArray<CArray<i16, 2>, 10>> =
-    Table((&raw const crate::data::menu_specialized::sConditionSparkleCoords).cast());
+    Table::of(&crate::data::menu_specialized::sConditionSparkleCoords);
 static sConditionSparkle_Gfx: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::menu_specialized::sConditionSparkle_Gfx).cast());
+    Table::of(&crate::data::menu_specialized::sConditionSparkle_Gfx);
 static sConditionSparkle_Pal: Table<CArray<u32, 224>> =
-    Table((&raw const crate::data::menu_specialized::sConditionSparkle_Pal).cast());
+    Table::of(&crate::data::menu_specialized::sConditionSparkle_Pal);
 static sConditionToLineLength: Table<CArray<u8, 256>> =
-    Table((&raw const crate::data::menu_specialized::sConditionToLineLength).cast());
+    Table::of(&crate::data::menu_specialized::sConditionToLineLength);
 static sEmptyItemName: Table<CArray<u8, 1>> =
-    Table((&raw const crate::data::menu_specialized::sEmptyItemName).cast());
+    Table::of(&crate::data::menu_specialized::sEmptyItemName);
 static sLvlUpStatStrings: Table<CArray<crate::global::Link<u8>, 6>> =
-    Table((&raw const crate::data::menu_specialized::sLvlUpStatStrings).cast());
+    Table::of(&crate::data::menu_specialized::sLvlUpStatStrings);
 static sMoveRelearnerMovesListTemplate: Table<ListMenuTemplate> =
-    Table((&raw const crate::data::menu_specialized::sMoveRelearnerMovesListTemplate).cast());
+    Table::of(&crate::data::menu_specialized::sMoveRelearnerMovesListTemplate);
 static sMoveRelearnerWindowTemplates: Table<CArray<WindowTemplate, 6>> =
-    Table((&raw const crate::data::menu_specialized::sMoveRelearnerWindowTemplates).cast());
+    Table::of(&crate::data::menu_specialized::sMoveRelearnerWindowTemplates);
 static sMoveRelearnerYesNoMenuTemplate: Table<WindowTemplate> =
-    Table((&raw const crate::data::menu_specialized::sMoveRelearnerYesNoMenuTemplate).cast());
+    Table::of(&crate::data::menu_specialized::sMoveRelearnerYesNoMenuTemplate);
 static sOam_ConditionMonPic: Table<OamData> =
-    Table((&raw const crate::data::menu_specialized::sOam_ConditionMonPic).cast());
+    Table::of(&crate::data::menu_specialized::sOam_ConditionMonPic);
 static sOam_ConditionSelectionIcon: Table<OamData> =
-    Table((&raw const crate::data::menu_specialized::sOam_ConditionSelectionIcon).cast());
+    Table::of(&crate::data::menu_specialized::sOam_ConditionSelectionIcon);
 static sPlayerNameTextColors: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::menu_specialized::sPlayerNameTextColors).cast());
+    Table::of(&crate::data::menu_specialized::sPlayerNameTextColors);
 static sSpriteTemplate_ConditionSparkle: Table<SpriteTemplate> =
-    Table((&raw const crate::data::menu_specialized::sSpriteTemplate_ConditionSparkle).cast());
+    Table::of(&crate::data::menu_specialized::sSpriteTemplate_ConditionSparkle);
 static sWindowTemplates_MailboxMenu: Table<CArray<WindowTemplate, 3>> =
-    Table((&raw const crate::data::menu_specialized::sWindowTemplates_MailboxMenu).cast());
+    Table::of(&crate::data::menu_specialized::sWindowTemplates_MailboxMenu);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sMailboxWindowIds: crate::global::Global<Aligned<CArray<u8, 3>>> =

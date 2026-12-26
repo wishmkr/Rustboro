@@ -105,7 +105,7 @@ use core::ptr::null_mut;
 /// `gRoundsStringTable`: texts, whose addresses the data file keeps as plain pointers.
 pub(crate) static gRoundsStringTable: crate::c::Table<
     crate::c::CArray<crate::global::Link<u8>, 4>,
-> = crate::c::Table((&raw const crate::data::battle_message::gRoundsStringTable).cast());
+> = crate::c::Table::of(&crate::data::battle_message::gRoundsStringTable);
 /// `CopyToBgTilemapBufferRect_ChangePalette` with this module's view of its types.
 #[inline]
 fn CopyToBgTilemapBufferRect_ChangePalette(
@@ -179,7 +179,7 @@ fn ScanlineEffect_SetParams(a0: ScanlineEffectParams) {
 #[inline]
 fn StringAppend<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringAppend(a0 as _, a1.rom().cast()).cast()
 }
@@ -187,7 +187,7 @@ fn StringAppend<'a>(
 #[inline]
 fn StringCopy<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringCopy(a0 as _, a1.rom().cast()).cast()
 }
@@ -195,7 +195,7 @@ fn StringCopy<'a>(
 #[inline]
 fn StringExpandPlaceholders<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringExpandPlaceholders(a0 as _, a1.rom().cast()).cast()
 }
@@ -297,92 +297,92 @@ const WIN_TRAINER_NAME: i32 = 0;
 const WONDER_GUARD_EFFECTIVENESS: u8 = 40;
 
 static sBattleDomeFunctions: Table<CArray<Option<fn()>, 23>> =
-    Table((&raw const crate::data::battle_dome::sBattleDomeFunctions).cast());
+    Table::of(&crate::data::battle_dome::sBattleDomeFunctions);
 static sBattleDomeMatchNumberTexts: Table<CArray<crate::global::Link<u8>, 15>> =
-    Table((&raw const crate::data::battle_dome::sBattleDomeMatchNumberTexts).cast());
+    Table::of(&crate::data::battle_dome::sBattleDomeMatchNumberTexts);
 static sBattleDomeOpponentStatsTexts: Table<CArray<crate::global::Link<u8>, 43>> =
-    Table((&raw const crate::data::battle_dome::sBattleDomeOpponentStatsTexts).cast());
+    Table::of(&crate::data::battle_dome::sBattleDomeOpponentStatsTexts);
 static sBattleDomeOpponentStyleTexts: Table<CArray<crate::global::Link<u8>, 32>> =
-    Table((&raw const crate::data::battle_dome::sBattleDomeOpponentStyleTexts).cast());
+    Table::of(&crate::data::battle_dome::sBattleDomeOpponentStyleTexts);
 static sBattleDomePotentialTexts: Table<CArray<crate::global::Link<u8>, 17>> =
-    Table((&raw const crate::data::battle_dome::sBattleDomePotentialTexts).cast());
+    Table::of(&crate::data::battle_dome::sBattleDomePotentialTexts);
 static sBattleDomeWinTexts: Table<CArray<crate::global::Link<u8>, 7>> =
-    Table((&raw const crate::data::battle_dome::sBattleDomeWinTexts).cast());
+    Table::of(&crate::data::battle_dome::sBattleDomeWinTexts);
 static sBattleStyleMovePoints: Table<CArray<CArray<u8, 16>, 355>> =
-    Table((&raw const crate::data::battle_dome::sBattleStyleMovePoints).cast());
+    Table::of(&crate::data::battle_dome::sBattleStyleMovePoints);
 static sBattleStyleThresholds: Table<CArray<CArray<u8, 16>, 31>> =
-    Table((&raw const crate::data::battle_dome::sBattleStyleThresholds).cast());
+    Table::of(&crate::data::battle_dome::sBattleStyleThresholds);
 static sCancelButtonSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::battle_dome::sCancelButtonSpriteTemplate).cast());
+    Table::of(&crate::data::battle_dome::sCancelButtonSpriteTemplate);
 static sCompetitorRangeByMatch: Table<CArray<CArray<u8, 3>, 15>> =
-    Table((&raw const crate::data::battle_dome::sCompetitorRangeByMatch).cast());
+    Table::of(&crate::data::battle_dome::sCompetitorRangeByMatch);
 static sExitButtonSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::battle_dome::sExitButtonSpriteTemplate).cast());
+    Table::of(&crate::data::battle_dome::sExitButtonSpriteTemplate);
 static sHorizontalScrollArrowSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::battle_dome::sHorizontalScrollArrowSpriteTemplate).cast());
+    Table::of(&crate::data::battle_dome::sHorizontalScrollArrowSpriteTemplate);
 static sIdToMatchNumber: Table<CArray<CArray<u8, 4>, 16>> =
-    Table((&raw const crate::data::battle_dome::sIdToMatchNumber).cast());
+    Table::of(&crate::data::battle_dome::sIdToMatchNumber);
 static sIdToOpponentId: Table<CArray<CArray<u8, 4>, 16>> =
-    Table((&raw const crate::data::battle_dome::sIdToOpponentId).cast());
+    Table::of(&crate::data::battle_dome::sIdToOpponentId);
 static sInfoCardBgTemplates: Table<CArray<BgTemplate, 4>> =
-    Table((&raw const crate::data::battle_dome::sInfoCardBgTemplates).cast());
+    Table::of(&crate::data::battle_dome::sInfoCardBgTemplates);
 static sInfoCardWindowTemplates: Table<CArray<WindowTemplate, 19>> =
-    Table((&raw const crate::data::battle_dome::sInfoCardWindowTemplates).cast());
+    Table::of(&crate::data::battle_dome::sInfoCardWindowTemplates);
 static sInfoTrainerMonX: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::battle_dome::sInfoTrainerMonX).cast());
+    Table::of(&crate::data::battle_dome::sInfoTrainerMonX);
 static sInfoTrainerMonY: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::battle_dome::sInfoTrainerMonY).cast());
+    Table::of(&crate::data::battle_dome::sInfoTrainerMonY);
 static sLastMatchCardNum: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::battle_dome::sLastMatchCardNum).cast());
+    Table::of(&crate::data::battle_dome::sLastMatchCardNum);
 static sLeftTrainerMonX: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::battle_dome::sLeftTrainerMonX).cast());
+    Table::of(&crate::data::battle_dome::sLeftTrainerMonX);
 static sLeftTrainerMonY: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::battle_dome::sLeftTrainerMonY).cast());
+    Table::of(&crate::data::battle_dome::sLeftTrainerMonY);
 static sRightTrainerMonX: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::battle_dome::sRightTrainerMonX).cast());
+    Table::of(&crate::data::battle_dome::sRightTrainerMonX);
 static sRightTrainerMonY: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::battle_dome::sRightTrainerMonY).cast());
+    Table::of(&crate::data::battle_dome::sRightTrainerMonY);
 static sSpeciesNameTextYCoords: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::battle_dome::sSpeciesNameTextYCoords).cast());
+    Table::of(&crate::data::battle_dome::sSpeciesNameTextYCoords);
 static sStatTextOffsets: Table<CArray<u8, 5>> =
-    Table((&raw const crate::data::battle_dome::sStatTextOffsets).cast());
+    Table::of(&crate::data::battle_dome::sStatTextOffsets);
 static sTournamentIdToPairedTrainerIds: Table<CArray<u8, 16>> =
-    Table((&raw const crate::data::battle_dome::sTournamentIdToPairedTrainerIds).cast());
+    Table::of(&crate::data::battle_dome::sTournamentIdToPairedTrainerIds);
 static sTourneyTreeBgTemplates: Table<CArray<BgTemplate, 4>> =
-    Table((&raw const crate::data::battle_dome::sTourneyTreeBgTemplates).cast());
+    Table::of(&crate::data::battle_dome::sTourneyTreeBgTemplates);
 static sTourneyTreeButtonsSpriteSheet: Table<CArray<CompressedSpriteSheet, 2>> =
-    Table((&raw const crate::data::battle_dome::sTourneyTreeButtonsSpriteSheet).cast());
+    Table::of(&crate::data::battle_dome::sTourneyTreeButtonsSpriteSheet);
 static sTourneyTreeCursorMovementMap: Table<CArray<CArray<CArray<u8, 4>, 5>, 32>> =
-    Table((&raw const crate::data::battle_dome::sTourneyTreeCursorMovementMap).cast());
+    Table::of(&crate::data::battle_dome::sTourneyTreeCursorMovementMap);
 static sTourneyTreeLineSectionArrayCounts: Table<CArray<CArray<u8, 4>, 16>> =
-    Table((&raw const crate::data::battle_dome::sTourneyTreeLineSectionArrayCounts).cast());
+    Table::of(&crate::data::battle_dome::sTourneyTreeLineSectionArrayCounts);
 static sTourneyTreeLineSections: Table<
     CArray<CArray<crate::global::Link<TourneyTreeLineSection>, 4>, 16>,
-> = Table((&raw const crate::data::battle_dome::sTourneyTreeLineSections).cast());
+> = Table::of(&crate::data::battle_dome::sTourneyTreeLineSections);
 static sTourneyTreePokeballCoords: Table<CArray<CArray<u8, 2>, 31>> =
-    Table((&raw const crate::data::battle_dome::sTourneyTreePokeballCoords).cast());
+    Table::of(&crate::data::battle_dome::sTourneyTreePokeballCoords);
 static sTourneyTreePokeballSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::battle_dome::sTourneyTreePokeballSpriteTemplate).cast());
+    Table::of(&crate::data::battle_dome::sTourneyTreePokeballSpriteTemplate);
 static sTourneyTreeScanlineEffectParams: Table<ScanlineEffectParams> =
-    Table((&raw const crate::data::battle_dome::sTourneyTreeScanlineEffectParams).cast());
+    Table::of(&crate::data::battle_dome::sTourneyTreeScanlineEffectParams);
 static sTourneyTreeTrainerIds: Table<CArray<u8, 16>> =
-    Table((&raw const crate::data::battle_dome::sTourneyTreeTrainerIds).cast());
+    Table::of(&crate::data::battle_dome::sTourneyTreeTrainerIds);
 static sTourneyTreeTrainerIds2: Table<CArray<u8, 16>> =
-    Table((&raw const crate::data::battle_dome::sTourneyTreeTrainerIds2).cast());
+    Table::of(&crate::data::battle_dome::sTourneyTreeTrainerIds2);
 static sTourneyTreeTrainerOpponentIds: Table<CArray<u8, 16>> =
-    Table((&raw const crate::data::battle_dome::sTourneyTreeTrainerOpponentIds).cast());
+    Table::of(&crate::data::battle_dome::sTourneyTreeTrainerOpponentIds);
 static sTourneyTreeWindowTemplates: Table<CArray<WindowTemplate, 4>> =
-    Table((&raw const crate::data::battle_dome::sTourneyTreeWindowTemplates).cast());
+    Table::of(&crate::data::battle_dome::sTourneyTreeWindowTemplates);
 static sTrainerAndRoundToLastMatchCardNum: Table<CArray<CArray<u8, 4>, 8>> =
-    Table((&raw const crate::data::battle_dome::sTrainerAndRoundToLastMatchCardNum).cast());
+    Table::of(&crate::data::battle_dome::sTrainerAndRoundToLastMatchCardNum);
 static sTrainerNamePositions: Table<CArray<CArray<u8, 2>, 16>> =
-    Table((&raw const crate::data::battle_dome::sTrainerNamePositions).cast());
+    Table::of(&crate::data::battle_dome::sTrainerNamePositions);
 static sVerticalScrollArrowSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::battle_dome::sVerticalScrollArrowSpriteTemplate).cast());
+    Table::of(&crate::data::battle_dome::sVerticalScrollArrowSpriteTemplate);
 static sWinStreakFlags: Table<CArray<CArray<u32, 2>, 2>> =
-    Table((&raw const crate::data::battle_dome::sWinStreakFlags).cast());
+    Table::of(&crate::data::battle_dome::sWinStreakFlags);
 static sWinStreakMasks: Table<CArray<CArray<u32, 2>, 2>> =
-    Table((&raw const crate::data::battle_dome::sWinStreakMasks).cast());
+    Table::of(&crate::data::battle_dome::sWinStreakMasks);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub static gPlayerPartyLostHP: crate::global::Global<u32> = crate::global::Global::new(0);
@@ -4554,13 +4554,14 @@ pub(crate) fn ResolveDomeRoundWinners() {
                 [TrainerIdToTournamentId(gTrainerBattleOpponent_A.get())]
             .set_isEliminated(TRUE as u16)
         );
-        unsafe {
-            /* SAFETY: a pointer the game made itself, as in C. */
-            (*gSaveBlock2Ptr.r().as_ptr()).frontier.domeTrainers
-                [TrainerIdToTournamentId(gTrainerBattleOpponent_A.get())]
-            .set_eliminatedAt(crate::gl!(
-                (crate::save_blocks::save2()).frontier.curChallengeBattleNum
-            ))
+        {
+            crate::gl!(
+                (gSaveBlock2Ptr.r()).frontier.domeTrainers
+                    [TrainerIdToTournamentId(gTrainerBattleOpponent_A.get())]
+                .set_eliminatedAt(crate::gl!(
+                    (crate::save_blocks::save2()).frontier.curChallengeBattleNum
+                ))
+            )
         };
         crate::gl!(
             (gSaveBlock2Ptr.r()).frontier.domeWinningMoves
@@ -4578,13 +4579,13 @@ pub(crate) fn ResolveDomeRoundWinners() {
                 [TrainerIdToTournamentId(TRAINER_PLAYER)]
             .set_isEliminated(TRUE as u16)
         );
-        unsafe {
-            /* SAFETY: a pointer the game made itself, as in C. */
-            (*gSaveBlock2Ptr.r().as_ptr()).frontier.domeTrainers
-                [TrainerIdToTournamentId(TRAINER_PLAYER)]
-            .set_eliminatedAt(crate::gl!(
-                (crate::save_blocks::save2()).frontier.curChallengeBattleNum
-            ))
+        {
+            crate::gl!(
+                (gSaveBlock2Ptr.r()).frontier.domeTrainers[TrainerIdToTournamentId(TRAINER_PLAYER)]
+                    .set_eliminatedAt(crate::gl!(
+                        (crate::save_blocks::save2()).frontier.curChallengeBattleNum
+                    ))
+            )
         };
         crate::gl!(
             (gSaveBlock2Ptr.r()).frontier.domeWinningMoves

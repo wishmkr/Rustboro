@@ -503,7 +503,7 @@ pub(crate) static sPopulateMatchCallStringVarFuncs: [RomPtr<u8>; 6] = [
 ];
 
 pub(crate) static sMatchCallTextStringVars: [RomPtr<u8>; 3] = [
-    RomPtr((crate::gl!(&raw @at crate::string_util::gStringVar1;)).cast::<u8>()),
+    RomPtr(crate::string_util::gStringVar1.as_ptr().cast::<u8>()),
     RomPtr((&raw const crate::string_util::gStringVar2).cast::<u8>()),
     RomPtr((&raw const crate::string_util::gStringVar3).cast::<u8>()),
 ];

@@ -187,7 +187,7 @@ fn LoadSpriteSheet(a0: crate::global::Loan<'_, SpriteSheet>) -> u16 {
 #[inline]
 fn StringCopy<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringCopy(a0 as _, a1.rom().cast()).cast()
 }
@@ -1012,121 +1012,119 @@ const WIN_PLAY_AGAIN: i32 = 0;
 const WIN_YES_NO: i32 = 1;
 
 static moveDelays_0: Table<CArray<u8, 2>> =
-    Table((&raw const crate::data::dodrio_berry_picking::moveDelays_0).cast());
+    Table::of(&crate::data::dodrio_berry_picking::moveDelays_0);
 static sActiveColumnMap: Table<CArray<CArray<CArray<u8, 11>, 5>, 5>> =
-    Table((&raw const crate::data::dodrio_berry_picking::sActiveColumnMap).cast());
+    Table::of(&crate::data::dodrio_berry_picking::sActiveColumnMap);
 static sAnims_Berry: Table<CArray<crate::global::Rom<AnimCmd>, 9>> =
-    Table((&raw const crate::data::dodrio_berry_picking::sAnims_Berry).cast());
+    Table::of(&crate::data::dodrio_berry_picking::sAnims_Berry);
 static sAnims_Cloud: Table<CArray<crate::global::Rom<AnimCmd>, 1>> =
-    Table((&raw const crate::data::dodrio_berry_picking::sAnims_Cloud).cast());
+    Table::of(&crate::data::dodrio_berry_picking::sAnims_Cloud);
 static sAnims_Dodrio: Table<CArray<crate::global::Rom<AnimCmd>, 5>> =
-    Table((&raw const crate::data::dodrio_berry_picking::sAnims_Dodrio).cast());
+    Table::of(&crate::data::dodrio_berry_picking::sAnims_Dodrio);
 static sAnims_StatusBar: Table<CArray<crate::global::Rom<AnimCmd>, 3>> =
-    Table((&raw const crate::data::dodrio_berry_picking::sAnims_StatusBar).cast());
+    Table::of(&crate::data::dodrio_berry_picking::sAnims_StatusBar);
 static sBerries_Gfx: Table<CArray<u32, 109>> =
-    Table((&raw const crate::data::dodrio_berry_picking::sBerries_Gfx).cast());
+    Table::of(&crate::data::dodrio_berry_picking::sBerries_Gfx);
 static sBerries_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::dodrio_berry_picking::sBerries_Pal).cast());
+    Table::of(&crate::data::dodrio_berry_picking::sBerries_Pal);
 static sBerryFallDelays: Table<CArray<CArray<u8, 3>, 3>> =
-    Table((&raw const crate::data::dodrio_berry_picking::sBerryFallDelays).cast());
+    Table::of(&crate::data::dodrio_berry_picking::sBerryFallDelays);
 static sBerryIconXCoords: Table<CArray<i16, 4>> =
-    Table((&raw const crate::data::dodrio_berry_picking::sBerryIconXCoords).cast());
+    Table::of(&crate::data::dodrio_berry_picking::sBerryIconXCoords);
 static sBerryScoreMultipliers: Table<CArray<i16, 4>> =
-    Table((&raw const crate::data::dodrio_berry_picking::sBerryScoreMultipliers).cast());
+    Table::of(&crate::data::dodrio_berry_picking::sBerryScoreMultipliers);
 static sBgTemplates: Table<CArray<BgTemplate, 4>> =
-    Table((&raw const crate::data::dodrio_berry_picking::sBgTemplates).cast());
-static sBg_Gfx: Table<CArray<u32, 548>> =
-    Table((&raw const crate::data::dodrio_berry_picking::sBg_Gfx).cast());
-static sBg_Pal: Table<CArray<u16, 32>> =
-    Table((&raw const crate::data::dodrio_berry_picking::sBg_Pal).cast());
+    Table::of(&crate::data::dodrio_berry_picking::sBgTemplates);
+static sBg_Gfx: Table<CArray<u32, 548>> = Table::of(&crate::data::dodrio_berry_picking::sBg_Gfx);
+static sBg_Pal: Table<CArray<u16, 32>> = Table::of(&crate::data::dodrio_berry_picking::sBg_Pal);
 static sBg_Tilemap: Table<CArray<u32, 155>> =
-    Table((&raw const crate::data::dodrio_berry_picking::sBg_Tilemap).cast());
+    Table::of(&crate::data::dodrio_berry_picking::sBg_Tilemap);
 static sCloudStartCoords: Table<CArray<CArray<i16, 2>, 2>> =
-    Table((&raw const crate::data::dodrio_berry_picking::sCloudStartCoords).cast());
+    Table::of(&crate::data::dodrio_berry_picking::sCloudStartCoords);
 static sCloud_Gfx: Table<CArray<u32, 82>> =
-    Table((&raw const crate::data::dodrio_berry_picking::sCloud_Gfx).cast());
+    Table::of(&crate::data::dodrio_berry_picking::sCloud_Gfx);
 static sCloud_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::dodrio_berry_picking::sCloud_Pal).cast());
+    Table::of(&crate::data::dodrio_berry_picking::sCloud_Pal);
 static sDebug_BerryResults: Table<CArray<CArray<u16, 4>, 5>> =
-    Table((&raw const crate::data::dodrio_berry_picking::sDebug_BerryResults).cast());
+    Table::of(&crate::data::dodrio_berry_picking::sDebug_BerryResults);
 static sDebug_PlayerNames: Table<CArray<crate::global::Link<u8>, 5>> =
-    Table((&raw const crate::data::dodrio_berry_picking::sDebug_PlayerNames).cast());
+    Table::of(&crate::data::dodrio_berry_picking::sDebug_PlayerNames);
 static sDifficultyThresholds: Table<CArray<u8, 7>> =
-    Table((&raw const crate::data::dodrio_berry_picking::sDifficultyThresholds).cast());
+    Table::of(&crate::data::dodrio_berry_picking::sDifficultyThresholds);
 static sDodrioHeadToColumnMap: Table<CArray<CArray<CArray<u8, 3>, 5>, 5>> =
-    Table((&raw const crate::data::dodrio_berry_picking::sDodrioHeadToColumnMap).cast());
+    Table::of(&crate::data::dodrio_berry_picking::sDodrioHeadToColumnMap);
 static sDodrioNeighborMap: Table<CArray<CArray<CArray<u8, 3>, 5>, 5>> =
-    Table((&raw const crate::data::dodrio_berry_picking::sDodrioNeighborMap).cast());
+    Table::of(&crate::data::dodrio_berry_picking::sDodrioNeighborMap);
 static sDodrioNormal_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::dodrio_berry_picking::sDodrioNormal_Pal).cast());
+    Table::of(&crate::data::dodrio_berry_picking::sDodrioNormal_Pal);
 static sDodrioShiny_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::dodrio_berry_picking::sDodrioShiny_Pal).cast());
+    Table::of(&crate::data::dodrio_berry_picking::sDodrioShiny_Pal);
 static sDodrio_Gfx: Table<CArray<u32, 1159>> =
-    Table((&raw const crate::data::dodrio_berry_picking::sDodrio_Gfx).cast());
+    Table::of(&crate::data::dodrio_berry_picking::sDodrio_Gfx);
 static sGfxFuncs: Table<CArray<sGfxFuncs_0_t, 10>> =
-    Table((&raw const crate::data::dodrio_berry_picking::sGfxFuncs).cast());
+    Table::of(&crate::data::dodrio_berry_picking::sGfxFuncs);
 static sLeaderFuncs: Table<CArray<Option<fn()>, 12>> =
-    Table((&raw const crate::data::dodrio_berry_picking::sLeaderFuncs).cast());
+    Table::of(&crate::data::dodrio_berry_picking::sLeaderFuncs);
 static sMemberFuncs: Table<CArray<Option<fn()>, 12>> =
-    Table((&raw const crate::data::dodrio_berry_picking::sMemberFuncs).cast());
+    Table::of(&crate::data::dodrio_berry_picking::sMemberFuncs);
 static sNameWindowCoords: Table<CArray<crate::global::Link<WinCoords>, 5>> =
-    Table((&raw const crate::data::dodrio_berry_picking::sNameWindowCoords).cast());
+    Table::of(&crate::data::dodrio_berry_picking::sNameWindowCoords);
 static sOamData_16x16_Priority0: Table<OamData> =
-    Table((&raw const crate::data::dodrio_berry_picking::sOamData_16x16_Priority0).cast());
+    Table::of(&crate::data::dodrio_berry_picking::sOamData_16x16_Priority0);
 static sOamData_Berry: Table<OamData> =
-    Table((&raw const crate::data::dodrio_berry_picking::sOamData_Berry).cast());
+    Table::of(&crate::data::dodrio_berry_picking::sOamData_Berry);
 static sOamData_Cloud: Table<OamData> =
-    Table((&raw const crate::data::dodrio_berry_picking::sOamData_Cloud).cast());
+    Table::of(&crate::data::dodrio_berry_picking::sOamData_Cloud);
 static sOamData_Dodrio: Table<OamData> =
-    Table((&raw const crate::data::dodrio_berry_picking::sOamData_Dodrio).cast());
+    Table::of(&crate::data::dodrio_berry_picking::sOamData_Dodrio);
 static sPlayerIdAtColumn: Table<CArray<CArray<u8, 11>, 5>> =
-    Table((&raw const crate::data::dodrio_berry_picking::sPlayerIdAtColumn).cast());
+    Table::of(&crate::data::dodrio_berry_picking::sPlayerIdAtColumn);
 static sPrizeBerryIds: Table<CArray<CArray<u8, 10>, 3>> =
-    Table((&raw const crate::data::dodrio_berry_picking::sPrizeBerryIds).cast());
+    Table::of(&crate::data::dodrio_berry_picking::sPrizeBerryIds);
 static sRankingTexts: Table<CArray<crate::global::Link<u8>, 5>> =
-    Table((&raw const crate::data::dodrio_berry_picking::sRankingTexts).cast());
+    Table::of(&crate::data::dodrio_berry_picking::sRankingTexts);
 static sRankingYCoords: Table<CArray<u16, 5>> =
-    Table((&raw const crate::data::dodrio_berry_picking::sRankingYCoords).cast());
+    Table::of(&crate::data::dodrio_berry_picking::sRankingYCoords);
 static sRecordNumMaxDigits: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::dodrio_berry_picking::sRecordNumMaxDigits).cast());
+    Table::of(&crate::data::dodrio_berry_picking::sRecordNumMaxDigits);
 static sRecordNumYCoords: Table<CArray<CArray<u8, 2>, 3>> =
-    Table((&raw const crate::data::dodrio_berry_picking::sRecordNumYCoords).cast());
+    Table::of(&crate::data::dodrio_berry_picking::sRecordNumYCoords);
 static sRecordTextYCoords: Table<CArray<CArray<u8, 2>, 3>> =
-    Table((&raw const crate::data::dodrio_berry_picking::sRecordTextYCoords).cast());
+    Table::of(&crate::data::dodrio_berry_picking::sRecordTextYCoords);
 static sRecordsTexts: Table<CArray<crate::global::Link<u8>, 3>> =
-    Table((&raw const crate::data::dodrio_berry_picking::sRecordsTexts).cast());
+    Table::of(&crate::data::dodrio_berry_picking::sRecordsTexts);
 static sResultsXCoords: Table<CArray<u16, 4>> =
-    Table((&raw const crate::data::dodrio_berry_picking::sResultsXCoords).cast());
+    Table::of(&crate::data::dodrio_berry_picking::sResultsXCoords);
 static sResultsYCoords: Table<CArray<u16, 5>> =
-    Table((&raw const crate::data::dodrio_berry_picking::sResultsYCoords).cast());
+    Table::of(&crate::data::dodrio_berry_picking::sResultsYCoords);
 static sStatus_Gfx: Table<CArray<u32, 37>> =
-    Table((&raw const crate::data::dodrio_berry_picking::sStatus_Gfx).cast());
+    Table::of(&crate::data::dodrio_berry_picking::sStatus_Gfx);
 static sStatus_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::dodrio_berry_picking::sStatus_Pal).cast());
+    Table::of(&crate::data::dodrio_berry_picking::sStatus_Pal);
 static sTextColorTable: Table<CArray<CArray<u8, 3>, 4>> =
-    Table((&raw const crate::data::dodrio_berry_picking::sTextColorTable).cast());
+    Table::of(&crate::data::dodrio_berry_picking::sTextColorTable);
 static sTreeBorderLeft_Tilemap: Table<CArray<u32, 147>> =
-    Table((&raw const crate::data::dodrio_berry_picking::sTreeBorderLeft_Tilemap).cast());
+    Table::of(&crate::data::dodrio_berry_picking::sTreeBorderLeft_Tilemap);
 static sTreeBorderRight_Tilemap: Table<CArray<u32, 148>> =
-    Table((&raw const crate::data::dodrio_berry_picking::sTreeBorderRight_Tilemap).cast());
+    Table::of(&crate::data::dodrio_berry_picking::sTreeBorderRight_Tilemap);
 static sTreeBorderXPos: Table<CArray<u8, 5>> =
-    Table((&raw const crate::data::dodrio_berry_picking::sTreeBorderXPos).cast());
+    Table::of(&crate::data::dodrio_berry_picking::sTreeBorderXPos);
 static sTreeBorder_Gfx: Table<CArray<u32, 883>> =
-    Table((&raw const crate::data::dodrio_berry_picking::sTreeBorder_Gfx).cast());
+    Table::of(&crate::data::dodrio_berry_picking::sTreeBorder_Gfx);
 static sUnsharedColumns: Table<CArray<CArray<u8, 5>, 5>> =
-    Table((&raw const crate::data::dodrio_berry_picking::sUnsharedColumns).cast());
+    Table::of(&crate::data::dodrio_berry_picking::sUnsharedColumns);
 static sWindowTemplate_CommStandby: Table<WindowTemplate> =
-    Table((&raw const crate::data::dodrio_berry_picking::sWindowTemplate_CommStandby).cast());
+    Table::of(&crate::data::dodrio_berry_picking::sWindowTemplate_CommStandby);
 static sWindowTemplate_DroppedOut: Table<WindowTemplate> =
-    Table((&raw const crate::data::dodrio_berry_picking::sWindowTemplate_DroppedOut).cast());
+    Table::of(&crate::data::dodrio_berry_picking::sWindowTemplate_DroppedOut);
 static sWindowTemplate_Prize: Table<WindowTemplate> =
-    Table((&raw const crate::data::dodrio_berry_picking::sWindowTemplate_Prize).cast());
+    Table::of(&crate::data::dodrio_berry_picking::sWindowTemplate_Prize);
 static sWindowTemplates_PlayAgain: Table<CArray<WindowTemplate, 2>> =
-    Table((&raw const crate::data::dodrio_berry_picking::sWindowTemplates_PlayAgain).cast());
+    Table::of(&crate::data::dodrio_berry_picking::sWindowTemplates_PlayAgain);
 static sWindowTemplates_Records: Table<WindowTemplate> =
-    Table((&raw const crate::data::dodrio_berry_picking::sWindowTemplates_Records).cast());
+    Table::of(&crate::data::dodrio_berry_picking::sWindowTemplates_Records);
 static sWindowTemplates_Results: Table<CArray<WindowTemplate, 2>> =
-    Table((&raw const crate::data::dodrio_berry_picking::sWindowTemplates_Results).cast());
+    Table::of(&crate::data::dodrio_berry_picking::sWindowTemplates_Results);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sGame: crate::global::Slot<DodrioGame> = crate::global::Slot::new();
@@ -1657,17 +1655,7 @@ pub(crate) fn DoResults() {
         }
         2 => {
             playAgainState = GetPlayAgainState();
-            if SendBlock(
-                0,
-                {
-                    unsafe {
-                        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                        crate::global::Link::new((&raw mut playAgainState as *mut c_void).cast())
-                    }
-                },
-                1,
-            ) != 0
-            {
+            if SendBlock(0, crate::global::Loan::of(&mut playAgainState).cast(), 1) != 0 {
                 crate::gl!((sGame.r()).state += 1);
             }
         }
@@ -1746,17 +1734,7 @@ pub(crate) fn AskPlayAgain() {
         }
         5 => {
             playAgainState = GetPlayAgainState();
-            if SendBlock(
-                0,
-                {
-                    unsafe {
-                        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                        crate::global::Link::new((&raw mut playAgainState as *mut c_void).cast())
-                    }
-                },
-                1,
-            ) != 0
-            {
+            if SendBlock(0, crate::global::Loan::of(&mut playAgainState).cast(), 1) != 0 {
                 crate::gl!((sGame.r()).playersReceived = 0);
                 crate::gl!((sGame.r()).state += 1);
             }

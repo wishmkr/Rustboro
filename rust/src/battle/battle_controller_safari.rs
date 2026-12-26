@@ -78,7 +78,7 @@ const sSpeedX: usize = 0;
 // Data tables (translate with cdata.py): sSafariBufferCommands
 
 static sSafariBufferCommands: Table<CArray<Option<fn()>, 57>> =
-    Table((&raw const crate::data::battle_controller_safari::sSafariBufferCommands).cast());
+    Table::of(&crate::data::battle_controller_safari::sSafariBufferCommands);
 
 fn SpriteCB_Null4() {}
 pub fn SetControllerToSafari() {

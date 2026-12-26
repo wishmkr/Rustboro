@@ -31,78 +31,38 @@ use core::ffi::c_void;
 use core::ptr::null_mut;
 // Data tables (translate with cdata.py): AgbLibFlashVersion sSetupInfos
 
-static sSetupInfos: Table<CArray<*mut FlashSetupInfo, 3>> =
-    Table((&raw const crate::data::agb_flash_1m::sSetupInfos).cast());
+static sSetupInfos: Table<CArray<crate::global::Link<FlashSetupInfo>, 3>> =
+    Table::of(&crate::data::agb_flash_1m::sSetupInfos);
 
 #[unsafe(no_mangle)]
 pub fn IdentifyFlash() -> u16 {
     crate::global::Link::<u16>::io(67109380_)
         .write_volatile(crate::global::Link::<u16>::io(67109380_).read_volatile() & 65532 | 3);
     let flashId: u16 = ReadFlashId();
-    let mut setupInfo: *mut *mut FlashSetupInfo = sSetupInfos.as_ptr().cast_mut();
+    let mut setupInfo = crate::global::Link::first(&sSetupInfos);
     let mut result: u16 = 1;
     loop {
-        if unsafe {
-            /* SAFETY: a pointer the game made itself, as in C. */
-            (*(*setupInfo)).r#type.ids.separate.makerId
-        } == 0
-        {
+        if { crate::gl!(((*setupInfo).r()).r#type.ids).joined() as u8 } == 0 {
             break;
         }
-        if flashId
-            == unsafe {
-                /* SAFETY: a pointer the game made itself, as in C. */
-                (*(*setupInfo)).r#type.ids.joined
-            }
-        {
+        if flashId == { crate::gl!(((*setupInfo).r()).r#type.ids).joined() } {
             result = 0;
             break;
         }
         setupInfo = setupInfo.at(1);
     }
-    crate::gl!(
-        ProgramFlashByte = unsafe {
-            /* SAFETY: a pointer the game made itself, as in C. */
-            (*(*setupInfo)).programFlashByte
-        }
-    );
-    crate::gl!(
-        ProgramFlashSector = unsafe {
-            /* SAFETY: a pointer the game made itself, as in C. */
-            (*(*setupInfo)).programFlashSector
-        }
-    );
-    crate::gl!(
-        EraseFlashChip = unsafe {
-            /* SAFETY: a pointer the game made itself, as in C. */
-            (*(*setupInfo)).eraseFlashChip
-        }
-    );
-    crate::gl!(
-        EraseFlashSector = unsafe {
-            /* SAFETY: a pointer the game made itself, as in C. */
-            (*(*setupInfo)).eraseFlashSector
-        }
-    );
-    crate::gl!(
-        WaitForFlashWrite = unsafe {
-            /* SAFETY: a pointer the game made itself, as in C. */
-            (*(*setupInfo)).WaitForFlashWrite
-        }
-    );
-    crate::gl!(
-        gFlashMaxTime = unsafe {
-            /* SAFETY: a pointer the game made itself, as in C. */
-            (*(*setupInfo)).maxTime.ptr()
-        }
-    );
-    gFlash.follow(unsafe {
-        /* SAFETY: one of the setup tables, which are in ROM. */
-        crate::global::Link::new(&raw mut (*(*setupInfo)).r#type)
-    });
+    crate::gl!(ProgramFlashByte = { crate::gl!(((*setupInfo).r()).programFlashByte) });
+    crate::gl!(ProgramFlashSector = { crate::gl!(((*setupInfo).r()).programFlashSector) });
+    crate::gl!(EraseFlashChip = { crate::gl!(((*setupInfo).r()).eraseFlashChip) });
+    crate::gl!(EraseFlashSector = { crate::gl!(((*setupInfo).r()).eraseFlashSector) });
+    crate::gl!(WaitForFlashWrite = { crate::gl!(((*setupInfo).r()).WaitForFlashWrite) });
+    crate::gl!(gFlashMaxTime = { crate::gl!(((*setupInfo).r()).maxTime) });
+    gFlash.follow(crate::global::Loan::to(crate::gl!(
+        &((*setupInfo).r()).r#type
+    )));
     result
 }
-pub fn WaitForFlashWrite_Common(phase: u8, addr: *mut u8, lastData: u8) -> u16 {
+pub fn WaitForFlashWrite_Common(phase: u8, addr: crate::global::Loan<'_, u8>, lastData: u8) -> u16 {
     let mut result: u16 = 0;
     let mut status: u8 = 0;
     StartFlashTimer(phase);

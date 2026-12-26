@@ -55,7 +55,7 @@ const tEnvironment: usize = 1;
 // Data tables (translate with cdata.py): sBattleIntroSlideFuncs
 
 static sBattleIntroSlideFuncs: Table<CArray<Option<fn(u8)>, 10>> =
-    Table((&raw const crate::data::battle_intro::sBattleIntroSlideFuncs).cast());
+    Table::of(&crate::data::battle_intro::sBattleIntroSlideFuncs);
 
 /// `CpuSet` with this module's view of its types.
 #[inline]

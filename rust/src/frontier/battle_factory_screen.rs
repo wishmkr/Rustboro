@@ -364,82 +364,76 @@ const SWAP_WIN_SPECIES_AT_FADE: u8 = 7;
 const SWAP_WIN_TITLE: u8 = 0;
 const SWAP_WIN_YES_NO: u8 = 4;
 
+#[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
+static FOLLOW_UPS: crate::task::TaskFns<fn(u8)> = crate::task::TaskFns::new();
 static sMenuOptionTextColors: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::battle_factory_screen::sMenuOptionTextColors).cast());
+    Table::of(&crate::data::battle_factory_screen::sMenuOptionTextColors);
 static sMonPicBg_Gfx: Table<CArray<u16, 48>> =
-    Table((&raw const crate::data::battle_factory_screen::sMonPicBg_Gfx).cast());
+    Table::of(&crate::data::battle_factory_screen::sMonPicBg_Gfx);
 static sMonPicBg_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::battle_factory_screen::sMonPicBg_Pal).cast());
+    Table::of(&crate::data::battle_factory_screen::sMonPicBg_Pal);
 static sMonPicBg_Tilemap: Table<CArray<u8, 256>> =
-    Table((&raw const crate::data::battle_factory_screen::sMonPicBg_Tilemap).cast());
+    Table::of(&crate::data::battle_factory_screen::sMonPicBg_Tilemap);
 static sPokeballGray_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::battle_factory_screen::sPokeballGray_Pal).cast());
+    Table::of(&crate::data::battle_factory_screen::sPokeballGray_Pal);
 static sSelectText_Pal: Table<CArray<u16, 5>> =
-    Table((&raw const crate::data::battle_factory_screen::sSelectText_Pal).cast());
+    Table::of(&crate::data::battle_factory_screen::sSelectText_Pal);
 static sSelect_BallGfx: Table<CArray<CompressedSpriteSheet, 2>> =
-    Table((&raw const crate::data::battle_factory_screen::sSelect_BallGfx).cast());
+    Table::of(&crate::data::battle_factory_screen::sSelect_BallGfx);
 static sSelect_BgTemplates: Table<CArray<BgTemplate, 3>> =
-    Table((&raw const crate::data::battle_factory_screen::sSelect_BgTemplates).cast());
+    Table::of(&crate::data::battle_factory_screen::sSelect_BgTemplates);
 static sSelect_MenuOptionFuncs: Table<CArray<Option<fn() -> u8>, 3>> =
-    Table((&raw const crate::data::battle_factory_screen::sSelect_MenuOptionFuncs).cast());
+    Table::of(&crate::data::battle_factory_screen::sSelect_MenuOptionFuncs);
 static sSelect_SpritePalettes: Table<CArray<SpritePalette, 5>> =
-    Table((&raw const crate::data::battle_factory_screen::sSelect_SpritePalettes).cast());
+    Table::of(&crate::data::battle_factory_screen::sSelect_SpritePalettes);
 static sSelect_SpriteSheets: Table<CArray<SpriteSheet, 5>> =
-    Table((&raw const crate::data::battle_factory_screen::sSelect_SpriteSheets).cast());
+    Table::of(&crate::data::battle_factory_screen::sSelect_SpriteSheets);
 static sSelect_WindowTemplates: Table<CArray<WindowTemplate, 7>> =
-    Table((&raw const crate::data::battle_factory_screen::sSelect_WindowTemplates).cast());
+    Table::of(&crate::data::battle_factory_screen::sSelect_WindowTemplates);
 static sSpeciesNameTextColors: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::battle_factory_screen::sSpeciesNameTextColors).cast());
+    Table::of(&crate::data::battle_factory_screen::sSpeciesNameTextColors);
 static sSpriteTemplate_Select_Arrow: Table<SpriteTemplate> =
-    Table((&raw const crate::data::battle_factory_screen::sSpriteTemplate_Select_Arrow).cast());
-static sSpriteTemplate_Select_MenuHighlightLeft: Table<SpriteTemplate> = Table(
-    (&raw const crate::data::battle_factory_screen::sSpriteTemplate_Select_MenuHighlightLeft)
-        .cast(),
-);
-static sSpriteTemplate_Select_MenuHighlightRight: Table<SpriteTemplate> = Table(
-    (&raw const crate::data::battle_factory_screen::sSpriteTemplate_Select_MenuHighlightRight)
-        .cast(),
-);
-static sSpriteTemplate_Select_MonPicBgAnim: Table<SpriteTemplate> = Table(
-    (&raw const crate::data::battle_factory_screen::sSpriteTemplate_Select_MonPicBgAnim).cast(),
-);
+    Table::of(&crate::data::battle_factory_screen::sSpriteTemplate_Select_Arrow);
+static sSpriteTemplate_Select_MenuHighlightLeft: Table<SpriteTemplate> =
+    Table::of(&crate::data::battle_factory_screen::sSpriteTemplate_Select_MenuHighlightLeft);
+static sSpriteTemplate_Select_MenuHighlightRight: Table<SpriteTemplate> =
+    Table::of(&crate::data::battle_factory_screen::sSpriteTemplate_Select_MenuHighlightRight);
+static sSpriteTemplate_Select_MonPicBgAnim: Table<SpriteTemplate> =
+    Table::of(&crate::data::battle_factory_screen::sSpriteTemplate_Select_MonPicBgAnim);
 static sSpriteTemplate_Select_Pokeball: Table<SpriteTemplate> =
-    Table((&raw const crate::data::battle_factory_screen::sSpriteTemplate_Select_Pokeball).cast());
+    Table::of(&crate::data::battle_factory_screen::sSpriteTemplate_Select_Pokeball);
 static sSpriteTemplate_Swap_Arrow: Table<SpriteTemplate> =
-    Table((&raw const crate::data::battle_factory_screen::sSpriteTemplate_Swap_Arrow).cast());
-static sSpriteTemplate_Swap_MenuHighlightLeft: Table<SpriteTemplate> = Table(
-    (&raw const crate::data::battle_factory_screen::sSpriteTemplate_Swap_MenuHighlightLeft).cast(),
-);
-static sSpriteTemplate_Swap_MenuHighlightRight: Table<SpriteTemplate> = Table(
-    (&raw const crate::data::battle_factory_screen::sSpriteTemplate_Swap_MenuHighlightRight).cast(),
-);
-static sSpriteTemplate_Swap_MonPicBgAnim: Table<SpriteTemplate> = Table(
-    (&raw const crate::data::battle_factory_screen::sSpriteTemplate_Swap_MonPicBgAnim).cast(),
-);
+    Table::of(&crate::data::battle_factory_screen::sSpriteTemplate_Swap_Arrow);
+static sSpriteTemplate_Swap_MenuHighlightLeft: Table<SpriteTemplate> =
+    Table::of(&crate::data::battle_factory_screen::sSpriteTemplate_Swap_MenuHighlightLeft);
+static sSpriteTemplate_Swap_MenuHighlightRight: Table<SpriteTemplate> =
+    Table::of(&crate::data::battle_factory_screen::sSpriteTemplate_Swap_MenuHighlightRight);
+static sSpriteTemplate_Swap_MonPicBgAnim: Table<SpriteTemplate> =
+    Table::of(&crate::data::battle_factory_screen::sSpriteTemplate_Swap_MonPicBgAnim);
 static sSpriteTemplate_Swap_Pokeball: Table<SpriteTemplate> =
-    Table((&raw const crate::data::battle_factory_screen::sSpriteTemplate_Swap_Pokeball).cast());
+    Table::of(&crate::data::battle_factory_screen::sSpriteTemplate_Swap_Pokeball);
 static sSwapMenuOptionsTextColors: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::battle_factory_screen::sSwapMenuOptionsTextColors).cast());
+    Table::of(&crate::data::battle_factory_screen::sSwapMenuOptionsTextColors);
 static sSwapSpeciesNameTextColors: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::battle_factory_screen::sSwapSpeciesNameTextColors).cast());
+    Table::of(&crate::data::battle_factory_screen::sSwapSpeciesNameTextColors);
 static sSwapText_Pal: Table<CArray<u16, 5>> =
-    Table((&raw const crate::data::battle_factory_screen::sSwapText_Pal).cast());
+    Table::of(&crate::data::battle_factory_screen::sSwapText_Pal);
 static sSwap_BallGfx: Table<CArray<CompressedSpriteSheet, 2>> =
-    Table((&raw const crate::data::battle_factory_screen::sSwap_BallGfx).cast());
+    Table::of(&crate::data::battle_factory_screen::sSwap_BallGfx);
 static sSwap_BgTemplates: Table<CArray<BgTemplate, 4>> =
-    Table((&raw const crate::data::battle_factory_screen::sSwap_BgTemplates).cast());
+    Table::of(&crate::data::battle_factory_screen::sSwap_BgTemplates);
 static sSwap_EnemyScreenActions: Table<CArray<SwapScreenAction, 5>> =
-    Table((&raw const crate::data::battle_factory_screen::sSwap_EnemyScreenActions).cast());
+    Table::of(&crate::data::battle_factory_screen::sSwap_EnemyScreenActions);
 static sSwap_MenuOptionFuncs: Table<CArray<Option<fn(u8)>, 3>> =
-    Table((&raw const crate::data::battle_factory_screen::sSwap_MenuOptionFuncs).cast());
+    Table::of(&crate::data::battle_factory_screen::sSwap_MenuOptionFuncs);
 static sSwap_PlayerScreenActions: Table<CArray<SwapScreenAction, 4>> =
-    Table((&raw const crate::data::battle_factory_screen::sSwap_PlayerScreenActions).cast());
+    Table::of(&crate::data::battle_factory_screen::sSwap_PlayerScreenActions);
 static sSwap_SpritePalettes: Table<CArray<SpritePalette, 5>> =
-    Table((&raw const crate::data::battle_factory_screen::sSwap_SpritePalettes).cast());
+    Table::of(&crate::data::battle_factory_screen::sSwap_SpritePalettes);
 static sSwap_SpriteSheets: Table<CArray<SpriteSheet, 10>> =
-    Table((&raw const crate::data::battle_factory_screen::sSwap_SpriteSheets).cast());
+    Table::of(&crate::data::battle_factory_screen::sSwap_SpriteSheets);
 static sSwap_WindowTemplates: Table<CArray<WindowTemplate, 10>> =
-    Table((&raw const crate::data::battle_factory_screen::sSwap_WindowTemplates).cast());
+    Table::of(&crate::data::battle_factory_screen::sSwap_WindowTemplates);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sSelectMenuTilesetBuffer: crate::global::Global<crate::global::Link<u8>> =
@@ -2344,8 +2338,6 @@ pub(crate) fn Swap_Task_Exit(taskId: u8) {
     }
 }
 pub(crate) fn Swap_Task_HandleYesNo(taskId: u8) {
-    let mut loPtr: u16 = 0;
-    let mut hiPtr: u16 = 0;
     if crate::gl!((sFactorySwapScreen.r()).monPicAnimating) == TRUE {
         return;
     }
@@ -2359,38 +2351,17 @@ pub(crate) fn Swap_Task_HandleYesNo(taskId: u8) {
                 PlaySE(SE_SELECT);
                 if crate::gl!((sFactorySwapScreen.r()).yesNoCursorPos) == 0 {
                     task_set(taskId, tSaidYes, TRUE as i16);
-                    hiPtr = task_get(taskId, tFollowUpTaskPtrHi) as u16;
-                    loPtr = task_get(taskId, tFollowUpTaskPtrLo) as u16;
-                    task_set_func(taskId, unsafe {
-                        /* SAFETY: a pointer of the same size, stored as a number. */
-                        core::mem::transmute::<_, Option<fn(u8)>>(
-                            ((hiPtr as i32) << 16 | loPtr as i32) as usize as *mut c_void,
-                        )
-                    });
+                    task_set_func(taskId, FOLLOW_UPS.get(taskId));
                 } else {
                     task_set(taskId, tSaidYes, FALSE as i16);
                     Swap_ErasePopupMenu(SWAP_WIN_YES_NO);
-                    hiPtr = task_get(taskId, tFollowUpTaskPtrHi) as u16;
-                    loPtr = task_get(taskId, tFollowUpTaskPtrLo) as u16;
-                    task_set_func(taskId, unsafe {
-                        /* SAFETY: a pointer of the same size, stored as a number. */
-                        core::mem::transmute::<_, Option<fn(u8)>>(
-                            ((hiPtr as i32) << 16 | loPtr as i32) as usize as *mut c_void,
-                        )
-                    });
+                    task_set_func(taskId, FOLLOW_UPS.get(taskId));
                 }
             } else if crate::gl!(gMain.newKeys) as i32 & B_BUTTON != 0 {
                 PlaySE(SE_SELECT);
                 task_set(taskId, tSaidYes, FALSE as i16);
                 Swap_ErasePopupMenu(SWAP_WIN_YES_NO);
-                hiPtr = task_get(taskId, tFollowUpTaskPtrHi) as u16;
-                loPtr = task_get(taskId, tFollowUpTaskPtrLo) as u16;
-                task_set_func(taskId, unsafe {
-                    /* SAFETY: a pointer of the same size, stored as a number. */
-                    core::mem::transmute::<_, Option<fn(u8)>>(
-                        ((hiPtr as i32) << 16 | loPtr as i32) as usize as *mut c_void,
-                    )
-                });
+                task_set_func(taskId, FOLLOW_UPS.get(taskId));
             } else if crate::gl!(gMain.newAndRepeatedKeys) as i32 & DPAD_UP != 0 {
                 PlaySE(SE_SELECT);
                 Swap_UpdateYesNoCursorPosition(-1);
@@ -2418,6 +2389,7 @@ pub(crate) fn Swap_HandleQuitSwappingResponse(taskId: u8) {
             tFollowUpTaskPtrLo,
             Swap_Task_HandleChooseMons as *const () as usize as u32 as i16,
         );
+        FOLLOW_UPS.set(taskId, Some(Swap_Task_HandleChooseMons));
         task_set(taskId, tFollowUpTaskState, STATE_CHOOSE_MONS_HANDLE_INPUT);
         task_set_func(taskId, Some(Swap_Task_ScreenInfoTransitionIn));
     }
@@ -2439,6 +2411,7 @@ pub(crate) fn Swap_AskQuitSwapping(taskId: u8) {
             tFollowUpTaskPtrLo,
             Swap_HandleQuitSwappingResponse as *const () as usize as u32 as i16,
         );
+        FOLLOW_UPS.set(taskId, Some(Swap_HandleQuitSwappingResponse));
         task_set_func(taskId, Some(Swap_Task_HandleYesNo));
     }
 }
@@ -2463,6 +2436,7 @@ pub(crate) fn Swap_HandleAcceptMonResponse(taskId: u8) {
             tFollowUpTaskPtrLo,
             Swap_Task_HandleChooseMons as *const () as usize as u32 as i16,
         );
+        FOLLOW_UPS.set(taskId, Some(Swap_Task_HandleChooseMons));
         task_set(taskId, tFollowUpTaskState, STATE_CHOOSE_MONS_HANDLE_INPUT);
         task_set_func(taskId, Some(Swap_Task_ScreenInfoTransitionIn));
     }
@@ -2489,6 +2463,7 @@ pub(crate) fn Swap_AskAcceptMon(taskId: u8) {
             tFollowUpTaskPtrLo,
             Swap_HandleAcceptMonResponse as *const () as usize as u32 as i16,
         );
+        FOLLOW_UPS.set(taskId, Some(Swap_HandleAcceptMonResponse));
         task_set_func(taskId, Some(Swap_Task_HandleYesNo));
     }
 }
@@ -2535,6 +2510,7 @@ pub(crate) fn Swap_Task_HandleMenu(taskId: u8) {
                     tFollowUpTaskPtrLo,
                     Swap_Task_HandleChooseMons as *const () as usize as u32 as i16,
                 );
+                FOLLOW_UPS.set(taskId, Some(Swap_Task_HandleChooseMons));
                 task_set(taskId, tFollowUpTaskState, STATE_CHOOSE_MONS_HANDLE_INPUT);
                 task_set_func(taskId, Some(Swap_Task_ScreenInfoTransitionIn));
             } else if crate::gl!(gMain.newAndRepeatedKeys) as i32 & DPAD_UP != 0 {
@@ -2576,6 +2552,7 @@ pub(crate) fn Swap_Task_HandleChooseMons(taskId: u8) {
                     tFollowUpTaskPtrLo,
                     Swap_AskQuitSwapping as *const () as usize as u32 as i16,
                 );
+                FOLLOW_UPS.set(taskId, Some(Swap_AskQuitSwapping));
                 task_set(taskId, tState, 0);
                 task_set(taskId, tFollowUpTaskState, 0);
                 task_set_func(taskId, Some(Swap_Task_ScreenInfoTransitionOut));
@@ -2917,8 +2894,6 @@ pub(crate) fn Swap_Task_SlideButtonOnOffScreen(taskId: u8) {
 }
 pub(crate) fn Swap_Task_ScreenInfoTransitionOut(taskId: u8) {
     let mut slideTaskId: u8 = 0;
-    let mut hiPtr: u16 = 0;
-    let mut loPtr: u16 = 0;
     match task_get(taskId, tState) {
         0 => {
             LoadPalette(
@@ -2980,22 +2955,13 @@ pub(crate) fn Swap_Task_ScreenInfoTransitionOut(taskId: u8) {
             && task_get(taskId, tSlideFinishedCancel) == TRUE as i16 =>
         {
             task_set(taskId, tState, task_get(taskId, tFollowUpTaskState));
-            hiPtr = task_get(taskId, tFollowUpTaskPtrHi) as u16;
-            loPtr = task_get(taskId, tFollowUpTaskPtrLo) as u16;
-            task_set_func(taskId, unsafe {
-                /* SAFETY: a pointer of the same size, stored as a number. */
-                core::mem::transmute::<_, Option<fn(u8)>>(
-                    ((hiPtr as i32) << 16 | loPtr as i32) as usize as *mut c_void,
-                )
-            });
+            task_set_func(taskId, FOLLOW_UPS.get(taskId));
         }
         _ => {}
     }
 }
 pub(crate) fn Swap_Task_ScreenInfoTransitionIn(taskId: u8) {
     let mut slideTaskId: u8 = 0;
-    let mut hiPtr: u16 = 0;
-    let mut loPtr: u16 = 0;
     if crate::gl!((sFactorySwapScreen.r()).monPicAnimating) == TRUE {
         return;
     }
@@ -3088,14 +3054,7 @@ pub(crate) fn Swap_Task_ScreenInfoTransitionIn(taskId: u8) {
             Swap_EraseSpeciesAtFadeWindow();
             crate::gl!((sFactorySwapScreen.r()).fadeSpeciesNameActive = TRUE);
             task_set(taskId, tState, task_get(taskId, tFollowUpTaskState));
-            hiPtr = task_get(taskId, tFollowUpTaskPtrHi) as u16;
-            loPtr = task_get(taskId, tFollowUpTaskPtrLo) as u16;
-            task_set_func(taskId, unsafe {
-                /* SAFETY: a pointer of the same size, stored as a number. */
-                core::mem::transmute::<_, Option<fn(u8)>>(
-                    ((hiPtr as i32) << 16 | loPtr as i32) as usize as *mut c_void,
-                )
-            });
+            task_set_func(taskId, FOLLOW_UPS.get(taskId));
         }
         _ => {}
     }
@@ -3184,6 +3143,7 @@ pub(crate) fn Swap_Task_SwitchPartyScreen(taskId: u8) {
                 tFollowUpTaskPtrLo,
                 Swap_Task_HandleChooseMons as *const () as usize as u32 as i16,
             );
+            FOLLOW_UPS.set(taskId, Some(Swap_Task_HandleChooseMons));
             task_set(taskId, tFollowUpTaskState, STATE_CHOOSE_MONS_HANDLE_INPUT);
             task_set_func(taskId, Some(Swap_Task_ScreenInfoTransitionIn));
         }
@@ -4417,6 +4377,7 @@ pub(crate) fn Swap_OptionRechoose(taskId: u8) {
         tFollowUpTaskPtrLo,
         Swap_Task_HandleChooseMons as *const () as usize as u32 as i16,
     );
+    FOLLOW_UPS.set(taskId, Some(Swap_Task_HandleChooseMons));
     task_set(taskId, tFollowUpTaskState, STATE_CHOOSE_MONS_HANDLE_INPUT);
     task_set_func(taskId, Some(Swap_Task_ScreenInfoTransitionIn));
 }
@@ -4441,6 +4402,7 @@ pub(crate) fn Swap_ActionCancel(taskId: u8) {
         tFollowUpTaskPtrLo,
         Swap_AskQuitSwapping as *const () as usize as u32 as i16,
     );
+    FOLLOW_UPS.set(taskId, Some(Swap_AskQuitSwapping));
     task_set(taskId, tState, 0);
     task_set(taskId, tFollowUpTaskState, 0);
     task_set_func(taskId, Some(Swap_Task_ScreenInfoTransitionOut));
@@ -4456,6 +4418,7 @@ pub(crate) fn Swap_ActionPkmnForSwap(taskId: u8) {
         tFollowUpTaskPtrLo,
         Swap_Task_SwitchPartyScreen as *const () as usize as u32 as i16,
     );
+    FOLLOW_UPS.set(taskId, Some(Swap_Task_SwitchPartyScreen));
     task_set(taskId, tFollowUpTaskState, 0);
     task_set(taskId, tState, 0);
     task_set_func(taskId, Some(Swap_Task_ScreenInfoTransitionOut));
@@ -4472,6 +4435,7 @@ pub(crate) fn Swap_ActionMon(taskId: u8) {
             tFollowUpTaskPtrLo,
             Swap_Task_HandleMenu as *const () as usize as u32 as i16,
         );
+        FOLLOW_UPS.set(taskId, Some(Swap_Task_HandleMenu));
         task_set(taskId, tFollowUpTaskState, STATE_MENU_INIT);
     } else if Swap_AlreadyHasSameSpecies(crate::gl!((sFactorySwapScreen.r()).cursorPos)) == TRUE {
         OpenMonPic(
@@ -4494,6 +4458,7 @@ pub(crate) fn Swap_ActionMon(taskId: u8) {
             tFollowUpTaskPtrLo,
             Swap_AskAcceptMon as *const () as usize as u32 as i16,
         );
+        FOLLOW_UPS.set(taskId, Some(Swap_AskAcceptMon));
         task_set(taskId, tFollowUpTaskState, 0);
     }
     task_set(taskId, tState, 0);

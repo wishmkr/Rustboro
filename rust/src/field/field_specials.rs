@@ -179,7 +179,7 @@ fn ShowFieldMessage(a0: crate::global::Loan<'_, u8>) -> u8 {
 #[inline]
 fn StringAppend<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringAppend(a0 as _, a1.rom().cast()).cast()
 }
@@ -192,7 +192,7 @@ fn StringCompare(a0: crate::global::Loan<'_, u8>, a1: crate::global::Loan<'_, u8
 #[inline]
 fn StringCopy<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringCopy(a0 as _, a1.rom().cast()).cast()
 }
@@ -200,7 +200,7 @@ fn StringCopy<'a>(
 #[inline]
 fn StringCopyN<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
     a2: u8,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringCopyN(a0 as _, a1.rom().cast(), a2).cast()
@@ -242,117 +242,100 @@ const ROCK_PAL_ID: i32 = 10;
 const TAG_ITEM_ICON: u16 = 5500;
 
 static sAbnormalWeatherMapNumbers_5: Table<CArray<u8, 16>> =
-    Table((&raw const crate::data::field_specials::sAbnormalWeatherMapNumbers_5).cast());
+    Table::of(&crate::data::field_specials::sAbnormalWeatherMapNumbers_5);
 static sAbnormalWeatherMapNumbers_6: Table<CArray<u8, 16>> =
-    Table((&raw const crate::data::field_specials::sAbnormalWeatherMapNumbers_6).cast());
+    Table::of(&crate::data::field_specials::sAbnormalWeatherMapNumbers_6);
 static sBattleFrontierTutor_WindowTemplate_10: Table<WindowTemplate> =
-    Table((&raw const crate::data::field_specials::sBattleFrontierTutor_WindowTemplate_10).cast());
-static sBattleFrontier_TutorMoveDescriptions1_8: Table<CArray<crate::global::Link<u8>, 11>> = Table(
-    (&raw const crate::data::field_specials::sBattleFrontier_TutorMoveDescriptions1_8).cast(),
-);
-static sBattleFrontier_TutorMoveDescriptions2_9: Table<CArray<crate::global::Link<u8>, 11>> = Table(
-    (&raw const crate::data::field_specials::sBattleFrontier_TutorMoveDescriptions2_9).cast(),
-);
+    Table::of(&crate::data::field_specials::sBattleFrontierTutor_WindowTemplate_10);
+static sBattleFrontier_TutorMoveDescriptions1_8: Table<CArray<crate::global::Link<u8>, 11>> =
+    Table::of(&crate::data::field_specials::sBattleFrontier_TutorMoveDescriptions1_8);
+static sBattleFrontier_TutorMoveDescriptions2_9: Table<CArray<crate::global::Link<u8>, 11>> =
+    Table::of(&crate::data::field_specials::sBattleFrontier_TutorMoveDescriptions2_9);
 static sBattleFrontier_TutorMoves1: Table<CArray<u16, 10>> =
-    Table((&raw const crate::data::field_specials::sBattleFrontier_TutorMoves1).cast());
+    Table::of(&crate::data::field_specials::sBattleFrontier_TutorMoves1);
 static sBattleFrontier_TutorMoves2: Table<CArray<u16, 10>> =
-    Table((&raw const crate::data::field_specials::sBattleFrontier_TutorMoves2).cast());
+    Table::of(&crate::data::field_specials::sBattleFrontier_TutorMoves2);
 static sBattlePoints_WindowTemplate_20: Table<WindowTemplate> =
-    Table((&raw const crate::data::field_specials::sBattlePoints_WindowTemplate_20).cast());
+    Table::of(&crate::data::field_specials::sBattlePoints_WindowTemplate_20);
 static sBattleTowerStreakThresholds_26: Table<CArray<u16, 10>> =
-    Table((&raw const crate::data::field_specials::sBattleTowerStreakThresholds_26).cast());
+    Table::of(&crate::data::field_specials::sBattleTowerStreakThresholds_26);
 static sCounterIncrements_2: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::field_specials::sCounterIncrements_2).cast());
+    Table::of(&crate::data::field_specials::sCounterIncrements_2);
 static sDeoxysRockCoords: Table<CArray<CArray<u8, 2>, 11>> =
-    Table((&raw const crate::data::field_specials::sDeoxysRockCoords).cast());
+    Table::of(&crate::data::field_specials::sDeoxysRockCoords);
 static sDeoxysRockPalettes: Table<CArray<CArray<u16, 16>, 11>> =
-    Table((&raw const crate::data::field_specials::sDeoxysRockPalettes).cast());
+    Table::of(&crate::data::field_specials::sDeoxysRockPalettes);
 static sDeptStoreFloorNames: Table<CArray<crate::global::Link<u8>, 16>> =
-    Table((&raw const crate::data::field_specials::sDeptStoreFloorNames).cast());
+    Table::of(&crate::data::field_specials::sDeptStoreFloorNames);
 static sElevatorLightCycles_30: Table<CArray<u8, 9>> =
-    Table((&raw const crate::data::field_specials::sElevatorLightCycles_30).cast());
+    Table::of(&crate::data::field_specials::sElevatorLightCycles_30);
 static sElevatorTripLength_31: Table<CArray<u8, 9>> =
-    Table((&raw const crate::data::field_specials::sElevatorTripLength_31).cast());
+    Table::of(&crate::data::field_specials::sElevatorTripLength_31);
 static sElevatorWindowTiles_Ascending: Table<CArray<CArray<u16, 3>, 3>> =
-    Table((&raw const crate::data::field_specials::sElevatorWindowTiles_Ascending).cast());
+    Table::of(&crate::data::field_specials::sElevatorWindowTiles_Ascending);
 static sElevatorWindowTiles_Descending: Table<CArray<CArray<u16, 3>, 3>> =
-    Table((&raw const crate::data::field_specials::sElevatorWindowTiles_Descending).cast());
+    Table::of(&crate::data::field_specials::sElevatorWindowTiles_Descending);
 static sFanClubMemberIds_0: Table<CArray<u8, 8>> =
-    Table((&raw const crate::data::field_specials::sFanClubMemberIds_0).cast());
+    Table::of(&crate::data::field_specials::sFanClubMemberIds_0);
 static sFanClubMemberIds_1: Table<CArray<u8, 8>> =
-    Table((&raw const crate::data::field_specials::sFanClubMemberIds_1).cast());
+    Table::of(&crate::data::field_specials::sFanClubMemberIds_1);
 static sFrontierChallenges_21: Table<CArray<u16, 12>> =
-    Table((&raw const crate::data::field_specials::sFrontierChallenges_21).cast());
+    Table::of(&crate::data::field_specials::sFrontierChallenges_21);
 static sFrontierExchangeCorner_Decor1Descriptions_18: Table<CArray<crate::global::Link<u8>, 11>> =
-    Table(
-        (&raw const crate::data::field_specials::sFrontierExchangeCorner_Decor1Descriptions_18)
-            .cast(),
-    );
+    Table::of(&crate::data::field_specials::sFrontierExchangeCorner_Decor1Descriptions_18);
 static sFrontierExchangeCorner_Decor1_17: Table<CArray<u16, 11>> =
-    Table((&raw const crate::data::field_specials::sFrontierExchangeCorner_Decor1_17).cast());
+    Table::of(&crate::data::field_specials::sFrontierExchangeCorner_Decor1_17);
 static sFrontierExchangeCorner_Decor2Descriptions_16: Table<CArray<crate::global::Link<u8>, 6>> =
-    Table(
-        (&raw const crate::data::field_specials::sFrontierExchangeCorner_Decor2Descriptions_16)
-            .cast(),
-    );
+    Table::of(&crate::data::field_specials::sFrontierExchangeCorner_Decor2Descriptions_16);
 static sFrontierExchangeCorner_Decor2_15: Table<CArray<u16, 6>> =
-    Table((&raw const crate::data::field_specials::sFrontierExchangeCorner_Decor2_15).cast());
+    Table::of(&crate::data::field_specials::sFrontierExchangeCorner_Decor2_15);
 static sFrontierExchangeCorner_HoldItemsDescriptions_12: Table<
     CArray<crate::global::Link<u8>, 10>,
-> = Table(
-    (&raw const crate::data::field_specials::sFrontierExchangeCorner_HoldItemsDescriptions_12)
-        .cast(),
-);
+> = Table::of(&crate::data::field_specials::sFrontierExchangeCorner_HoldItemsDescriptions_12);
 static sFrontierExchangeCorner_HoldItems_11: Table<CArray<u16, 10>> =
-    Table((&raw const crate::data::field_specials::sFrontierExchangeCorner_HoldItems_11).cast());
-static sFrontierExchangeCorner_ItemIconWindowTemplate_19: Table<WindowTemplate> = Table(
-    (&raw const crate::data::field_specials::sFrontierExchangeCorner_ItemIconWindowTemplate_19)
-        .cast(),
-);
+    Table::of(&crate::data::field_specials::sFrontierExchangeCorner_HoldItems_11);
+static sFrontierExchangeCorner_ItemIconWindowTemplate_19: Table<WindowTemplate> =
+    Table::of(&crate::data::field_specials::sFrontierExchangeCorner_ItemIconWindowTemplate_19);
 static sFrontierExchangeCorner_VitaminsDescriptions_14: Table<CArray<crate::global::Link<u8>, 7>> =
-    Table(
-        (&raw const crate::data::field_specials::sFrontierExchangeCorner_VitaminsDescriptions_14)
-            .cast(),
-    );
+    Table::of(&crate::data::field_specials::sFrontierExchangeCorner_VitaminsDescriptions_14);
 static sFrontierExchangeCorner_Vitamins_13: Table<CArray<u16, 7>> =
-    Table((&raw const crate::data::field_specials::sFrontierExchangeCorner_Vitamins_13).cast());
+    Table::of(&crate::data::field_specials::sFrontierExchangeCorner_Vitamins_13);
 static sFrontierGamblerGoMessages_22: Table<CArray<crate::global::Link<u8>, 12>> =
-    Table((&raw const crate::data::field_specials::sFrontierGamblerGoMessages_22).cast());
+    Table::of(&crate::data::field_specials::sFrontierGamblerGoMessages_22);
 static sFrontierGamblerLookingMessages_23: Table<CArray<crate::global::Link<u8>, 12>> =
-    Table((&raw const crate::data::field_specials::sFrontierGamblerLookingMessages_23).cast());
+    Table::of(&crate::data::field_specials::sFrontierGamblerLookingMessages_23);
 static sFrontierManiacMessages_27: Table<CArray<CArray<crate::global::Link<u8>, 3>, 10>> =
-    Table((&raw const crate::data::field_specials::sFrontierManiacMessages_27).cast());
+    Table::of(&crate::data::field_specials::sFrontierManiacMessages_27);
 static sFrontierManiacStreakThresholds_28: Table<CArray<CArray<u8, 2>, 10>> =
-    Table((&raw const crate::data::field_specials::sFrontierManiacStreakThresholds_28).cast());
+    Table::of(&crate::data::field_specials::sFrontierManiacStreakThresholds_28);
 static sMauvilleGymSwitchCoords: Table<CArray<UCoords8, 4>> =
-    Table((&raw const crate::data::field_specials::sMauvilleGymSwitchCoords).cast());
+    Table::of(&crate::data::field_specials::sMauvilleGymSwitchCoords);
 static sNatureGirlMessages_24: Table<CArray<crate::global::Link<u8>, 25>> =
-    Table((&raw const crate::data::field_specials::sNatureGirlMessages_24).cast());
+    Table::of(&crate::data::field_specials::sNatureGirlMessages_24);
 static sPetalburgGymSlidingDoorMetatiles: Table<CArray<u16, 5>> =
-    Table((&raw const crate::data::field_specials::sPetalburgGymSlidingDoorMetatiles).cast());
+    Table::of(&crate::data::field_specials::sPetalburgGymSlidingDoorMetatiles);
 static sPokeMarts_4: Table<CArray<CArray<u8, 3>, 12>> =
-    Table((&raw const crate::data::field_specials::sPokeMarts_4).cast());
+    Table::of(&crate::data::field_specials::sPokeMarts_4);
 static sPokemonCenters_29: Table<CArray<u16, 19>> =
-    Table((&raw const crate::data::field_specials::sPokemonCenters_29).cast());
+    Table::of(&crate::data::field_specials::sPokemonCenters_29);
 static sPokemonCenters_3: Table<CArray<u16, 22>> =
-    Table((&raw const crate::data::field_specials::sPokemonCenters_3).cast());
+    Table::of(&crate::data::field_specials::sPokemonCenters_3);
 static sScrollableMultichoiceOptions: Table<CArray<CArray<crate::global::Link<u8>, 16>, 13>> =
-    Table((&raw const crate::data::field_specials::sScrollableMultichoiceOptions).cast());
-static sScrollableMultichoice_ScrollArrowsTemplate_25: Table<ScrollArrowsTemplate> = Table(
-    (&raw const crate::data::field_specials::sScrollableMultichoice_ScrollArrowsTemplate_25).cast(),
-);
+    Table::of(&crate::data::field_specials::sScrollableMultichoiceOptions);
+static sScrollableMultichoice_ScrollArrowsTemplate_25: Table<ScrollArrowsTemplate> =
+    Table::of(&crate::data::field_specials::sScrollableMultichoice_ScrollArrowsTemplate_25);
 static sSlidingDoorNextFrameDelay: Table<CArray<u8, 5>> =
-    Table((&raw const crate::data::field_specials::sSlidingDoorNextFrameDelay).cast());
+    Table::of(&crate::data::field_specials::sSlidingDoorNextFrameDelay);
 static sSlotMachineIds_32: Table<CArray<u8, 12>> =
-    Table((&raw const crate::data::field_specials::sSlotMachineIds_32).cast());
+    Table::of(&crate::data::field_specials::sSlotMachineIds_32);
 static sSlotMachineRandomSeeds_34: Table<CArray<u8, 12>> =
-    Table((&raw const crate::data::field_specials::sSlotMachineRandomSeeds_34).cast());
+    Table::of(&crate::data::field_specials::sSlotMachineRandomSeeds_34);
 static sSlotMachineServiceDayIds_33: Table<CArray<u8, 12>> =
-    Table((&raw const crate::data::field_specials::sSlotMachineServiceDayIds_33).cast());
+    Table::of(&crate::data::field_specials::sSlotMachineServiceDayIds_33);
 static sStoneMaxStepCounts_7: Table<CArray<u8, 10>> =
-    Table((&raw const crate::data::field_specials::sStoneMaxStepCounts_7).cast());
+    Table::of(&crate::data::field_specials::sStoneMaxStepCounts_7);
 static sWindowTemplate_ElevatorFloor: Table<WindowTemplate> =
-    Table((&raw const crate::data::field_specials::sWindowTemplate_ElevatorFloor).cast());
+    Table::of(&crate::data::field_specials::sWindowTemplate_ElevatorFloor);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub static gBikeCyclingChallenge: crate::global::Global<u8> = crate::global::Global::new(0);

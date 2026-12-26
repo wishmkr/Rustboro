@@ -196,25 +196,24 @@ const OUTER_BUFFER_LENGTH: i32 = 96;
 const TAG_CEILING_CRUMBLE: u16 = 4000;
 
 static gMirageTowerPulseBlendSettings: Table<PulseBlendSettings> =
-    Table((&raw const crate::data::mirage_tower::gMirageTowerPulseBlendSettings).cast());
+    Table::of(&crate::data::mirage_tower::gMirageTowerPulseBlendSettings);
 static sCeilingCrumblePositions: Table<CArray<CArray<i16, 3>, 8>> =
-    Table((&raw const crate::data::mirage_tower::sCeilingCrumblePositions).cast());
+    Table::of(&crate::data::mirage_tower::sCeilingCrumblePositions);
 static sCeilingCrumbleSpriteSheets: Table<CArray<SpriteSheet, 2>> =
-    Table((&raw const crate::data::mirage_tower::sCeilingCrumbleSpriteSheets).cast());
-static sFossil_Gfx: Table<CArray<u8, 128>> =
-    Table((&raw const crate::data::mirage_tower::sFossil_Gfx).cast());
+    Table::of(&crate::data::mirage_tower::sCeilingCrumbleSpriteSheets);
+static sFossil_Gfx: Table<CArray<u8, 128>> = Table::of(&crate::data::mirage_tower::sFossil_Gfx);
 static sInvisibleMirageTowerMetatiles: Table<CArray<MetatileCoords, 18>> =
-    Table((&raw const crate::data::mirage_tower::sInvisibleMirageTowerMetatiles).cast());
+    Table::of(&crate::data::mirage_tower::sInvisibleMirageTowerMetatiles);
 static sMirageTowerTilemap: Table<CArray<u16, 72>> =
-    Table((&raw const crate::data::mirage_tower::sMirageTowerTilemap).cast());
+    Table::of(&crate::data::mirage_tower::sMirageTowerTilemap);
 static sMirageTower_Gfx: Table<CArray<u8, 2336>> =
-    Table((&raw const crate::data::mirage_tower::sMirageTower_Gfx).cast());
+    Table::of(&crate::data::mirage_tower::sMirageTower_Gfx);
 static sSpriteTemplate_CeilingCrumbleLarge: Table<SpriteTemplate> =
-    Table((&raw const crate::data::mirage_tower::sSpriteTemplate_CeilingCrumbleLarge).cast());
+    Table::of(&crate::data::mirage_tower::sSpriteTemplate_CeilingCrumbleLarge);
 static sSpriteTemplate_CeilingCrumbleSmall: Table<SpriteTemplate> =
-    Table((&raw const crate::data::mirage_tower::sSpriteTemplate_CeilingCrumbleSmall).cast());
+    Table::of(&crate::data::mirage_tower::sSpriteTemplate_CeilingCrumbleSmall);
 static sSpriteTemplate_FallingFossil: Table<SpriteTemplate> =
-    Table((&raw const crate::data::mirage_tower::sSpriteTemplate_FallingFossil).cast());
+    Table::of(&crate::data::mirage_tower::sSpriteTemplate_FallingFossil);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sMirageTowerGfxBuffer: crate::global::Global<crate::global::Link<u8>> =

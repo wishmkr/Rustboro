@@ -73,13 +73,13 @@ const MON_MAX_SCALE: i16 = 256;
 const MON_MIN_SCALE: i16 = 16;
 
 static sEvoSparkleMatrices: Table<CArray<u16, 12>> =
-    Table((&raw const crate::data::evolution_graphics::sEvoSparkleMatrices).cast());
+    Table::of(&crate::data::evolution_graphics::sEvoSparkleMatrices);
 static sEvoSparkleSpritePals: Table<CArray<SpritePalette, 2>> =
-    Table((&raw const crate::data::evolution_graphics::sEvoSparkleSpritePals).cast());
+    Table::of(&crate::data::evolution_graphics::sEvoSparkleSpritePals);
 static sEvoSparkleSpriteSheets: Table<CArray<CompressedSpriteSheet, 2>> =
-    Table((&raw const crate::data::evolution_graphics::sEvoSparkleSpriteSheets).cast());
+    Table::of(&crate::data::evolution_graphics::sEvoSparkleSpriteSheets);
 static sEvoSparkleSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::evolution_graphics::sEvoSparkleSpriteTemplate).cast());
+    Table::of(&crate::data::evolution_graphics::sEvoSparkleSpriteTemplate);
 
 /// `CpuSet` with this module's view of its types.
 #[inline]

@@ -154,35 +154,35 @@ const NUM_ACRO_BIKE_COLLISIONS: u8 = 5;
 const NUM_FORCED_MOVEMENTS: u8 = 18;
 
 static sAcroBikeTrickCollisionTypes: Table<CArray<u8, 5>> =
-    Table((&raw const crate::data::field_player_avatar::sAcroBikeTrickCollisionTypes).cast());
+    Table::of(&crate::data::field_player_avatar::sAcroBikeTrickCollisionTypes);
 static sAcroBikeTrickMetatiles: Table<CArray<Option<fn(u8) -> u8>, 5>> =
-    Table((&raw const crate::data::field_player_avatar::sAcroBikeTrickMetatiles).cast());
+    Table::of(&crate::data::field_player_avatar::sAcroBikeTrickMetatiles);
 static sArrowWarpMetatileBehaviorChecks: Table<CArray<Option<fn(u8) -> u8>, 4>> =
-    Table((&raw const crate::data::field_player_avatar::sArrowWarpMetatileBehaviorChecks).cast());
+    Table::of(&crate::data::field_player_avatar::sArrowWarpMetatileBehaviorChecks);
 static sArrowWarpMetatileBehaviorChecks2: Table<CArray<Option<fn(u8) -> u8>, 4>> =
-    Table((&raw const crate::data::field_player_avatar::sArrowWarpMetatileBehaviorChecks2).cast());
+    Table::of(&crate::data::field_player_avatar::sArrowWarpMetatileBehaviorChecks2);
 static sFRLGAvatarGfxIds: Table<CArray<u8, 2>> =
-    Table((&raw const crate::data::field_player_avatar::sFRLGAvatarGfxIds).cast());
+    Table::of(&crate::data::field_player_avatar::sFRLGAvatarGfxIds);
 static sFishingStateFuncs: Table<CArray<Option<fn(crate::global::Ref<Task>) -> u8>, 16>> =
-    Table((&raw const crate::data::field_player_avatar::sFishingStateFuncs).cast());
+    Table::of(&crate::data::field_player_avatar::sFishingStateFuncs);
 static sForcedMovementFuncs: Table<CArray<Option<fn() -> u8>, 19>> =
-    Table((&raw const crate::data::field_player_avatar::sForcedMovementFuncs).cast());
+    Table::of(&crate::data::field_player_avatar::sForcedMovementFuncs);
 static sForcedMovementTestFuncs: Table<CArray<Option<fn(u8) -> u8>, 18>> =
-    Table((&raw const crate::data::field_player_avatar::sForcedMovementTestFuncs).cast());
+    Table::of(&crate::data::field_player_avatar::sForcedMovementTestFuncs);
 static sPlayerAvatarGfxIds: Table<CArray<CArray<u8, 2>, 8>> =
-    Table((&raw const crate::data::field_player_avatar::sPlayerAvatarGfxIds).cast());
+    Table::of(&crate::data::field_player_avatar::sPlayerAvatarGfxIds);
 static sPlayerAvatarGfxToStateFlag: Table<CArray<CArray<sPlayerAvatarGfxToStateFlag_0_0_t, 5>, 2>> =
-    Table((&raw const crate::data::field_player_avatar::sPlayerAvatarGfxToStateFlag).cast());
+    Table::of(&crate::data::field_player_avatar::sPlayerAvatarGfxToStateFlag);
 static sPlayerAvatarSecretBaseMatJump: Table<
     CArray<Option<fn(crate::global::Ref<Task>, crate::global::Ref<ObjectEvent>) -> u8>, 1>,
-> = Table((&raw const crate::data::field_player_avatar::sPlayerAvatarSecretBaseMatJump).cast());
+> = Table::of(&crate::data::field_player_avatar::sPlayerAvatarSecretBaseMatJump);
 static sPlayerAvatarSecretBaseMatSpin: Table<
     CArray<Option<fn(crate::global::Ref<Task>, crate::global::Ref<ObjectEvent>) -> u8>, 4>,
-> = Table((&raw const crate::data::field_player_avatar::sPlayerAvatarSecretBaseMatSpin).cast());
+> = Table::of(&crate::data::field_player_avatar::sPlayerAvatarSecretBaseMatSpin);
 static sPlayerAvatarTransitionFuncs: Table<CArray<Option<fn(crate::global::Ref<ObjectEvent>)>, 8>> =
-    Table((&raw const crate::data::field_player_avatar::sPlayerAvatarTransitionFuncs).cast());
+    Table::of(&crate::data::field_player_avatar::sPlayerAvatarTransitionFuncs);
 static sPlayerNotOnBikeFuncs: Table<CArray<Option<fn(u8, u16)>, 3>> =
-    Table((&raw const crate::data::field_player_avatar::sPlayerNotOnBikeFuncs).cast());
+    Table::of(&crate::data::field_player_avatar::sPlayerNotOnBikeFuncs);
 static sPushBoulderFuncs: Table<
     CArray<
         Option<
@@ -194,13 +194,13 @@ static sPushBoulderFuncs: Table<
         >,
         3,
     >,
-> = Table((&raw const crate::data::field_player_avatar::sPushBoulderFuncs).cast());
+> = Table::of(&crate::data::field_player_avatar::sPushBoulderFuncs);
 static sRSAvatarGfxIds: Table<CArray<u8, 2>> =
-    Table((&raw const crate::data::field_player_avatar::sRSAvatarGfxIds).cast());
+    Table::of(&crate::data::field_player_avatar::sRSAvatarGfxIds);
 static sRivalAvatarGfxIds: Table<CArray<CArray<u8, 2>, 8>> =
-    Table((&raw const crate::data::field_player_avatar::sRivalAvatarGfxIds).cast());
+    Table::of(&crate::data::field_player_avatar::sRivalAvatarGfxIds);
 static sSpinDirections: Table<CArray<u8, 5>> =
-    Table((&raw const crate::data::field_player_avatar::sSpinDirections).cast());
+    Table::of(&crate::data::field_player_avatar::sSpinDirections);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sSpinStartFacingDir: crate::global::Global<u8> = crate::global::Global::new(0);
@@ -234,13 +234,11 @@ pub fn MovementType_Player(sprite: crate::global::Ref<Sprite>) {
             crate::gl!(&gObjectEvents[gl_i0])
         },
         sprite,
-        unsafe {
-            /* SAFETY: a pointer of the same size, stored as a number. */
-            core::mem::transmute::<
-                Option<fn() -> u8>,
-                Option<fn(crate::global::Ref<ObjectEvent>, crate::global::Ref<Sprite>) -> u8>,
-            >(Some(ObjectEventCB2_NoMovement2))
-        },
+        Some(
+            |_: crate::global::Ref<ObjectEvent>, _: crate::global::Ref<Sprite>| {
+                ObjectEventCB2_NoMovement2()
+            },
+        ),
     );
 }
 pub(crate) fn ObjectEventCB2_NoMovement2() -> u8 {
@@ -2032,43 +2030,36 @@ fn AlignFishingAnimationFrames() {
     crate::gl!(playerSprite.x2 = 0);
     crate::gl!(playerSprite.y2 = 0);
     animCmdIndex = crate::gl!(playerSprite.animCmdIndex);
-    if unsafe {
-        /* SAFETY: the game is the only user, as in C. */
-        crate::gl!(playerSprite.anims)
-            .at(crate::gl!(playerSprite.animNum))
-            .get()
-            .at(animCmdIndex)
-            .get()
-            .r#type
-    } == -1
+    if crate::gl!(playerSprite.anims)
+        .at(crate::gl!(playerSprite.animNum))
+        .get()
+        .at(animCmdIndex)
+        .get()
+        .r#type()
+        == -1
     {
         animCmdIndex -= 1;
     } else {
         crate::gl!(
             playerSprite.set_animDelayCounter(crate::gl!(playerSprite.animDelayCounter()) + 1)
         );
-        if unsafe {
-            /* SAFETY: the game is the only user, as in C. */
-            crate::gl!(playerSprite.anims)
-                .at(crate::gl!(playerSprite.animNum))
-                .get()
-                .at(animCmdIndex)
-                .get()
-                .r#type
-        } == -1
-        {
-            animCmdIndex -= 1;
-        }
-    }
-    let animType: u8 = unsafe {
-        /* SAFETY: the game is the only user, as in C. */
-        crate::gl!(playerSprite.anims)
+        if crate::gl!(playerSprite.anims)
             .at(crate::gl!(playerSprite.animNum))
             .get()
             .at(animCmdIndex)
             .get()
-            .r#type
-    } as u8;
+            .r#type()
+            == -1
+        {
+            animCmdIndex -= 1;
+        }
+    }
+    let animType: u8 = crate::gl!(playerSprite.anims)
+        .at(crate::gl!(playerSprite.animNum))
+        .get()
+        .at(animCmdIndex)
+        .get()
+        .r#type() as u8;
     if animType == 1 || animType == 2 || animType == 3 {
         crate::gl!(playerSprite.x2 = 8);
         if GetPlayerFacingDirection() == 3 {

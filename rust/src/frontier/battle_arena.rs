@@ -72,17 +72,16 @@ const JUDGMENT_STATE_FINISHED: u8 = 8;
 const TAG_JUDGMENT_ICON: u16 = 1000;
 
 static sArenaFunctions: Table<CArray<Option<fn()>, 7>> =
-    Table((&raw const crate::data::battle_arena::sArenaFunctions).cast());
+    Table::of(&crate::data::battle_arena::sArenaFunctions);
 static sBattleArenaJudgmentSymbolsSpriteSheet: Table<CArray<CompressedSpriteSheet, 2>> =
-    Table((&raw const crate::data::battle_arena::sBattleArenaJudgmentSymbolsSpriteSheet).cast());
+    Table::of(&crate::data::battle_arena::sBattleArenaJudgmentSymbolsSpriteSheet);
 static sLongStreakPrizeItems: Table<CArray<u16, 9>> =
-    Table((&raw const crate::data::battle_arena::sLongStreakPrizeItems).cast());
-static sMindRatings: Table<CArray<i8, 355>> =
-    Table((&raw const crate::data::battle_arena::sMindRatings).cast());
+    Table::of(&crate::data::battle_arena::sLongStreakPrizeItems);
+static sMindRatings: Table<CArray<i8, 355>> = Table::of(&crate::data::battle_arena::sMindRatings);
 static sShortStreakPrizeItems: Table<CArray<u16, 6>> =
-    Table((&raw const crate::data::battle_arena::sShortStreakPrizeItems).cast());
+    Table::of(&crate::data::battle_arena::sShortStreakPrizeItems);
 static sSpriteTemplate_JudgmentIcon: Table<SpriteTemplate> =
-    Table((&raw const crate::data::battle_arena::sSpriteTemplate_JudgmentIcon).cast());
+    Table::of(&crate::data::battle_arena::sSpriteTemplate_JudgmentIcon);
 
 #[unsafe(no_mangle)]
 pub fn CallBattleArenaFunction() {

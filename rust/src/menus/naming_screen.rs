@@ -134,7 +134,7 @@ fn SetSubspriteTables(a0: crate::global::Ref<Sprite>, a1: crate::global::Link<Su
 #[inline]
 fn StringAppendN<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
     a2: u8,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringAppendN(a0 as _, a1.rom().cast(), a2).cast()
@@ -143,7 +143,7 @@ fn StringAppendN<'a>(
 #[inline]
 fn StringCopy<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringCopy(a0 as _, a1.rom().cast()).cast()
 }
@@ -151,7 +151,7 @@ fn StringCopy<'a>(
 #[inline]
 fn StringCopyN<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
     a2: u8,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringCopyN(a0 as _, a1.rom().cast(), a2).cast()
@@ -160,7 +160,7 @@ fn StringCopyN<'a>(
 #[inline]
 fn StringExpandPlaceholders<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringExpandPlaceholders(a0 as _, a1.rom().cast()).cast()
 }
@@ -329,89 +329,88 @@ const WIN_TEXT_ENTRY: i32 = 2;
 const WIN_TEXT_ENTRY_BOX: i32 = 3;
 
 static sBgTemplates: Table<CArray<BgTemplate, 4>> =
-    Table((&raw const crate::data::naming_screen::sBgTemplates).cast());
+    Table::of(&crate::data::naming_screen::sBgTemplates);
 static sButtonKeyRoles: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::naming_screen::sButtonKeyRoles).cast());
+    Table::of(&crate::data::naming_screen::sButtonKeyRoles);
 static sDrawGenderIconFuncs: Table<CArray<Option<fn()>, 2>> =
-    Table((&raw const crate::data::naming_screen::sDrawGenderIconFuncs).cast());
+    Table::of(&crate::data::naming_screen::sDrawGenderIconFuncs);
 static sDrawTextEntryBoxFuncs: Table<CArray<Option<fn()>, 5>> =
-    Table((&raw const crate::data::naming_screen::sDrawTextEntryBoxFuncs).cast());
-static sFillValues: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::naming_screen::sFillValues).cast());
+    Table::of(&crate::data::naming_screen::sDrawTextEntryBoxFuncs);
+static sFillValues: Table<CArray<u8, 3>> = Table::of(&crate::data::naming_screen::sFillValues);
 static sGenderColors: Table<CArray<CArray<u8, 3>, 2>> =
-    Table((&raw const crate::data::naming_screen::sGenderColors).cast());
+    Table::of(&crate::data::naming_screen::sGenderColors);
 static sIconFunctions: Table<CArray<Option<fn()>, 5>> =
-    Table((&raw const crate::data::naming_screen::sIconFunctions).cast());
+    Table::of(&crate::data::naming_screen::sIconFunctions);
 static sInputFuncs: Table<CArray<Option<fn(crate::global::Ref<Task>)>, 3>> =
-    Table((&raw const crate::data::naming_screen::sInputFuncs).cast());
+    Table::of(&crate::data::naming_screen::sInputFuncs);
 static sKeyboardChars: Table<CArray<CArray<CArray<u8, 8>, 4>, 3>> =
-    Table((&raw const crate::data::naming_screen::sKeyboardChars).cast());
+    Table::of(&crate::data::naming_screen::sKeyboardChars);
 static sKeyboardKeyHandlers: Table<CArray<Option<fn(u8) -> u8>, 4>> =
-    Table((&raw const crate::data::naming_screen::sKeyboardKeyHandlers).cast());
+    Table::of(&crate::data::naming_screen::sKeyboardKeyHandlers);
 static sKeyboardTextColors: Table<CArray<crate::global::Link<u8>, 3>> =
-    Table((&raw const crate::data::naming_screen::sKeyboardTextColors).cast());
+    Table::of(&crate::data::naming_screen::sKeyboardTextColors);
 static sKeyboard_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::naming_screen::sKeyboard_Pal).cast());
+    Table::of(&crate::data::naming_screen::sKeyboard_Pal);
 static sNamingScreenKeyboardText: Table<CArray<CArray<crate::global::Link<u8>, 4>, 3>> =
-    Table((&raw const crate::data::naming_screen::sNamingScreenKeyboardText).cast());
+    Table::of(&crate::data::naming_screen::sNamingScreenKeyboardText);
 static sNamingScreenTemplates: Table<CArray<crate::global::Link<NamingScreenTemplate>, 5>> =
-    Table((&raw const crate::data::naming_screen::sNamingScreenTemplates).cast());
+    Table::of(&crate::data::naming_screen::sNamingScreenTemplates);
 static sNextKeyboardPageTilemaps: Table<CArray<crate::global::Link<u32>, 3>> =
-    Table((&raw const crate::data::naming_screen::sNextKeyboardPageTilemaps).cast());
+    Table::of(&crate::data::naming_screen::sNextKeyboardPageTilemaps);
 static sPageColumnCounts: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::naming_screen::sPageColumnCounts).cast());
+    Table::of(&crate::data::naming_screen::sPageColumnCounts);
 static sPageColumnXPos: Table<CArray<CArray<u8, 8>, 3>> =
-    Table((&raw const crate::data::naming_screen::sPageColumnXPos).cast());
+    Table::of(&crate::data::naming_screen::sPageColumnXPos);
 static sPageSwapAnimStateFuncs: Table<CArray<Option<fn(crate::global::Ref<Task>) -> u8>, 4>> =
-    Table((&raw const crate::data::naming_screen::sPageSwapAnimStateFuncs).cast());
+    Table::of(&crate::data::naming_screen::sPageSwapAnimStateFuncs);
 static sPageSwapGfxTags: Table<CArray<u16, 3>> =
-    Table((&raw const crate::data::naming_screen::sPageSwapGfxTags).cast());
+    Table::of(&crate::data::naming_screen::sPageSwapGfxTags);
 static sPageSwapPalTags: Table<CArray<u16, 3>> =
-    Table((&raw const crate::data::naming_screen::sPageSwapPalTags).cast());
+    Table::of(&crate::data::naming_screen::sPageSwapPalTags);
 static sPageSwapSpriteFuncs: Table<CArray<Option<fn(crate::global::Ref<Sprite>) -> u8>, 4>> =
-    Table((&raw const crate::data::naming_screen::sPageSwapSpriteFuncs).cast());
+    Table::of(&crate::data::naming_screen::sPageSwapSpriteFuncs);
 static sPageToKeyboardId: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::naming_screen::sPageToKeyboardId).cast());
+    Table::of(&crate::data::naming_screen::sPageToKeyboardId);
 static sPageToNextGfxId: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::naming_screen::sPageToNextGfxId).cast());
+    Table::of(&crate::data::naming_screen::sPageToNextGfxId);
 static sPageToNextKeyboardId: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::naming_screen::sPageToNextKeyboardId).cast());
+    Table::of(&crate::data::naming_screen::sPageToNextKeyboardId);
 static sSpritePalettes: Table<CArray<SpritePalette, 9>> =
-    Table((&raw const crate::data::naming_screen::sSpritePalettes).cast());
+    Table::of(&crate::data::naming_screen::sSpritePalettes);
 static sSpriteSheets: Table<CArray<SpriteSheet, 13>> =
-    Table((&raw const crate::data::naming_screen::sSpriteSheets).cast());
+    Table::of(&crate::data::naming_screen::sSpriteSheets);
 static sSpriteTemplate_BackButton: Table<SpriteTemplate> =
-    Table((&raw const crate::data::naming_screen::sSpriteTemplate_BackButton).cast());
+    Table::of(&crate::data::naming_screen::sSpriteTemplate_BackButton);
 static sSpriteTemplate_Cursor: Table<SpriteTemplate> =
-    Table((&raw const crate::data::naming_screen::sSpriteTemplate_Cursor).cast());
+    Table::of(&crate::data::naming_screen::sSpriteTemplate_Cursor);
 static sSpriteTemplate_InputArrow: Table<SpriteTemplate> =
-    Table((&raw const crate::data::naming_screen::sSpriteTemplate_InputArrow).cast());
+    Table::of(&crate::data::naming_screen::sSpriteTemplate_InputArrow);
 static sSpriteTemplate_OkButton: Table<SpriteTemplate> =
-    Table((&raw const crate::data::naming_screen::sSpriteTemplate_OkButton).cast());
+    Table::of(&crate::data::naming_screen::sSpriteTemplate_OkButton);
 static sSpriteTemplate_PCIcon: Table<SpriteTemplate> =
-    Table((&raw const crate::data::naming_screen::sSpriteTemplate_PCIcon).cast());
+    Table::of(&crate::data::naming_screen::sSpriteTemplate_PCIcon);
 static sSpriteTemplate_PageSwapButton: Table<SpriteTemplate> =
-    Table((&raw const crate::data::naming_screen::sSpriteTemplate_PageSwapButton).cast());
+    Table::of(&crate::data::naming_screen::sSpriteTemplate_PageSwapButton);
 static sSpriteTemplate_PageSwapFrame: Table<SpriteTemplate> =
-    Table((&raw const crate::data::naming_screen::sSpriteTemplate_PageSwapFrame).cast());
+    Table::of(&crate::data::naming_screen::sSpriteTemplate_PageSwapFrame);
 static sSpriteTemplate_PageSwapText: Table<SpriteTemplate> =
-    Table((&raw const crate::data::naming_screen::sSpriteTemplate_PageSwapText).cast());
+    Table::of(&crate::data::naming_screen::sSpriteTemplate_PageSwapText);
 static sSpriteTemplate_Underscore: Table<SpriteTemplate> =
-    Table((&raw const crate::data::naming_screen::sSpriteTemplate_Underscore).cast());
+    Table::of(&crate::data::naming_screen::sSpriteTemplate_Underscore);
 static sSubspriteTable_Button: Table<CArray<SubspriteTable, 1>> =
-    Table((&raw const crate::data::naming_screen::sSubspriteTable_Button).cast());
+    Table::of(&crate::data::naming_screen::sSubspriteTable_Button);
 static sSubspriteTable_PCIcon: Table<CArray<SubspriteTable, 1>> =
-    Table((&raw const crate::data::naming_screen::sSubspriteTable_PCIcon).cast());
+    Table::of(&crate::data::naming_screen::sSubspriteTable_PCIcon);
 static sSubspriteTable_PageSwapFrame: Table<CArray<SubspriteTable, 1>> =
-    Table((&raw const crate::data::naming_screen::sSubspriteTable_PageSwapFrame).cast());
+    Table::of(&crate::data::naming_screen::sSubspriteTable_PageSwapFrame);
 static sSubspriteTable_PageSwapText: Table<CArray<SubspriteTable, 3>> =
-    Table((&raw const crate::data::naming_screen::sSubspriteTable_PageSwapText).cast());
+    Table::of(&crate::data::naming_screen::sSubspriteTable_PageSwapText);
 static sText_AlphabetUpperLower: Table<CArray<u8, 54>> =
-    Table((&raw const crate::data::naming_screen::sText_AlphabetUpperLower).cast());
+    Table::of(&crate::data::naming_screen::sText_AlphabetUpperLower);
 static sTransferredToPCMessages: Table<CArray<crate::global::Link<u8>, 4>> =
-    Table((&raw const crate::data::naming_screen::sTransferredToPCMessages).cast());
+    Table::of(&crate::data::naming_screen::sTransferredToPCMessages);
 static sWindowTemplates: Table<CArray<WindowTemplate, 6>> =
-    Table((&raw const crate::data::naming_screen::sWindowTemplates).cast());
+    Table::of(&crate::data::naming_screen::sWindowTemplates);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sNamingScreen: crate::global::Slot<NamingScreenData> = crate::global::Slot::new();
@@ -1850,16 +1849,7 @@ fn CreateHelperTasks() {
 }
 fn LoadPalettes() {
     LoadPalette(
-        unsafe {
-            crate::global::Link::new(
-                ((*crate::c::view::<CArray<CArray<u16, 16>, 6>, _>(
-                    &crate::data::graphics::gNamingScreenMenu_Pal,
-                ))
-                .as_ptr()
-                .cast_mut() as *mut c_void)
-                    .cast(),
-            )
-        },
+        crate::global::Link::<u8>::table(&crate::data::graphics::gNamingScreenMenu_Pal).cast(),
         0,
         192,
     );

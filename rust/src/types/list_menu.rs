@@ -23,7 +23,7 @@ unsafe impl Sync for ListMenuItem {}
 #[derive(Clone, Copy)]
 pub struct ListMenuTemplate {
     pub items: crate::global::Link<ListMenuItem>,
-    pub moveCursorFunc: Option<fn(i32, u8, crate::global::Ref<ListMenu>)>,
+    pub moveCursorFunc: Option<fn(i32, u8, &crate::global::Global<ListMenu>)>,
     pub itemPrintFunc: Option<fn(u8, u32, u8)>,
     pub totalItems: u16,
     pub maxShowed: u16,

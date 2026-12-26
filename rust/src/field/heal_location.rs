@@ -49,12 +49,11 @@ static HEAL_LOCATIONS: [HealLocation; 22] = [
 pub fn GetHealLocationIndexByMap(map_group: u16, map_num: u16) -> u32 {
     let mut index = 0;
     while index < HEAL_LOCATIONS.len() {
-        let entry = unsafe {
-            (&raw const HEAL_LOCATIONS)
-                .cast::<HealLocation>()
-                .add(index)
-                .read()
-        };
+        let entry = crate::global::Rom::of(&HEAL_LOCATIONS)
+            .link()
+            .cast::<HealLocation>()
+            .add(index)
+            .read();
         if i32::from(entry.map_group) == i32::from(map_group)
             && i32::from(entry.map_num) == i32::from(map_num)
         {

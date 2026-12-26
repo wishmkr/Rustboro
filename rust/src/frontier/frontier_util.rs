@@ -122,39 +122,39 @@ const _: () = {
 const FRONTIER_BRAIN_OTID: u32 = 61226;
 
 static gFrontierBannedSpecies: Table<CArray<u16, 11>> =
-    Table((&raw const crate::data::frontier_util::gFrontierBannedSpecies).cast());
+    Table::of(&crate::data::frontier_util::gFrontierBannedSpecies);
 static sBattlePointAwards: Table<CArray<CArray<CArray<u8, 4>, 7>, 30>> =
-    Table((&raw const crate::data::frontier_util::sBattlePointAwards).cast());
+    Table::of(&crate::data::frontier_util::sBattlePointAwards);
 static sBattledBrainBitFlags: Table<CArray<CArray<u16, 2>, 7>> =
-    Table((&raw const crate::data::frontier_util::sBattledBrainBitFlags).cast());
+    Table::of(&crate::data::frontier_util::sBattledBrainBitFlags);
 static sFrontierBrainObjEventGfx: Table<CArray<CArray<u8, 2>, 7>> =
-    Table((&raw const crate::data::frontier_util::sFrontierBrainObjEventGfx).cast());
+    Table::of(&crate::data::frontier_util::sFrontierBrainObjEventGfx);
 static sFrontierBrainPlayerLostTexts: Table<
     CArray<crate::global::Link<crate::global::Link<u8>>, 2>,
-> = Table((&raw const crate::data::frontier_util::sFrontierBrainPlayerLostTexts).cast());
+> = Table::of(&crate::data::frontier_util::sFrontierBrainPlayerLostTexts);
 static sFrontierBrainPlayerWonTexts: Table<
     CArray<crate::global::Link<crate::global::Link<u8>>, 2>,
-> = Table((&raw const crate::data::frontier_util::sFrontierBrainPlayerWonTexts).cast());
+> = Table::of(&crate::data::frontier_util::sFrontierBrainPlayerWonTexts);
 static sFrontierBrainStreakAppearances: Table<CArray<CArray<u8, 4>, 7>> =
-    Table((&raw const crate::data::frontier_util::sFrontierBrainStreakAppearances).cast());
+    Table::of(&crate::data::frontier_util::sFrontierBrainStreakAppearances);
 static sFrontierBrainTrainerIds: Table<CArray<u16, 7>> =
-    Table((&raw const crate::data::frontier_util::sFrontierBrainTrainerIds).cast());
+    Table::of(&crate::data::frontier_util::sFrontierBrainTrainerIds);
 static sFrontierBrainsMons: Table<CArray<CArray<CArray<FrontierBrainMon, 3>, 2>, 7>> =
-    Table((&raw const crate::data::frontier_util::sFrontierBrainsMons).cast());
+    Table::of(&crate::data::frontier_util::sFrontierBrainsMons);
 static sFrontierResultsWindowTemplate: Table<WindowTemplate> =
-    Table((&raw const crate::data::frontier_util::sFrontierResultsWindowTemplate).cast());
+    Table::of(&crate::data::frontier_util::sFrontierResultsWindowTemplate);
 static sFrontierUtilFuncs: Table<CArray<Option<fn()>, 23>> =
-    Table((&raw const crate::data::frontier_util::sFrontierUtilFuncs).cast());
+    Table::of(&crate::data::frontier_util::sFrontierUtilFuncs);
 static sHallFacilityToRecordsText: Table<CArray<crate::global::Link<u8>, 10>> =
-    Table((&raw const crate::data::frontier_util::sHallFacilityToRecordsText).cast());
+    Table::of(&crate::data::frontier_util::sHallFacilityToRecordsText);
 static sLevelModeText: Table<CArray<crate::global::Link<u8>, 2>> =
-    Table((&raw const crate::data::frontier_util::sLevelModeText).cast());
+    Table::of(&crate::data::frontier_util::sLevelModeText);
 static sLinkContestResultsWindowTemplate: Table<WindowTemplate> =
-    Table((&raw const crate::data::frontier_util::sLinkContestResultsWindowTemplate).cast());
+    Table::of(&crate::data::frontier_util::sLinkContestResultsWindowTemplate);
 static sRankingHallRecordsWindowTemplate: Table<WindowTemplate> =
-    Table((&raw const crate::data::frontier_util::sRankingHallRecordsWindowTemplate).cast());
+    Table::of(&crate::data::frontier_util::sRankingHallRecordsWindowTemplate);
 static sRecordsWindowChallengeTexts: Table<CArray<CArray<crate::global::Link<u8>, 2>, 10>> =
-    Table((&raw const crate::data::frontier_util::sRecordsWindowChallengeTexts).cast());
+    Table::of(&crate::data::frontier_util::sRecordsWindowChallengeTexts);
 
 /// `AddTextPrinterParameterized` with this module's view of its types.
 #[inline]
@@ -2931,7 +2931,7 @@ fn PrintHallRecords(hallFacilityId: i32, lvlMode: i32) {
         for i in 0..HALL_RECORDS_COUNT {
             Print2PRecord(i, 1, 4, {
                 /* SAFETY: a local, which `Print2PRecord` doesn't keep. */
-                crate::global::cell(&raw mut records2P[i])
+                crate::global::lend(&mut records2P[i])
             });
         }
     } else {
@@ -2947,7 +2947,7 @@ fn PrintHallRecords(hallFacilityId: i32, lvlMode: i32) {
                 4,
                 {
                     /* SAFETY: a local, which `Print1PRecord` doesn't keep. */
-                    crate::global::cell(&raw mut records1P[i])
+                    crate::global::lend(&mut records1P[i])
                 },
                 hallFacilityId,
             );

@@ -45,17 +45,17 @@ use core::ptr::null_mut;
 // Data tables (translate with cdata.py): sVerdanturfTentFuncs sVerdanturfTentRewards sFallarborTentFuncs sFallarborTentRewards sSlateportTentFuncs sSlateportTentRewards
 
 static sFallarborTentFuncs: Table<CArray<Option<fn()>, 7>> =
-    Table((&raw const crate::data::battle_tent::sFallarborTentFuncs).cast());
+    Table::of(&crate::data::battle_tent::sFallarborTentFuncs);
 static sFallarborTentRewards: Table<CArray<u16, 1>> =
-    Table((&raw const crate::data::battle_tent::sFallarborTentRewards).cast());
+    Table::of(&crate::data::battle_tent::sFallarborTentRewards);
 static sSlateportTentFuncs: Table<CArray<Option<fn()>, 10>> =
-    Table((&raw const crate::data::battle_tent::sSlateportTentFuncs).cast());
+    Table::of(&crate::data::battle_tent::sSlateportTentFuncs);
 static sSlateportTentRewards: Table<CArray<u16, 1>> =
-    Table((&raw const crate::data::battle_tent::sSlateportTentRewards).cast());
+    Table::of(&crate::data::battle_tent::sSlateportTentRewards);
 static sVerdanturfTentFuncs: Table<CArray<Option<fn()>, 8>> =
-    Table((&raw const crate::data::battle_tent::sVerdanturfTentFuncs).cast());
+    Table::of(&crate::data::battle_tent::sVerdanturfTentFuncs);
 static sVerdanturfTentRewards: Table<CArray<u16, 1>> =
-    Table((&raw const crate::data::battle_tent::sVerdanturfTentRewards).cast());
+    Table::of(&crate::data::battle_tent::sVerdanturfTentRewards);
 
 pub(crate) static sRandMonId: crate::global::Global<u16> = crate::global::Global::new(0);
 

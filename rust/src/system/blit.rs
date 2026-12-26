@@ -119,32 +119,15 @@ pub fn BlitBitmapRect4Bit(
         let mut loop_src_x = src_x;
         let mut loop_dst_x = dst_x;
         while loop_src_x < x_end {
-            let source = {
-                src_pixels
-                    .ptr()
-                    .wrapping_offset(offset_4bpp(loop_src_x, loop_src_y, src_tiles))
-            };
-            let destination = {
-                dst_pixels
-                    .ptr()
-                    .wrapping_offset(offset_4bpp(loop_dst_x, loop_dst_y, dst_tiles))
-            };
+            let source = { src_pixels.at(offset_4bpp(loop_src_x, loop_src_y, src_tiles)) };
+            let destination = { dst_pixels.at(offset_4bpp(loop_dst_x, loop_dst_y, dst_tiles)) };
 
-            let nibble = ({
-                unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    source.read()
-                }
-            } >> ((loop_src_x & 1) << 2))
-                & 0xf;
+            let nibble = ({ source.read() } >> ((loop_src_x & 1) << 2)) & 0xf;
             if !keyed || nibble != color_key {
                 let shift = (loop_dst_x & 1) << 2;
                 let keep = 0xf0u8 >> shift;
                 {
-                    unsafe {
-                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                        destination.write((nibble << shift) | (destination.read() & keep))
-                    }
+                    destination.write((nibble << shift) | (destination.read() & keep))
                 };
             }
 
@@ -181,24 +164,14 @@ pub fn FillBitmapRect4Bit(
     while loop_y < y_end {
         let mut loop_x = x;
         while loop_x < x_end {
-            let pixel = {
-                surface_pixels
-                    .ptr()
-                    .wrapping_offset(offset_4bpp(loop_x, loop_y, tiles))
-            };
+            let pixel = { surface_pixels.at(offset_4bpp(loop_x, loop_y, tiles)) };
             if loop_x & 1 != 0 {
                 {
-                    unsafe {
-                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                        pixel.write(high_nibble | (pixel.read() & 0xf))
-                    }
+                    pixel.write(high_nibble | (pixel.read() & 0xf))
                 };
             } else {
                 {
-                    unsafe {
-                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                        pixel.write(low_nibble | (pixel.read() & 0xf0))
-                    }
+                    pixel.write(low_nibble | (pixel.read() & 0xf0))
                 };
             }
             loop_x += 1;
@@ -253,58 +226,28 @@ pub fn BlitBitmapRect4BitTo8Bit(
     while loop_src_y < y_end {
         // The source byte holds two pixels, so it is only stepped on even
         // source columns; odd columns reuse the byte fetched before them.
-        let mut source = {
-            src_pixels
-                .ptr()
-                .wrapping_offset(offset_4bpp(src_x, loop_src_y, src_tiles))
-        };
+        let mut source = { src_pixels.at(offset_4bpp(src_x, loop_src_y, src_tiles)) };
 
         let mut loop_src_x = src_x;
         let mut loop_dst_x = dst_x;
         while loop_src_x < x_end {
             if loop_src_x & 1 != 0 {
-                let byte = {
-                    unsafe {
-                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                        source.read()
-                    }
-                };
+                let byte = { source.read() };
                 if !keyed || (byte & 0xf0) != color_key_bits {
-                    let destination = {
-                        dst_pixels
-                            .ptr()
-                            .wrapping_offset(offset_8bpp(loop_dst_x, loop_dst_y, dst_tiles))
-                    };
+                    let destination =
+                        { dst_pixels.at(offset_8bpp(loop_dst_x, loop_dst_y, dst_tiles)) };
                     {
-                        unsafe {
-                            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                            destination.write(pal_offset_bits + (byte >> 4))
-                        }
+                        destination.write(pal_offset_bits + (byte >> 4))
                     };
                 }
             } else {
-                source = {
-                    src_pixels
-                        .ptr()
-                        .wrapping_offset(offset_4bpp(loop_src_x, loop_src_y, src_tiles))
-                };
-                let byte = {
-                    unsafe {
-                        /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                        source.read()
-                    }
-                };
+                source = src_pixels.at(offset_4bpp(loop_src_x, loop_src_y, src_tiles));
+                let byte = { source.read() };
                 if !keyed || (byte & 0xf) != color_key {
-                    let destination = {
-                        dst_pixels
-                            .ptr()
-                            .wrapping_offset(offset_8bpp(loop_dst_x, loop_dst_y, dst_tiles))
-                    };
+                    let destination =
+                        { dst_pixels.at(offset_8bpp(loop_dst_x, loop_dst_y, dst_tiles)) };
                     {
-                        unsafe {
-                            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                            destination.write(pal_offset_bits + (byte & 0xf))
-                        }
+                        destination.write(pal_offset_bits + (byte & 0xf))
                     };
                 }
             }
@@ -342,11 +285,9 @@ pub fn FillBitmapRect8Bit(
         let mut loop_x = x;
         while loop_x < x_end {
             {
-                unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+                {
                     surface_pixels
-                        .ptr()
-                        .offset(offset_8bpp(loop_x, loop_y, tiles))
+                        .at(offset_8bpp(loop_x, loop_y, tiles))
                         .write(fill_value)
                 }
             };

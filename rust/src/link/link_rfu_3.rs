@@ -65,7 +65,7 @@ fn StringCompare(a0: crate::global::Loan<'_, u8>, a1: crate::global::Loan<'_, u8
 #[inline]
 fn StringCopy<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringCopy(a0 as _, a1.rom().cast()).cast()
 }
@@ -118,17 +118,17 @@ const WIRELESS_STATUS_ANIM_ERROR: i16 = 4;
 const WIRELESS_STATUS_ANIM_SEARCHING: i16 = 3;
 
 static sWirelessStatusIndicatorOamData: Table<OamData> =
-    Table((&raw const crate::data::link_rfu_3::sWirelessStatusIndicatorOamData).cast());
+    Table::of(&crate::data::link_rfu_3::sWirelessStatusIndicatorOamData);
 static sWirelessStatusIndicatorSpritePalette: Table<SpritePalette> =
-    Table((&raw const crate::data::link_rfu_3::sWirelessStatusIndicatorSpritePalette).cast());
+    Table::of(&crate::data::link_rfu_3::sWirelessStatusIndicatorSpritePalette);
 static sWirelessStatusIndicatorSpriteSheet: Table<CompressedSpriteSheet> =
-    Table((&raw const crate::data::link_rfu_3::sWirelessStatusIndicatorSpriteSheet).cast());
+    Table::of(&crate::data::link_rfu_3::sWirelessStatusIndicatorSpriteSheet);
 static sWirelessStatusIndicatorSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::link_rfu_3::sWirelessStatusIndicatorSpriteTemplate).cast());
+    Table::of(&crate::data::link_rfu_3::sWirelessStatusIndicatorSpriteTemplate);
 static sWireless_ASCIItoRSETable: Table<CArray<u8, 256>> =
-    Table((&raw const crate::data::link_rfu_3::sWireless_ASCIItoRSETable).cast());
+    Table::of(&crate::data::link_rfu_3::sWireless_ASCIItoRSETable);
 static sWireless_RSEtoASCIITable: Table<CArray<u8, 256>> =
-    Table((&raw const crate::data::link_rfu_3::sWireless_RSEtoASCIITable).cast());
+    Table::of(&crate::data::link_rfu_3::sWireless_RSEtoASCIITable);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub static gWirelessStatusIndicatorSpriteId: crate::global::Global<u8> =
@@ -749,28 +749,24 @@ pub fn UpdateWirelessStatusIndicatorSprite() {
             SetWirelessStatusIndicatorAnim(sprite, crate::gl!(sprite.data[sNextAnimNum]) as i32);
             crate::gl!(sprite.data[sSavedAnimNum] = crate::gl!(sprite.data[sNextAnimNum]));
         }
-        if unsafe {
-            /* SAFETY: the game is the only user, as in C. */
-            crate::gl!(sprite.anims)
+        if crate::gl!(sprite.anims)
+            .at(crate::gl!(sprite.data[sCurrAnimNum]))
+            .get()
+            .at(crate::gl!(sprite.data[sFrameIdx]))
+            .get()
+            .frame()
+            .duration()
+            < crate::gl!(sprite.data[sFrameDelay]) as u32
+        {
+            crate::gl!(sprite.data[sFrameIdx] += 1);
+            crate::gl!(sprite.data[sFrameDelay] = 0);
+            if crate::gl!(sprite.anims)
                 .at(crate::gl!(sprite.data[sCurrAnimNum]))
                 .get()
                 .at(crate::gl!(sprite.data[sFrameIdx]))
                 .get()
-                .frame
-                .duration()
-        } < crate::gl!(sprite.data[sFrameDelay]) as u32
-        {
-            crate::gl!(sprite.data[sFrameIdx] += 1);
-            crate::gl!(sprite.data[sFrameDelay] = 0);
-            if unsafe {
-                /* SAFETY: the game is the only user, as in C. */
-                crate::gl!(sprite.anims)
-                    .at(crate::gl!(sprite.data[sCurrAnimNum]))
-                    .get()
-                    .at(crate::gl!(sprite.data[sFrameIdx]))
-                    .get()
-                    .r#type
-            } == -2
+                .r#type()
+                == -2
             {
                 crate::gl!(sprite.data[sFrameIdx] = 0);
             }
@@ -787,19 +783,18 @@ pub fn UpdateWirelessStatusIndicatorSprite() {
                 .set_y(crate::gl!(sprite.y) as u32 + crate::gl!(sprite.centerToCornerVecY) as u32)
         );
         crate::gl!(gMain.oamBuffer[125].set_paletteNum(crate::gl!(sprite.oam.paletteNum())));
-        crate::gl!(gMain.oamBuffer[125].set_tileNum(
-            crate::gl!(sprite.data[sTileStart]) as u16
-                + unsafe {
-                    /* SAFETY: the game is the only user, as in C. */
-                    crate::gl!(sprite.anims)
+        crate::gl!(
+            gMain.oamBuffer[125].set_tileNum(
+                crate::gl!(sprite.data[sTileStart]) as u16
+                    + crate::gl!(sprite.anims)
                         .at(crate::gl!(sprite.data[sCurrAnimNum]))
                         .get()
                         .at(crate::gl!(sprite.data[sFrameIdx]))
                         .get()
-                        .frame
-                        .imageValue()
-                } as u16,
-        ));
+                        .frame()
+                        .imageValue() as u16,
+            )
+        );
         CpuSet(
             crate::global::Loan::to(crate::gl!(&gMain.oamBuffer[125])).cast(),
             {

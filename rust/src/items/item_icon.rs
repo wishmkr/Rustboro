@@ -5,7 +5,7 @@
 use crate::data::item_icon::{gItemIconSpriteTemplate, gItemIconTable};
 use crate::decompress::{LZDecompressWram, LoadCompressedSpritePalette};
 use crate::ffi::{CompressedSpritePalette, CpuSet};
-use crate::malloc::{Alloc, Free};
+use crate::malloc::Free;
 use crate::sprite::{CreateSprite, LoadSpriteSheet, MAX_SPRITES};
 use crate::types::{SpriteSheet, SpriteTemplate};
 
@@ -48,14 +48,14 @@ fn cpu_copy16(src: crate::global::View<'_, u8>, dest: crate::global::Loan<'_, u8
 pub fn alloc_item_icon_temporary_buffers() -> bool {
     // SAFETY: plain heap calls; the buffers are only ours between this and
     // free_item_icon_temporary_buffers.
-    unsafe {
+    {
         let pic = crate::global::Link::<u8>::heap(false, ICON_PIC_SIZE);
-        *(crate::gl!(&raw gItemIconDecompressionBuffer)) = pic;
+        crate::gl!(gItemIconDecompressionBuffer = pic);
         if pic.is_null() {
             return false;
         }
         let sheet = crate::global::Link::<u8>::heap(true, ICON_SHEET_SIZE.into());
-        *(crate::gl!(&raw gItemIcon4x4Buffer)) = sheet;
+        crate::gl!(gItemIcon4x4Buffer = sheet);
         if sheet.is_null() {
             Free(pic.ptr());
             return false;
@@ -66,9 +66,9 @@ pub fn alloc_item_icon_temporary_buffers() -> bool {
 
 pub fn free_item_icon_temporary_buffers() {
     // SAFETY: as above.
-    unsafe {
-        Free((*(crate::gl!(&raw gItemIconDecompressionBuffer).cast_const())).ptr());
-        Free((*(crate::gl!(&raw gItemIcon4x4Buffer).cast_const())).ptr());
+    {
+        Free(crate::gl!(gItemIconDecompressionBuffer).ptr());
+        Free(crate::gl!(gItemIcon4x4Buffer).ptr());
     }
 }
 
@@ -102,10 +102,7 @@ pub fn item_icon_pic_or_palette(item_id: u16, part: IconPart) -> crate::global::
     };
     gItemIconTable
         .get(usize::from(item) * 2 + part as usize)
-        .map_or(crate::global::Rom::NULL, |p| unsafe {
-            // SAFETY: a table in ROM.
-            crate::global::Rom::new(p.0)
-        })
+        .map_or(crate::global::Rom::NULL, |p| p.rom())
 }
 
 /// Makes an item icon sprite from `template` with the given tags; the
@@ -140,48 +137,26 @@ pub fn add_custom_item_icon_sprite(
         });
 
         let palette = CompressedSpritePalette {
-            data: (item_icon_pic_or_palette(item_id, IconPart::Palette))
-                .as_ptr()
-                .cast(),
+            data: item_icon_pic_or_palette(item_id, IconPart::Palette).cast(),
             tag: palette_tag,
         };
-        LoadCompressedSpritePalette(unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            crate::global::Rom::new(&palette)
-        });
+        LoadCompressedSpritePalette(crate::global::View::lent(&palette));
 
         // The template goes on the heap as in C: the sprite keeps a pointer
         // to it (freed below, as in C).
         let size = size_of::<SpriteTemplate>() as u32;
-        let copy = Alloc(size).cast::<SpriteTemplate>();
-        cpu_copy16(
-            template.cast(),
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(copy.cast())
-            },
-            size,
-        );
-        unsafe {
-            /* SAFETY: a pointer the game made itself, as in C. */
+        let mut copy = crate::global::Link::<u8>::heap(false, size).cast::<SpriteTemplate>();
+        cpu_copy16(template.cast(), copy.cast(), size);
+        {
             (*copy).tileTag = tiles_tag
         };
-        unsafe {
-            /* SAFETY: a pointer the game made itself, as in C. */
+        {
             (*copy).paletteTag = palette_tag
         };
-        let sprite_id = CreateSprite(
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                crate::global::Rom::new(copy.cast())
-            },
-            0,
-            0,
-            0,
-        );
+        let sprite_id = CreateSprite(copy.rom().cast(), 0, 0, 0);
 
         free_item_icon_temporary_buffers();
-        Free(copy.cast());
+        Free(copy.cast::<u8>().ptr());
         sprite_id
     }
 }

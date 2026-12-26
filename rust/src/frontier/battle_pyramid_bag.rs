@@ -107,7 +107,7 @@ use core::ptr::null_mut;
 /// `gPyramidBagMenu_ReturnToStrings`: texts, whose addresses the data file keeps as plain pointers.
 pub(crate) static gPyramidBagMenu_ReturnToStrings: crate::c::Table<
     crate::c::CArray<crate::global::Link<u8>, 4>,
-> = crate::c::Table((&raw const crate::data::strings::gPyramidBagMenu_ReturnToStrings).cast());
+> = crate::c::Table::of(&crate::data::strings::gPyramidBagMenu_ReturnToStrings);
 /// `ConvertIntToDecimalStringN` with this module's view of its types.
 #[inline]
 fn ConvertIntToDecimalStringN<'a>(
@@ -164,7 +164,7 @@ fn LoadSpritePalette(a0: crate::global::Loan<'_, SpritePalette>) -> u8 {
 #[inline]
 fn StringCopy<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringCopy(a0 as _, a1.rom().cast()).cast()
 }
@@ -172,7 +172,7 @@ fn StringCopy<'a>(
 #[inline]
 fn StringExpandPlaceholders<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringExpandPlaceholders(a0 as _, a1.rom().cast()).cast()
 }
@@ -199,31 +199,31 @@ const WIN_MSG: u8 = 2;
 const WIN_TOSS_NUM: u8 = 3;
 
 static sBgTemplates: Table<CArray<BgTemplate, 3>> =
-    Table((&raw const crate::data::battle_pyramid_bag::sBgTemplates).cast());
+    Table::of(&crate::data::battle_pyramid_bag::sBgTemplates);
 static sListMenuTemplate: Table<ListMenuTemplate> =
-    Table((&raw const crate::data::battle_pyramid_bag::sListMenuTemplate).cast());
+    Table::of(&crate::data::battle_pyramid_bag::sListMenuTemplate);
 static sMenuActionIds_Battle: Table<CArray<u8, 2>> =
-    Table((&raw const crate::data::battle_pyramid_bag::sMenuActionIds_Battle).cast());
+    Table::of(&crate::data::battle_pyramid_bag::sMenuActionIds_Battle);
 static sMenuActionIds_BattleCannotUse: Table<CArray<u8, 1>> =
-    Table((&raw const crate::data::battle_pyramid_bag::sMenuActionIds_BattleCannotUse).cast());
+    Table::of(&crate::data::battle_pyramid_bag::sMenuActionIds_BattleCannotUse);
 static sMenuActionIds_ChooseToss: Table<CArray<u8, 2>> =
-    Table((&raw const crate::data::battle_pyramid_bag::sMenuActionIds_ChooseToss).cast());
+    Table::of(&crate::data::battle_pyramid_bag::sMenuActionIds_ChooseToss);
 static sMenuActionIds_Field: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::battle_pyramid_bag::sMenuActionIds_Field).cast());
+    Table::of(&crate::data::battle_pyramid_bag::sMenuActionIds_Field);
 static sMenuActions: Table<CArray<MenuAction, 6>> =
-    Table((&raw const crate::data::battle_pyramid_bag::sMenuActions).cast());
+    Table::of(&crate::data::battle_pyramid_bag::sMenuActions);
 static sSpriteSheet_PyramidBag: Table<CompressedSpriteSheet> =
-    Table((&raw const crate::data::battle_pyramid_bag::sSpriteSheet_PyramidBag).cast());
+    Table::of(&crate::data::battle_pyramid_bag::sSpriteSheet_PyramidBag);
 static sSpriteTemplate_PyramidBag: Table<SpriteTemplate> =
-    Table((&raw const crate::data::battle_pyramid_bag::sSpriteTemplate_PyramidBag).cast());
+    Table::of(&crate::data::battle_pyramid_bag::sSpriteTemplate_PyramidBag);
 static sTextColors: Table<CArray<CArray<u8, 3>, 3>> =
-    Table((&raw const crate::data::battle_pyramid_bag::sTextColors).cast());
+    Table::of(&crate::data::battle_pyramid_bag::sTextColors);
 static sWindowTemplates: Table<CArray<WindowTemplate, 5>> =
-    Table((&raw const crate::data::battle_pyramid_bag::sWindowTemplates).cast());
+    Table::of(&crate::data::battle_pyramid_bag::sWindowTemplates);
 static sWindowTemplates_MenuActions: Table<CArray<WindowTemplate, 5>> =
-    Table((&raw const crate::data::battle_pyramid_bag::sWindowTemplates_MenuActions).cast());
+    Table::of(&crate::data::battle_pyramid_bag::sWindowTemplates_MenuActions);
 static sYesNoTossFuncions: Table<YesNoFuncTable> =
-    Table((&raw const crate::data::battle_pyramid_bag::sYesNoTossFuncions).cast());
+    Table::of(&crate::data::battle_pyramid_bag::sYesNoTossFuncions);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub static gPyramidBagMenu: crate::global::Slot<PyramidBagMenu> = crate::global::Slot::new();
@@ -1013,28 +1013,18 @@ pub(crate) fn HandleMenuActionInput_SingleRow(taskId: u8) {
             -2 => {}
             -1 => {
                 PlaySE(SE_SELECT);
-                (unsafe {
-                    /* SAFETY: the game is the only user, as in C. */
-                    sMenuActions[3]
-                        .func
-                        .void_u8
-                        .unwrap_or_else(|| crate::c::missing())
-                })(taskId);
+                ({ sMenuActions[3].func.unwrap_or_else(|| crate::c::missing()) })(taskId);
             }
             _ => {
                 PlaySE(SE_SELECT);
-                if unsafe {
-                    /* SAFETY: the game is the only user, as in C. */
+                if {
                     sMenuActions[*crate::gl!((gPyramidBagMenu.r()).menuActionIds).at(id)]
                         .func
-                        .void_u8
                         .is_some()
                 } {
-                    (unsafe {
-                        /* SAFETY: the game is the only user, as in C. */
+                    ({
                         sMenuActions[*crate::gl!((gPyramidBagMenu.r()).menuActionIds).at(id)]
                             .func
-                            .void_u8
                             .unwrap_or_else(|| crate::c::missing())
                     })(taskId);
                 }
@@ -1073,30 +1063,20 @@ pub(crate) fn HandleMenuActionInput_2x2(taskId: u8) {
             }
         } else if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0 {
             PlaySE(SE_SELECT);
-            if unsafe {
-                /* SAFETY: the game is the only user, as in C. */
+            if {
                 sMenuActions[*crate::gl!((gPyramidBagMenu.r()).menuActionIds).at(id)]
                     .func
-                    .void_u8
                     .is_some()
             } {
-                (unsafe {
-                    /* SAFETY: the game is the only user, as in C. */
+                ({
                     sMenuActions[*crate::gl!((gPyramidBagMenu.r()).menuActionIds).at(id)]
                         .func
-                        .void_u8
                         .unwrap_or_else(|| crate::c::missing())
                 })(taskId);
             }
         } else if crate::gl!(gMain.newKeys) as i32 & B_BUTTON != 0 {
             PlaySE(SE_SELECT);
-            (unsafe {
-                /* SAFETY: the game is the only user, as in C. */
-                sMenuActions[3]
-                    .func
-                    .void_u8
-                    .unwrap_or_else(|| crate::c::missing())
-            })(taskId);
+            ({ sMenuActions[3].func.unwrap_or_else(|| crate::c::missing()) })(taskId);
         }
     }
 }
@@ -1721,14 +1701,7 @@ pub fn DisplayItemMessageInBattlePyramid(
         FONT_NORMAL,
         GetPlayerTextSpeedDelay(),
         str,
-        {
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(
-                    core::mem::transmute::<Option<fn(u8)>, *mut c_void>(callback).cast(),
-                )
-            }
-        },
+        callback,
     );
     ScheduleBgCopyTilemapToVram(1);
 }

@@ -217,51 +217,56 @@ const tStartHofFlash: usize = 15;
 
 static gFieldEffectScriptFuncs: Table<
     CArray<
-        Option<fn(crate::global::Link<crate::global::Link<u8>>, crate::global::Link<u32>) -> u8>,
+        Option<
+            fn(
+                crate::global::Loan<'_, crate::global::Link<u8>>,
+                crate::global::Loan<'_, u32>,
+            ) -> u8,
+        >,
         8,
     >,
-> = Table((&raw const crate::data::field_effect::gFieldEffectScriptFuncs).cast());
+> = Table::of(&crate::data::field_effect::gFieldEffectScriptFuncs);
 static sAffineAnims_FlyBird: Table<CArray<crate::global::Rom<AffineAnimCmd>, 2>> =
-    Table((&raw const crate::data::field_effect::sAffineAnims_FlyBird).cast());
+    Table::of(&crate::data::field_effect::sAffineAnims_FlyBird);
 static sDestroyDeoxysRockEffectFuncs: Table<CArray<Option<fn(crate::global::Link<i16>, u8)>, 3>> =
-    Table((&raw const crate::data::field_effect::sDestroyDeoxysRockEffectFuncs).cast());
+    Table::of(&crate::data::field_effect::sDestroyDeoxysRockEffectFuncs);
 static sDiveFieldEffectFuncs: Table<CArray<Option<fn(crate::global::Ref<Task>) -> u8>, 3>> =
-    Table((&raw const crate::data::field_effect::sDiveFieldEffectFuncs).cast());
+    Table::of(&crate::data::field_effect::sDiveFieldEffectFuncs);
 static sEscalatorWarpInFieldEffectFuncs: Table<
     CArray<Option<fn(crate::global::Ref<Task>) -> u8>, 7>,
-> = Table((&raw const crate::data::field_effect::sEscalatorWarpInFieldEffectFuncs).cast());
+> = Table::of(&crate::data::field_effect::sEscalatorWarpInFieldEffectFuncs);
 static sEscalatorWarpOutFieldEffectFuncs: Table<
     CArray<Option<fn(crate::global::Ref<Task>) -> u8>, 6>,
-> = Table((&raw const crate::data::field_effect::sEscalatorWarpOutFieldEffectFuncs).cast());
+> = Table::of(&crate::data::field_effect::sEscalatorWarpOutFieldEffectFuncs);
 static sEscapeRopeWarpInEffectFuncs: Table<CArray<Option<fn(crate::global::Ref<Task>)>, 2>> =
-    Table((&raw const crate::data::field_effect::sEscapeRopeWarpInEffectFuncs).cast());
+    Table::of(&crate::data::field_effect::sEscapeRopeWarpInEffectFuncs);
 static sEscapeRopeWarpOutEffectFuncs: Table<CArray<Option<fn(crate::global::Ref<Task>)>, 2>> =
-    Table((&raw const crate::data::field_effect::sEscapeRopeWarpOutEffectFuncs).cast());
+    Table::of(&crate::data::field_effect::sEscapeRopeWarpOutEffectFuncs);
 static sFallWarpFieldEffectFuncs: Table<CArray<Option<fn(crate::global::Ref<Task>) -> u8>, 7>> =
-    Table((&raw const crate::data::field_effect::sFallWarpFieldEffectFuncs).cast());
+    Table::of(&crate::data::field_effect::sFallWarpFieldEffectFuncs);
 static sFieldMoveShowMonIndoorsEffectFuncs: Table<CArray<Option<fn(crate::global::Ref<Task>)>, 7>> =
-    Table((&raw const crate::data::field_effect::sFieldMoveShowMonIndoorsEffectFuncs).cast());
+    Table::of(&crate::data::field_effect::sFieldMoveShowMonIndoorsEffectFuncs);
 static sFieldMoveShowMonOutdoorsEffectFuncs: Table<
     CArray<Option<fn(crate::global::Ref<Task>)>, 7>,
-> = Table((&raw const crate::data::field_effect::sFieldMoveShowMonOutdoorsEffectFuncs).cast());
+> = Table::of(&crate::data::field_effect::sFieldMoveShowMonOutdoorsEffectFuncs);
 static sFieldMoveStreaksIndoors_Gfx: Table<CArray<u32, 32>> =
-    Table((&raw const crate::data::field_effect::sFieldMoveStreaksIndoors_Gfx).cast());
+    Table::of(&crate::data::field_effect::sFieldMoveStreaksIndoors_Gfx);
 static sFieldMoveStreaksIndoors_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::field_effect::sFieldMoveStreaksIndoors_Pal).cast());
+    Table::of(&crate::data::field_effect::sFieldMoveStreaksIndoors_Pal);
 static sFieldMoveStreaksIndoors_Tilemap: Table<CArray<u16, 320>> =
-    Table((&raw const crate::data::field_effect::sFieldMoveStreaksIndoors_Tilemap).cast());
+    Table::of(&crate::data::field_effect::sFieldMoveStreaksIndoors_Tilemap);
 static sFieldMoveStreaksOutdoors_Gfx: Table<CArray<u32, 128>> =
-    Table((&raw const crate::data::field_effect::sFieldMoveStreaksOutdoors_Gfx).cast());
+    Table::of(&crate::data::field_effect::sFieldMoveStreaksOutdoors_Gfx);
 static sFieldMoveStreaksOutdoors_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::field_effect::sFieldMoveStreaksOutdoors_Pal).cast());
+    Table::of(&crate::data::field_effect::sFieldMoveStreaksOutdoors_Pal);
 static sFieldMoveStreaksOutdoors_Tilemap: Table<CArray<u16, 320>> =
-    Table((&raw const crate::data::field_effect::sFieldMoveStreaksOutdoors_Tilemap).cast());
+    Table::of(&crate::data::field_effect::sFieldMoveStreaksOutdoors_Tilemap);
 static sFlyInFieldEffectFuncs: Table<CArray<Option<fn(crate::global::Ref<Task>)>, 7>> =
-    Table((&raw const crate::data::field_effect::sFlyInFieldEffectFuncs).cast());
+    Table::of(&crate::data::field_effect::sFlyInFieldEffectFuncs);
 static sFlyOutFieldEffectFuncs: Table<CArray<Option<fn(crate::global::Ref<Task>)>, 9>> =
-    Table((&raw const crate::data::field_effect::sFlyOutFieldEffectFuncs).cast());
+    Table::of(&crate::data::field_effect::sFlyOutFieldEffectFuncs);
 static sHallOfFameRecordEffectFuncs: Table<CArray<Option<fn(crate::global::Ref<Task>)>, 4>> =
-    Table((&raw const crate::data::field_effect::sHallOfFameRecordEffectFuncs).cast());
+    Table::of(&crate::data::field_effect::sHallOfFameRecordEffectFuncs);
 static sLavaridgeGym1FWarpEffectFuncs: Table<
     CArray<
         Option<
@@ -273,7 +278,7 @@ static sLavaridgeGym1FWarpEffectFuncs: Table<
         >,
         5,
     >,
-> = Table((&raw const crate::data::field_effect::sLavaridgeGym1FWarpEffectFuncs).cast());
+> = Table::of(&crate::data::field_effect::sLavaridgeGym1FWarpEffectFuncs);
 static sLavaridgeGymB1FWarpEffectFuncs: Table<
     CArray<
         Option<
@@ -285,7 +290,7 @@ static sLavaridgeGymB1FWarpEffectFuncs: Table<
         >,
         6,
     >,
-> = Table((&raw const crate::data::field_effect::sLavaridgeGymB1FWarpEffectFuncs).cast());
+> = Table::of(&crate::data::field_effect::sLavaridgeGymB1FWarpEffectFuncs);
 static sLavaridgeGymB1FWarpExitEffectFuncs: Table<
     CArray<
         Option<
@@ -297,52 +302,51 @@ static sLavaridgeGymB1FWarpExitEffectFuncs: Table<
         >,
         4,
     >,
-> = Table((&raw const crate::data::field_effect::sLavaridgeGymB1FWarpExitEffectFuncs).cast());
-static sOam_64x64: Table<OamData> =
-    Table((&raw const crate::data::field_effect::sOam_64x64).cast());
+> = Table::of(&crate::data::field_effect::sLavaridgeGymB1FWarpExitEffectFuncs);
+static sOam_64x64: Table<OamData> = Table::of(&crate::data::field_effect::sOam_64x64);
 static sPokeballCoordOffsets: Table<CArray<Coords16, 6>> =
-    Table((&raw const crate::data::field_effect::sPokeballCoordOffsets).cast());
+    Table::of(&crate::data::field_effect::sPokeballCoordOffsets);
 static sPokeballGlowBlues: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::field_effect::sPokeballGlowBlues).cast());
+    Table::of(&crate::data::field_effect::sPokeballGlowBlues);
 static sPokeballGlowEffectFuncs: Table<CArray<Option<fn(crate::global::Ref<Sprite>)>, 8>> =
-    Table((&raw const crate::data::field_effect::sPokeballGlowEffectFuncs).cast());
+    Table::of(&crate::data::field_effect::sPokeballGlowEffectFuncs);
 static sPokeballGlowGreens: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::field_effect::sPokeballGlowGreens).cast());
+    Table::of(&crate::data::field_effect::sPokeballGlowGreens);
 static sPokeballGlowReds: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::field_effect::sPokeballGlowReds).cast());
+    Table::of(&crate::data::field_effect::sPokeballGlowReds);
 static sPokecenterHealEffectFuncs: Table<CArray<Option<fn(crate::global::Ref<Task>)>, 4>> =
-    Table((&raw const crate::data::field_effect::sPokecenterHealEffectFuncs).cast());
+    Table::of(&crate::data::field_effect::sPokecenterHealEffectFuncs);
 static sSpotlight_Gfx: Table<CArray<u8, 2880>> =
-    Table((&raw const crate::data::field_effect::sSpotlight_Gfx).cast());
+    Table::of(&crate::data::field_effect::sSpotlight_Gfx);
 static sSpotlight_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::field_effect::sSpotlight_Pal).cast());
+    Table::of(&crate::data::field_effect::sSpotlight_Pal);
 static sSpritePalette_NewGameBirch: Table<SpritePalette> =
-    Table((&raw const crate::data::field_effect::sSpritePalette_NewGameBirch).cast());
+    Table::of(&crate::data::field_effect::sSpritePalette_NewGameBirch);
 static sSpriteTemplate_DeoxysRockFragment: Table<SpriteTemplate> =
-    Table((&raw const crate::data::field_effect::sSpriteTemplate_DeoxysRockFragment).cast());
+    Table::of(&crate::data::field_effect::sSpriteTemplate_DeoxysRockFragment);
 static sSpriteTemplate_HofMonitorBig: Table<SpriteTemplate> =
-    Table((&raw const crate::data::field_effect::sSpriteTemplate_HofMonitorBig).cast());
+    Table::of(&crate::data::field_effect::sSpriteTemplate_HofMonitorBig);
 static sSpriteTemplate_HofMonitorSmall: Table<SpriteTemplate> =
-    Table((&raw const crate::data::field_effect::sSpriteTemplate_HofMonitorSmall).cast());
+    Table::of(&crate::data::field_effect::sSpriteTemplate_HofMonitorSmall);
 static sSpriteTemplate_NewGameBirch: Table<SpriteTemplate> =
-    Table((&raw const crate::data::field_effect::sSpriteTemplate_NewGameBirch).cast());
+    Table::of(&crate::data::field_effect::sSpriteTemplate_NewGameBirch);
 static sSpriteTemplate_PokeballGlow: Table<SpriteTemplate> =
-    Table((&raw const crate::data::field_effect::sSpriteTemplate_PokeballGlow).cast());
+    Table::of(&crate::data::field_effect::sSpriteTemplate_PokeballGlow);
 static sSpriteTemplate_PokecenterMonitor: Table<SpriteTemplate> =
-    Table((&raw const crate::data::field_effect::sSpriteTemplate_PokecenterMonitor).cast());
+    Table::of(&crate::data::field_effect::sSpriteTemplate_PokecenterMonitor);
 static sSubspriteTable_HofMonitorBig: Table<SubspriteTable> =
-    Table((&raw const crate::data::field_effect::sSubspriteTable_HofMonitorBig).cast());
+    Table::of(&crate::data::field_effect::sSubspriteTable_HofMonitorBig);
 static sSubspriteTable_PokecenterMonitor: Table<SubspriteTable> =
-    Table((&raw const crate::data::field_effect::sSubspriteTable_PokecenterMonitor).cast());
+    Table::of(&crate::data::field_effect::sSubspriteTable_PokecenterMonitor);
 static sSurfFieldEffectFuncs: Table<CArray<Option<fn(crate::global::Ref<Task>)>, 5>> =
-    Table((&raw const crate::data::field_effect::sSurfFieldEffectFuncs).cast());
+    Table::of(&crate::data::field_effect::sSurfFieldEffectFuncs);
 static sTeleportWarpInFieldEffectFuncs: Table<CArray<Option<fn(crate::global::Ref<Task>)>, 3>> =
-    Table((&raw const crate::data::field_effect::sTeleportWarpInFieldEffectFuncs).cast());
+    Table::of(&crate::data::field_effect::sTeleportWarpInFieldEffectFuncs);
 static sTeleportWarpOutFieldEffectFuncs: Table<CArray<Option<fn(crate::global::Ref<Task>)>, 4>> =
-    Table((&raw const crate::data::field_effect::sTeleportWarpOutFieldEffectFuncs).cast());
+    Table::of(&crate::data::field_effect::sTeleportWarpOutFieldEffectFuncs);
 static sWaterfallFieldEffectFuncs: Table<
     CArray<Option<fn(crate::global::Ref<Task>, crate::global::Ref<ObjectEvent>) -> u8>, 5>,
-> = Table((&raw const crate::data::field_effect::sWaterfallFieldEffectFuncs).cast());
+> = Table::of(&crate::data::field_effect::sWaterfallFieldEffectFuncs);
 
 #[unsafe(no_mangle)]
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
@@ -361,21 +365,20 @@ fn CpuSet(a0: crate::global::Loan<'_, u8>, a1: crate::global::Loan<'_, u8>, a2: 
 pub fn FieldEffectStart(id: u8) -> u32 {
     let mut val: u32 = 0;
     FieldEffectActiveListAdd(id);
-    let mut script: crate::global::Loan<'_, u8> = {
+    let mut script: crate::global::Link<u8> = {
         (*crate::label!(gFieldEffectScriptPointers).cast::<CArray<crate::global::Link<u8>, 0>>())
             [id]
     };
-    while gFieldEffectScriptFuncs[*script].unwrap_or_else(|| crate::c::missing())(
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(&raw mut script)
-        },
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(&raw mut val)
-        },
-    ) != 0
-    {}
+    loop {
+        let command = *script;
+        let more = gFieldEffectScriptFuncs[command].unwrap_or_else(|| crate::c::missing())(
+            crate::global::Loan::of(&mut script),
+            crate::global::Loan::of(&mut val),
+        );
+        if more == 0 {
+            break;
+        }
+    }
     val
 }
 pub fn FieldEffectCmd_loadtiles(
@@ -452,7 +455,9 @@ pub fn FieldEffectScript_ReadWord(script: crate::global::Loan<'_, crate::global:
 }
 pub fn FieldEffectScript_LoadTiles(mut script: crate::global::Loan<'_, crate::global::Link<u8>>) {
     let sheet: &crate::global::Global<SpriteSheet> =
-        crate::global::cell(FieldEffectScript_ReadWord(script) as usize as *mut SpriteSheet);
+        crate::global::Link::<u8>::mapped((FieldEffectScript_ReadWord(script)) as usize)
+            .cast::<SpriteSheet>()
+            .r();
     if GetSpriteTileStartByTag(crate::gl!(sheet.tag)) == 0xFFFF {
         LoadSpriteSheet(crate::global::Loan::to(sheet));
     }
@@ -462,14 +467,18 @@ pub fn FieldEffectScript_LoadFadedPalette(
     mut script: crate::global::Loan<'_, crate::global::Link<u8>>,
 ) {
     let palette: &crate::global::Global<SpritePalette> =
-        crate::global::cell(FieldEffectScript_ReadWord(script) as usize as *mut SpritePalette);
+        crate::global::Link::<u8>::mapped((FieldEffectScript_ReadWord(script)) as usize)
+            .cast::<SpritePalette>()
+            .r();
     LoadSpritePalette(crate::global::Loan::to(palette));
     UpdateSpritePaletteWithWeather(IndexOfSpritePaletteTag(crate::gl!(palette.tag)));
     *script = (*script).at(4);
 }
 pub fn FieldEffectScript_LoadPalette(mut script: crate::global::Loan<'_, crate::global::Link<u8>>) {
     let palette: &crate::global::Global<SpritePalette> =
-        crate::global::cell(FieldEffectScript_ReadWord(script) as usize as *mut SpritePalette);
+        crate::global::Link::<u8>::mapped((FieldEffectScript_ReadWord(script)) as usize)
+            .cast::<SpritePalette>()
+            .r();
     LoadSpritePalette(crate::global::Loan::to(palette));
     *script = (*script).at(4);
 }
@@ -477,12 +486,7 @@ pub fn FieldEffectScript_CallNative(
     mut script: crate::global::Loan<'_, crate::global::Link<u8>>,
     mut val: crate::global::Loan<'_, u32>,
 ) {
-    let func: Option<fn() -> u32> = unsafe {
-        /* SAFETY: a pointer of the same size, stored as a number. */
-        core::mem::transmute::<usize, Option<fn() -> u32>>(
-            FieldEffectScript_ReadWord(script) as usize
-        )
-    };
+    let func: Option<fn() -> u32> = (*script).rom().cast::<crate::global::Op>().code(0);
     *val = func.unwrap_or_else(|| crate::c::missing())();
     *script = (*script).at(4);
 }
@@ -2367,10 +2371,7 @@ pub(crate) fn FieldMoveShowMonOutdoorsEffect_Init(task: &crate::global::Global<T
     crate::gl!(task.data[12] = crate::global::Link::<u16>::io(67108938_).read_volatile() as i16);
     StoreWordInTwoHalfwords(
         crate::global::Loan::to(crate::gl!(&task.data[13])).cast(),
-        unsafe {
-            /* SAFETY: a pointer of the same size, stored as a number. */
-            core::mem::transmute::<_, usize>(crate::gl!(gMain.vblankCallback))
-        } as u32,
+        crate::gl!(gMain.vblankCallback).map_or(0, |f| f as usize) as u32,
     );
     crate::gl!(task.data[tWinHoriz] = -3855);
     crate::gl!(task.data[tWinVert] = 20561);
@@ -2547,10 +2548,7 @@ pub(crate) fn FieldMoveShowMonIndoorsEffect_Init(task: &crate::global::Global<Ta
     SetGpuReg(REG_OFFSET_BG0VOFS, crate::gl!(task.data[2]) as u16);
     StoreWordInTwoHalfwords(
         crate::global::Loan::to(crate::gl!(&task.data[13])).cast(),
-        unsafe {
-            /* SAFETY: a pointer of the same size, stored as a number. */
-            core::mem::transmute::<_, usize>(crate::gl!(gMain.vblankCallback))
-        } as u32,
+        crate::gl!(gMain.vblankCallback).map_or(0, |f| f as usize) as u32,
     );
     SetVBlankCallback(Some(VBlankCB_FieldMoveShowMonIndoors));
     crate::gl!(task.data[0] += 1);

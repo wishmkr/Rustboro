@@ -67,9 +67,9 @@ pub fn update_shoal_tide_flag() {
         return;
     }
     // SAFETY: as above; gLocalTime is only written by the RTC code.
-    let hour = unsafe {
+    let hour = {
         RtcCalcLocalTime();
-        (*(crate::gl!(&raw gLocalTime).cast_const())).hours
+        (*crate::global::Loan::to(crate::gl!(&gLocalTime))).hours
     };
     if is_high_tide_hour(hour) {
         flag_set(FLAG_SYS_SHOAL_TIDE);

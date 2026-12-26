@@ -50,8 +50,8 @@ use crate::string_util::{
 };
 use crate::string_util::{gStringVar1, gStringVar2, gStringVar3, gStringVar4};
 use crate::task::gTasks;
+use crate::task::task_set;
 use crate::task::{DestroyTask, SwitchTaskToFollowupFunc};
-use crate::task::{task_get, task_set};
 use crate::text::GetStringWidth;
 #[allow(unused_imports)]
 use crate::types::*;
@@ -132,30 +132,32 @@ const _: () = {
     assert!(offset_of!(ApprenticeQuestionData, move2) == 6);
 };
 
+#[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
+static AFTER_PRESS: crate::task::TaskFns<fn()> = crate::task::TaskFns::new();
 static gApprentices: Table<CArray<ApprenticeTrainer, 16>> =
-    Table((&raw const crate::data::apprentice::gApprentices).cast());
+    Table::of(&crate::data::apprentice::gApprentices);
 static sApprenticeChallengeTexts: Table<CArray<crate::global::Link<u8>, 16>> =
-    Table((&raw const crate::data::apprentice::sApprenticeChallengeTexts).cast());
+    Table::of(&crate::data::apprentice::sApprenticeChallengeTexts);
 static sApprenticeFirstMeetingTexts: Table<CArray<CArray<crate::global::Link<u8>, 4>, 16>> =
-    Table((&raw const crate::data::apprentice::sApprenticeFirstMeetingTexts).cast());
+    Table::of(&crate::data::apprentice::sApprenticeFirstMeetingTexts);
 static sApprenticeFunctions: Table<CArray<Option<fn()>, 26>> =
-    Table((&raw const crate::data::apprentice::sApprenticeFunctions).cast());
+    Table::of(&crate::data::apprentice::sApprenticeFunctions);
 static sApprenticeHeldItemTexts: Table<CArray<CArray<crate::global::Link<u8>, 5>, 16>> =
-    Table((&raw const crate::data::apprentice::sApprenticeHeldItemTexts).cast());
+    Table::of(&crate::data::apprentice::sApprenticeHeldItemTexts);
 static sApprenticePickWinSpeechTexts: Table<CArray<CArray<crate::global::Link<u8>, 2>, 16>> =
-    Table((&raw const crate::data::apprentice::sApprenticePickWinSpeechTexts).cast());
+    Table::of(&crate::data::apprentice::sApprenticePickWinSpeechTexts);
 static sApprenticeWhichMonFirstTexts: Table<CArray<CArray<crate::global::Link<u8>, 2>, 16>> =
-    Table((&raw const crate::data::apprentice::sApprenticeWhichMonFirstTexts).cast());
+    Table::of(&crate::data::apprentice::sApprenticeWhichMonFirstTexts);
 static sApprenticeWhichMonTexts: Table<CArray<CArray<crate::global::Link<u8>, 2>, 16>> =
-    Table((&raw const crate::data::apprentice::sApprenticeWhichMonTexts).cast());
+    Table::of(&crate::data::apprentice::sApprenticeWhichMonTexts);
 static sApprenticeWhichMoveTexts: Table<CArray<CArray<crate::global::Link<u8>, 2>, 16>> =
-    Table((&raw const crate::data::apprentice::sApprenticeWhichMoveTexts).cast());
+    Table::of(&crate::data::apprentice::sApprenticeWhichMoveTexts);
 static sInitialApprenticeIds: Table<CArray<u8, 8>> =
-    Table((&raw const crate::data::apprentice::sInitialApprenticeIds).cast());
+    Table::of(&crate::data::apprentice::sInitialApprenticeIds);
 static sQuestionPossibilities: Table<CArray<u8, 10>> =
-    Table((&raw const crate::data::apprentice::sQuestionPossibilities).cast());
+    Table::of(&crate::data::apprentice::sQuestionPossibilities);
 static sValidApprenticeMoves: Table<CArray<u8, 355>> =
-    Table((&raw const crate::data::apprentice::sValidApprenticeMoves).cast());
+    Table::of(&crate::data::apprentice::sValidApprenticeMoves);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gApprenticePartyMovesData: crate::global::Slot<ApprenticePartyMovesData> =
@@ -1730,33 +1732,19 @@ pub(crate) fn Task_ExecuteFuncAfterButtonPress(taskId: u8) {
     if crate::gl!(gMain.newKeys) as i32 & A_BUTTON != 0
         || crate::gl!(gMain.newKeys) as i32 & B_BUTTON != 0
     {
-        crate::gl!(
-            gApprenticeFunc = unsafe {
-                /* SAFETY: a pointer of the same size, stored as a number. */
-                core::mem::transmute::<_, Option<fn()>>(
-                    (task_get(taskId, 0) as u16 as u32 | (task_get(taskId, 1) as u32) << 16)
-                        as usize as *mut c_void,
-                )
-            }
-        );
+        crate::gl!(gApprenticeFunc = AFTER_PRESS.get(taskId));
         gApprenticeFunc.get().unwrap_or_else(|| crate::c::missing())();
         DestroyTask(taskId);
     }
 }
 fn ExecuteFuncAfterButtonPress(func: Option<fn()>) {
     let taskId: u8 = CreateTask(Some(Task_ExecuteFuncAfterButtonPress), 1);
-    task_set(taskId, 0, unsafe {
-        /* SAFETY: a pointer of the same size, stored as a number. */
-        core::mem::transmute::<_, usize>(func)
-    } as u32 as i16);
+    AFTER_PRESS.set(taskId, func);
+    task_set(taskId, 0, func.map_or(0, |f| f as usize) as u32 as i16);
     task_set(
         taskId,
         1,
-        (unsafe {
-            /* SAFETY: a pointer of the same size, stored as a number. */
-            core::mem::transmute::<_, usize>(func)
-        } as u32
-            >> 16) as i16,
+        (func.map_or(0, |f| f as usize) as u32 >> 16) as i16,
     );
 }
 fn ExecuteFollowupFuncAfterButtonPress(task: Option<fn(u8)>) {

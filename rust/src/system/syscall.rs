@@ -119,6 +119,20 @@ pub extern "C" fn RLUnCompWram(
     core::arch::naked_asm!("svc #20", "bx lr")
 }
 
+/// Sleeps until the next interrupt.
+#[cfg(target_arch = "arm")]
+#[unsafe(naked)]
+pub extern "C" fn Halt() {
+    core::arch::naked_asm!("svc #2", "bx lr")
+}
+
+/// The BIOS's own table of sound functions; unused by the game.
+#[cfg(target_arch = "arm")]
+#[unsafe(naked)]
+pub extern "C" fn MusicPlayerJumpTableCopy() {
+    core::arch::naked_asm!("push {{lr}}", "svc #42", "pop {{r1}}", "bx r1")
+}
+
 #[cfg(target_arch = "arm")]
 #[unsafe(no_mangle)]
 #[unsafe(naked)]

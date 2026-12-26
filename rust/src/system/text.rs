@@ -495,28 +495,21 @@ pub fn AddTextPrinterParameterized(
     speed: u8,
     callback: Option<TextPrinterCallback>,
 ) -> u16 {
-    let mut template: crate::types::TextPrinterTemplate = crate::c::zeroed();
-    // SAFETY: the bytes of the local above, which outlives `t`.
-    let t = Printer({
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new((&raw mut template).cast())
-        }
-    });
     let info = { font_info(font_id) };
-    set(t, T_WINDOW_ID, window_id);
-    set(t, T_FONT_ID, font_id);
-    set(t, T_X, x);
-    set(t, T_Y, y);
-    set(t, T_CURRENT_X, x);
-    set(t, T_CURRENT_Y, y);
-    set(t, T_LETTER_SPACING, info.letter_spacing);
-    set(t, T_LINE_SPACING, info.line_spacing);
-    // unk and fgColor share a byte, as do bgColor and shadowColor.
-    set(t, T_COLORS0, info.colors0);
-    set(t, T_COLORS1, info.colors1);
-
-    template.currentChar = string;
+    let template = crate::types::TextPrinterTemplate {
+        currentChar: string,
+        windowId: window_id,
+        fontId: font_id,
+        x,
+        y,
+        currentX: x,
+        currentY: y,
+        letterSpacing: info.letter_spacing,
+        lineSpacing: info.line_spacing,
+        // unk and fgColor share a byte, as do bgColor and shadowColor.
+        bits_12: info.colors0,
+        bits_13: info.colors1,
+    };
     AddTextPrinter(&template, speed, callback)
 }
 
@@ -781,13 +774,13 @@ pub fn CopyGlyphToWindow(printer: Printer) {
 
     // SAFETY: the glyph buffer, and the window's pixels: the glyph is clipped to
     // the window above.
-    let copy = |dx: u32, dy: u32, block: usize, w: i32, h: i32| unsafe {
+    let copy = |dx: u32, dy: u32, block: usize, w: i32, h: i32| {
         glyph_copy(
             tiles.cast(),
             width_offset,
             x + dx,
             y + dy,
-            crate::global::Rom::new(pixels.wrapping_add(block).ptr()),
+            pixels.wrapping_add(block).rom(),
             w,
             h,
         )
@@ -835,12 +828,9 @@ pub fn ClearTextSpan(printer: Printer, width: u32) {
         dimensions: (w & 0xffff) | ((h & 0xffff) << 16),
     };
     // SAFETY: the window's own pixels; the rectangle is clipped to them.
-    unsafe {
+    {
         FillBitmapRect4Bit(
-            {
-                /* SAFETY: a local, which `FillBitmapRect4Bit` doesn't keep. */
-                crate::global::Link::new((&raw mut bitmap).cast())
-            },
+            crate::global::Loan::of(&mut bitmap).cast(),
             u16::from(get(printer, T_CURRENT_X)),
             u16::from(get(printer, T_CURRENT_Y)),
             width as u16,
@@ -1751,33 +1741,25 @@ pub fn GetStringWidth(
 
 #[unsafe(no_mangle)]
 pub fn RenderTextHandleBold(
-    mut pixels: crate::global::Link<u8>,
+    mut pixels: crate::global::Loan<'_, u8>,
     mut font_id: u8,
-    string: crate::global::Rom<u8>,
+    string: crate::global::View<'_, u8>,
 ) -> u8 {
     let mut backup = [0u8; 3];
+    let [backup0, backup1, backup2] = &mut backup;
     {
         SaveTextColors(
             {
                 /* SAFETY: a local, which `SaveTextColors` doesn't keep. */
-                unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new((&raw mut backup[0]))
-                }
+                crate::global::Loan::of(&mut *backup0)
             },
             {
                 /* SAFETY: a local, which `SaveTextColors` doesn't keep. */
-                unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new((&raw mut backup[1]))
-                }
+                crate::global::Loan::of(&mut *backup1)
             },
             {
                 /* SAFETY: a local, which `SaveTextColors` doesn't keep. */
-                unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new((&raw mut backup[2]))
-                }
+                crate::global::Loan::of(&mut *backup2)
             },
         )
     };
@@ -1872,24 +1854,15 @@ pub fn RenderTextHandleBold(
         RestoreTextColors(
             {
                 /* SAFETY: a local, which `RestoreTextColors` doesn't keep. */
-                unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new((&raw mut backup[0]))
-                }
+                crate::global::Loan::of(&mut *backup0)
             },
             {
                 /* SAFETY: a local, which `RestoreTextColors` doesn't keep. */
-                unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new((&raw mut backup[1]))
-                }
+                crate::global::Loan::of(&mut *backup1)
             },
             {
                 /* SAFETY: a local, which `RestoreTextColors` doesn't keep. */
-                unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new((&raw mut backup[2]))
-                }
+                crate::global::Loan::of(&mut *backup2)
             },
         )
     };
@@ -1919,10 +1892,10 @@ pub fn DrawKeypadIcon(window_id: u8, keypad_icon_id: u8, x: u16, y: u16) -> u8 {
     let (tile_offset, width, height) = keypad_icon(keypad_icon_id);
     let tile_offset = usize::from(tile_offset);
     // SAFETY: the icon's tiles, in the sheet.
-    unsafe {
+    {
         BlitBitmapRectToWindow(
             window_id,
-            crate::global::Rom::new(sKeypadIconTiles.as_ptr().wrapping_add(tile_offset * 0x20)),
+            sKeypadIconTiles.rom().at(tile_offset * 0x20),
             0,
             0,
             0x80,
@@ -2134,15 +2107,14 @@ fn decompress_glyph_small_narrow(glyph_id: u16, is_japanese: u32) {
 fn decompress_glyph_short(glyph_id: u16, is_japanese: u32) {
     if is_japanese == 1 {
         let id = usize::from(glyph_id);
-        let base =
-            (&raw const (*crate::c::view::<u16, _>(&crate::data::fonts::gFontShortJapaneseGlyphs)))
-                .wrapping_add(0x100 * (id >> 3) + 0x10 * (id & 7));
+        let base = crate::global::Rom::<u16>::table(&crate::data::fonts::gFontShortJapaneseGlyphs)
+            .at(0x100 * (id >> 3) + 0x10 * (id & 7));
         // SAFETY: the glyphs of a font, and below their widths.
-        unsafe { decompress_wide(crate::global::Rom::new(base), 0x8, 0x80, 0x88) };
-        let width = unsafe {
-            (&raw const (*crate::c::view::<u8, _>(
-                &crate::data::fonts::gFontShortJapaneseGlyphWidths,
-            )))
+        {
+            decompress_wide(base, 0x8, 0x80, 0x88)
+        };
+        let width = {
+            crate::global::Link::<u8>::table(&crate::data::fonts::gFontShortJapaneseGlyphWidths)
                 .add(id)
                 .read()
         };
@@ -2205,11 +2177,11 @@ fn glyph_width_small(glyph_id: u16, is_japanese: u32) -> u32 {
         8
     } else {
         // SAFETY: every glyph of the font has a width.
-        u32::from(unsafe {
-            (&raw const (*crate::c::view::<u8, _>(&crate::data::fonts::gFontSmallLatinGlyphWidths)))
+        u32::from(
+            crate::global::Link::<u8>::table(&crate::data::fonts::gFontSmallLatinGlyphWidths)
                 .add(usize::from(glyph_id))
-                .read()
-        })
+                .read(),
+        )
     }
 }
 
@@ -2218,13 +2190,11 @@ fn glyph_width_narrow(glyph_id: u16, is_japanese: u32) -> u32 {
         8
     } else {
         // SAFETY: every glyph of the font has a width.
-        u32::from(unsafe {
-            (&raw const (*crate::c::view::<u8, _>(
-                &crate::data::fonts::gFontNarrowLatinGlyphWidths,
-            )))
+        u32::from(
+            crate::global::Link::<u8>::table(&crate::data::fonts::gFontNarrowLatinGlyphWidths)
                 .add(usize::from(glyph_id))
-                .read()
-        })
+                .read(),
+        )
     }
 }
 
@@ -2233,24 +2203,22 @@ fn glyph_width_small_narrow(glyph_id: u16, is_japanese: u32) -> u32 {
         8
     } else {
         // SAFETY: every glyph of the font has a width.
-        u32::from(unsafe {
-            (&raw const (*crate::c::view::<u8, _>(
-                &crate::data::fonts::gFontSmallNarrowLatinGlyphWidths,
-            )))
+        u32::from(
+            crate::global::Link::<u8>::table(&crate::data::fonts::gFontSmallNarrowLatinGlyphWidths)
                 .add(usize::from(glyph_id))
-                .read()
-        })
+                .read(),
+        )
     }
 }
 
 fn glyph_width_short(glyph_id: u16, is_japanese: u32) -> u32 {
     let widths = if is_japanese == 1 {
-        &raw const (*crate::c::view::<u8, _>(&crate::data::fonts::gFontShortJapaneseGlyphWidths))
+        crate::global::Rom::<u8>::table(&crate::data::fonts::gFontShortJapaneseGlyphWidths)
     } else {
-        &raw const (*crate::c::view::<u8, _>(&crate::data::fonts::gFontShortLatinGlyphWidths))
+        crate::global::Rom::<u8>::table(&crate::data::fonts::gFontShortLatinGlyphWidths)
     };
     // SAFETY: every glyph of the font has a width.
-    u32::from(unsafe { widths.add(usize::from(glyph_id)).read() })
+    u32::from(widths.at(glyph_id).read())
 }
 
 fn glyph_width_normal(glyph_id: u16, is_japanese: u32) -> u32 {
@@ -2258,13 +2226,11 @@ fn glyph_width_normal(glyph_id: u16, is_japanese: u32) -> u32 {
         8
     } else {
         // SAFETY: every glyph of the font has a width.
-        u32::from(unsafe {
-            (&raw const (*crate::c::view::<u8, _>(
-                &crate::data::fonts::gFontNormalLatinGlyphWidths,
-            )))
+        u32::from(
+            crate::global::Link::<u8>::table(&crate::data::fonts::gFontNormalLatinGlyphWidths)
                 .add(usize::from(glyph_id))
-                .read()
-        })
+                .read(),
+        )
     }
 }
 

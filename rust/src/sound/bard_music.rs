@@ -49,13 +49,9 @@ pub fn word_sound_templates(easy_chat_word: u16) -> crate::global::Rom<BardSound
             // SAFETY: a table in ROM.
             crate::global::Rom::of(&sBardSoundTemplates_Moves).cast()
         }
-        _ => sBardSoundTemplatesTable.get(usize::from(group)).map_or(
-            crate::global::Rom::NULL,
-            |t| unsafe {
-                // SAFETY: a table in ROM.
-                crate::global::Rom::new(t.0.cast())
-            },
-        ),
+        _ => sBardSoundTemplatesTable
+            .get(usize::from(group))
+            .map_or(crate::global::Rom::NULL, |t| t.rom().cast()),
     };
     words.at(index).cast()
 }
@@ -67,11 +63,11 @@ pub fn calc_word_sounds(song: &mut BardSong, pitch_table_index: u16) {
     let pitches = sPitchTables
         .get(usize::from(pitch_table_index) + BASE_PITCH_TABLE_INDEX)
         // SAFETY: these tables all hold a PitchTable.
-        .map(|t| unsafe { &*t.0.cast::<PitchTable>() });
+        .map(|t| t.rom().cast::<PitchTable>().read());
     // SAFETY: the templates come from word_sound_templates: a whole word's.
     let templates = &*song.soundTemplates.cast::<WordTemplates>();
     // SAFETY: sPhonemeLengths is an s32 per phoneme.
-    let phoneme_lengths = unsafe { &*sPhonemeLengths.as_ptr().cast::<[i32; 52]>() };
+    let phoneme_lengths = &*crate::global::Rom::of(&sPhonemeLengths).cast::<[i32; 52]>();
 
     song.length = 0;
     for (i, template) in templates.iter().enumerate() {
@@ -83,7 +79,11 @@ pub fn calc_word_sounds(song: &mut BardSong, pitch_table_index: u16) {
             .copied()
             .unwrap_or(0);
         let length = i32::from(template.lengthAdjustment).wrapping_add(base) as u16;
-        let pitch = pitches.and_then(|p| p.get(i)).copied().unwrap_or(0);
+        let pitch = pitches
+            .as_ref()
+            .and_then(|p| p.get(i))
+            .copied()
+            .unwrap_or(0);
         song.sounds[i].length = length;
         song.sounds[i].pitch = pitch as u16;
         song.length = song.length.wrapping_add(length as i16);
@@ -104,13 +104,6 @@ pub fn GetWordSoundTemplates(easy_chat_word: u16) -> crate::global::Rom<BardSoun
 #[unsafe(no_mangle)]
 pub fn CalcWordSounds(song: &crate::global::Global<BardSong>, pitch_table_index: u16) {
     // SAFETY: the caller's promise.
-    calc_word_sounds(
-        {
-            unsafe {
-                /* SAFETY: a pointer the game made itself, as in C. */
-                &mut *song.as_ptr()
-            }
-        },
-        pitch_table_index,
-    );
+    let mut song = crate::global::Loan::to(song);
+    calc_word_sounds(&mut song, pitch_table_index);
 }

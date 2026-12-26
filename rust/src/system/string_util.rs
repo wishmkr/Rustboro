@@ -120,7 +120,7 @@ static UNKNOWN_STRING_VAR: crate::global::Global<[u8; 16]> = crate::global::Glob
 #[unsafe(no_mangle)]
 pub fn StringCopy_Nickname<'a>(
     dest: crate::global::Loan<'a, u8>,
-    src: crate::global::View<'a, u8>,
+    src: crate::global::View<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     let mut i = 0usize;
     while i < POKEMON_NAME_LENGTH {
@@ -182,7 +182,7 @@ pub fn StringCopy_PlayerName<'a>(
 #[unsafe(no_mangle)]
 pub fn StringCopy<'a>(
     dest: crate::global::Loan<'a, u8>,
-    src: crate::global::View<'a, u8>,
+    src: crate::global::View<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     let mut dest = dest;
     let mut src = src;
@@ -206,7 +206,7 @@ pub fn StringCopy<'a>(
 #[unsafe(no_mangle)]
 pub fn StringAppend<'a>(
     dest: crate::global::Loan<'a, u8>,
-    src: crate::global::View<'a, u8>,
+    src: crate::global::View<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     let mut dest = dest;
     while { *dest } != EOS {
@@ -218,7 +218,7 @@ pub fn StringAppend<'a>(
 #[unsafe(no_mangle)]
 pub fn StringCopyN<'a>(
     dest: crate::global::Loan<'a, u8>,
-    src: crate::global::View<'a, u8>,
+    src: crate::global::View<'_, u8>,
     n: u8,
 ) -> crate::global::Loan<'a, u8> {
     let mut i = 0usize;
@@ -234,7 +234,7 @@ pub fn StringCopyN<'a>(
 #[unsafe(no_mangle)]
 pub fn StringAppendN<'a>(
     dest: crate::global::Loan<'a, u8>,
-    src: crate::global::View<'a, u8>,
+    src: crate::global::View<'_, u8>,
     n: u8,
 ) -> crate::global::Loan<'a, u8> {
     let mut dest = dest;
@@ -407,7 +407,7 @@ pub fn ConvertIntToHexStringN<'a>(
 #[unsafe(no_mangle)]
 pub fn StringExpandPlaceholders<'a>(
     dest: crate::global::Loan<'a, u8>,
-    src: crate::global::View<'a, u8>,
+    src: crate::global::View<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     let mut dest = dest;
     let mut src = src;
@@ -495,7 +495,7 @@ pub fn StringBraille(
     let mut dest = {
         StringCopy(dest, {
             /* SAFETY: a local, which `StringCopy` doesn't keep. */
-            unsafe { crate::global::Rom::new(set_braille_font.as_ptr()) }
+            crate::global::View::items(&set_braille_font)
         })
     };
     let mut src = src;
@@ -515,7 +515,7 @@ pub fn StringBraille(
                 dest = {
                     StringCopy(dest, {
                         /* SAFETY: a local, which `StringCopy` doesn't keep. */
-                        unsafe { crate::global::Rom::new(goto_line2.as_ptr()) }
+                        crate::global::View::items(&goto_line2)
                     })
                 };
             }
@@ -620,7 +620,7 @@ pub fn StringFill<'a>(
 #[unsafe(no_mangle)]
 pub fn StringCopyPadded<'a>(
     dest: crate::global::Loan<'a, u8>,
-    src: crate::global::View<'a, u8>,
+    src: crate::global::View<'_, u8>,
     c: u8,
     n: u16,
 ) -> crate::global::Loan<'a, u8> {
@@ -667,7 +667,7 @@ pub fn StringFillWithTerminator<'a>(
 #[unsafe(no_mangle)]
 pub fn StringCopyN_Multibyte<'a>(
     dest: crate::global::Loan<'a, u8>,
-    src: crate::global::Loan<'a, u8>,
+    src: crate::global::Loan<'_, u8>,
     n: u32,
 ) -> crate::global::Loan<'a, u8> {
     let mut dest = dest;
@@ -788,7 +788,7 @@ pub fn GetExtCtrlCodeLength(code: u8) -> u8 {
     }
 }
 
-fn skip_ext_ctrl_code(string: crate::global::Rom<u8>) -> crate::global::Rom<u8> {
+fn skip_ext_ctrl_code(string: crate::global::View<'_, u8>) -> crate::global::View<'_, u8> {
     let mut string = string;
     while { string.get() } == EXT_CTRL_CODE_BEGIN {
         string = string.at(1);
@@ -799,8 +799,8 @@ fn skip_ext_ctrl_code(string: crate::global::Rom<u8>) -> crate::global::Rom<u8> 
 
 #[unsafe(no_mangle)]
 pub fn StringCompareWithoutExtCtrlCodes(
-    str1: crate::global::Rom<u8>,
-    str2: crate::global::Rom<u8>,
+    str1: crate::global::View<'_, u8>,
+    str2: crate::global::View<'_, u8>,
 ) -> i32 {
     let mut str1 = str1;
     let mut str2 = str2;
@@ -940,12 +940,12 @@ mod tests {
     fn decimal_conversion_matches_each_alignment_mode() {
         let mut buffer = [0u8; 16];
 
-        let end = unsafe {
-            ConvertIntToDecimalStringN(crate::global::Link::new(buffer.as_mut_ptr()), 42, 0, 4)
-        };
+        let start = buffer.as_ptr() as usize;
+        let end = ConvertIntToDecimalStringN(crate::global::Loan::items(&mut buffer), 42, 0, 4)
+            .ptr() as usize;
         assert_eq!(&buffer[..2], &[DIGITS[4], DIGITS[2]]);
         assert_eq!(buffer[2], EOS);
-        assert_eq!(unsafe { end.ptr().offset_from(buffer.as_mut_ptr()) }, 2);
+        assert_eq!(end - start, 2);
 
         let _ = {
             ConvertIntToDecimalStringN(
@@ -995,14 +995,14 @@ mod tests {
     fn copy_and_length_agree_on_eos_termination() {
         let src = [1u8, 2, 3, EOS];
         let mut dest = [0u8; 8];
-        let end = unsafe {
-            StringCopy(crate::global::Link::new(dest.as_mut_ptr()), {
-                /* SAFETY: a local, which `StringCopy` doesn't keep. */
-                crate::global::Rom::new(src.as_ptr())
-            })
-        };
+        let start = dest.as_ptr() as usize;
+        let end = StringCopy(
+            crate::global::Loan::items(&mut dest),
+            crate::global::View::items(&src),
+        )
+        .ptr() as usize;
         assert_eq!(&dest[..4], &[1, 2, 3, EOS]);
-        assert_eq!(unsafe { end.ptr().offset_from(dest.as_mut_ptr()) }, 3);
+        assert_eq!(end - start, 3);
         assert_eq!(
             {
                 StringLength({

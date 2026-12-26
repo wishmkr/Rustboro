@@ -71,29 +71,41 @@ impl Substructs {
             let at = 3 * usize::from(positions[kind & 3] & 3);
             [words[at], words[at + 1], words[at + 2]]
         };
-        // SAFETY: each substruct is 12 bytes of plain integers (size checked
-        // in types/pokemon.rs), so any 12 bytes are a valid value.
-        unsafe {
-            Self {
-                growth: core::mem::transmute::<[u32; 3], PokemonSubstruct0>(part(0)),
-                attacks: core::mem::transmute::<[u32; 3], PokemonSubstruct1>(part(1)),
-                condition: core::mem::transmute::<[u32; 3], PokemonSubstruct2>(part(2)),
-                misc: core::mem::transmute::<[u32; 3], PokemonSubstruct3>(part(3)),
-            }
+        // each substruct is 12 bytes of plain integers (size checked in
+        // types/pokemon.rs)
+        Self {
+            growth: crate::global::View::lent(&part(0))
+                .cast::<PokemonSubstruct0>()
+                .read(),
+            attacks: crate::global::View::lent(&part(1))
+                .cast::<PokemonSubstruct1>()
+                .read(),
+            condition: crate::global::View::lent(&part(2))
+                .cast::<PokemonSubstruct2>()
+                .read(),
+            misc: crate::global::View::lent(&part(3))
+                .cast::<PokemonSubstruct3>()
+                .read(),
         }
     }
 
     /// The substructs as words, in stored order.
     fn to_words(&self, positions: [u8; 4]) -> Words {
-        // SAFETY: as in from_words, the other way round.
-        let parts: [[u32; 3]; 4] = unsafe {
-            [
-                core::mem::transmute::<PokemonSubstruct0, [u32; 3]>(self.growth),
-                core::mem::transmute::<PokemonSubstruct1, [u32; 3]>(self.attacks),
-                core::mem::transmute::<PokemonSubstruct2, [u32; 3]>(self.condition),
-                core::mem::transmute::<PokemonSubstruct3, [u32; 3]>(self.misc),
-            ]
-        };
+        // as in from_words, the other way round
+        let parts: [[u32; 3]; 4] = [
+            crate::global::View::lent(&self.growth)
+                .cast::<[u32; 3]>()
+                .read(),
+            crate::global::View::lent(&self.attacks)
+                .cast::<[u32; 3]>()
+                .read(),
+            crate::global::View::lent(&self.condition)
+                .cast::<[u32; 3]>()
+                .read(),
+            crate::global::View::lent(&self.misc)
+                .cast::<[u32; 3]>()
+                .read(),
+        ];
         let mut words = [0; 12];
         for (kind, part) in parts.iter().enumerate() {
             let at = 3 * usize::from(positions[kind] & 3);
@@ -120,8 +132,10 @@ impl BoxPokemon {
     }
 
     fn stored_words(&self) -> Words {
-        // SAFETY: the secure data is plain integers under any view.
-        unsafe { self.secure.raw.0 }
+        // the secure data is plain integers under any view
+        crate::global::View::lent(&self.secure)
+            .cast::<Words>()
+            .read()
     }
 
     fn store_words(&mut self, words: Words) {
@@ -189,13 +203,7 @@ impl BoxPokemon {
     pub fn nickname(&mut self, out: &mut [u8; POKEMON_NAME_LENGTH + 1]) {
         // SAFETY: `out` has room for the longest name (a Japanese one:
         // 2 + 5 + 2 characters and EOS).
-        unsafe {
-            get_box_mon_data(
-                self,
-                MON_DATA_NICKNAME,
-                crate::global::Link::new(out.as_mut_ptr()),
-            )
-        };
+        get_box_mon_data(self, MON_DATA_NICKNAME, crate::global::Loan::items(out));
     }
 }
 
@@ -216,7 +224,7 @@ const MAX_IV_MASK: u32 = 31;
 #[inline]
 fn StringCopy<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::View<'a, u8>,
+    a1: crate::global::View<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringCopy(a0 as _, a1 as _).cast()
 }
@@ -441,10 +449,8 @@ pub fn get_box_mon_data(
                 }
                 if attacks.moves.0.contains(&m) {
                     known |= {
-                        unsafe {
-                            /* SAFETY: a pointer the game made itself, as in C. */
-                            (&*(&raw const crate::util::gBitTable).cast::<CArray<u32, 32>>())[i]
-                        }
+                        (&*crate::global::Rom::of(&crate::util::gBitTable)
+                            .cast::<CArray<u32, 32>>())[i]
                     };
                 }
                 i += 1;
@@ -663,18 +669,24 @@ mod tests {
     fn fields_round_trip_through_the_encryption() {
         for personality in [0, 1, 7, 23, 24, 0xdead_beef] {
             let mut mon = blank_mon(personality, 0x1234_5678);
-            unsafe {
-                set_box_mon_data(&mut mon, MON_DATA_SPECIES, {
-                    crate::global::Rom::new(25u16.to_le_bytes().as_ptr())
-                });
-                set_box_mon_data(&mut mon, MON_DATA_EXP, {
-                    crate::global::Rom::new(1_000_000u32.to_le_bytes().as_ptr())
-                });
-                set_box_mon_data(&mut mon, MON_DATA_MOVE3, {
-                    crate::global::Rom::new(85u16.to_le_bytes().as_ptr())
-                });
+            {
+                set_box_mon_data(
+                    &mut mon,
+                    MON_DATA_SPECIES,
+                    crate::global::View::items(&25u16.to_le_bytes()),
+                );
+                set_box_mon_data(
+                    &mut mon,
+                    MON_DATA_EXP,
+                    crate::global::View::items(&1_000_000u32.to_le_bytes()),
+                );
+                set_box_mon_data(
+                    &mut mon,
+                    MON_DATA_MOVE3,
+                    crate::global::View::items(&85u16.to_le_bytes()),
+                );
                 set_box_mon_data(&mut mon, MON_DATA_ATK_IV, {
-                    crate::global::Rom::new([31u8].as_ptr())
+                    crate::global::View::items(&[31u8])
                 });
                 assert_eq!(
                     get_box_mon_data(&mut mon, MON_DATA_SPECIES, crate::global::Link::NULL),

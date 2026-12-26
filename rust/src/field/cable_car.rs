@@ -194,25 +194,24 @@ const _: () = {
 const STATE_END: u8 = 255;
 
 static sBgMountains_Tilemap: Table<CArray<u16, 226>> =
-    Table((&raw const crate::data::cable_car::sBgMountains_Tilemap).cast());
+    Table::of(&crate::data::cable_car::sBgMountains_Tilemap);
 static sBgTemplates: Table<CArray<BgTemplate, 4>> =
-    Table((&raw const crate::data::cable_car::sBgTemplates).cast());
+    Table::of(&crate::data::cable_car::sBgTemplates);
 static sGround_Tilemap: Table<CArray<u16, 172>> =
-    Table((&raw const crate::data::cable_car::sGround_Tilemap).cast());
+    Table::of(&crate::data::cable_car::sGround_Tilemap);
 static sPylonPole_Tilemap: Table<CArray<u16, 18>> =
-    Table((&raw const crate::data::cable_car::sPylonPole_Tilemap).cast());
+    Table::of(&crate::data::cable_car::sPylonPole_Tilemap);
 static sPylonTop_Tilemap: Table<CArray<u16, 10>> =
-    Table((&raw const crate::data::cable_car::sPylonTop_Tilemap).cast());
+    Table::of(&crate::data::cable_car::sPylonTop_Tilemap);
 static sSpritePalettes: Table<CArray<SpritePalette, 2>> =
-    Table((&raw const crate::data::cable_car::sSpritePalettes).cast());
+    Table::of(&crate::data::cable_car::sSpritePalettes);
 static sSpriteSheets: Table<CArray<CompressedSpriteSheet, 4>> =
-    Table((&raw const crate::data::cable_car::sSpriteSheets).cast());
+    Table::of(&crate::data::cable_car::sSpriteSheets);
 static sSpriteTemplate_Cable: Table<SpriteTemplate> =
-    Table((&raw const crate::data::cable_car::sSpriteTemplate_Cable).cast());
+    Table::of(&crate::data::cable_car::sSpriteTemplate_Cable);
 static sSpriteTemplates_CableCar: Table<CArray<SpriteTemplate, 2>> =
-    Table((&raw const crate::data::cable_car::sSpriteTemplates_CableCar).cast());
-static sTrees_Tilemap: Table<CArray<u16, 194>> =
-    Table((&raw const crate::data::cable_car::sTrees_Tilemap).cast());
+    Table::of(&crate::data::cable_car::sSpriteTemplates_CableCar);
+static sTrees_Tilemap: Table<CArray<u16, 194>> = Table::of(&crate::data::cable_car::sTrees_Tilemap);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sCableCar: crate::global::Slot<CableCar> = crate::global::Slot::new();

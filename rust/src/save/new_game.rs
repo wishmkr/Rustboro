@@ -122,10 +122,10 @@ fn sb2() -> crate::global::Link<u8> {
 pub fn SetTrainerId(trainer_id: u32, dst: crate::global::Loan<'_, u8>) {
     let bytes = trainer_id.to_le_bytes();
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            core::ptr::copy_nonoverlapping(bytes.as_ptr(), dst.ptr(), TRAINER_ID_LENGTH)
-        }
+        dst.copy_from(
+            crate::global::View::items(&bytes[..]).link().rom(),
+            TRAINER_ID_LENGTH,
+        )
     };
 }
 
@@ -133,14 +133,8 @@ pub fn SetTrainerId(trainer_id: u32, dst: crate::global::Loan<'_, u8>) {
 pub fn GetTrainerId(trainer_id: crate::global::View<'_, u8>) -> u32 {
     let mut bytes = [0u8; TRAINER_ID_LENGTH];
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            core::ptr::copy_nonoverlapping(
-                trainer_id.as_ptr(),
-                bytes.as_mut_ptr(),
-                TRAINER_ID_LENGTH,
-            )
-        }
+        crate::global::Loan::items(&mut bytes[..])
+            .copy_from(trainer_id.link().rom(), TRAINER_ID_LENGTH)
     };
     u32::from_le_bytes(bytes)
 }
@@ -174,10 +168,9 @@ fn set_default_options() {
 
 fn clear_pokedex_flags() {
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            (&raw mut (*crate::pokedex::gUnusedPokedexU8.as_ptr().cast::<u8>())).write(0)
-        }
+        crate::global::Loan::to(&crate::pokedex::gUnusedPokedexU8)
+            .cast::<u8>()
+            .write(0)
     };
     {
         sb2()
@@ -366,10 +359,12 @@ mod tests {
     #[test]
     fn trainer_ids_round_trip_little_endian() {
         let mut bytes = [0u8; 4];
-        unsafe { SetTrainerId(0x1234_5678, crate::global::Link::new(bytes.as_mut_ptr())) };
+        {
+            SetTrainerId(0x1234_5678, crate::global::Loan::items(&mut bytes))
+        };
         assert_eq!(bytes, [0x78, 0x56, 0x34, 0x12]);
         assert_eq!(
-            unsafe { GetTrainerId(crate::global::Rom::new(bytes.as_ptr())) },
+            GetTrainerId(crate::global::Loan::items(&mut bytes).rom()),
             0x1234_5678
         );
 

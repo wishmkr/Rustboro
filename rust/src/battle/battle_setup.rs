@@ -146,33 +146,32 @@ const TRANSITION_TYPE_NORMAL: u8 = 0;
 const TRANSITION_TYPE_WATER: u8 = 3;
 
 pub(crate) static gRematchTable: Table<CArray<RematchTrainer, 78>> =
-    Table((&raw const crate::data::battle_setup::gRematchTable).cast());
-static sBadgeFlags: Table<CArray<u16, 8>> =
-    Table((&raw const crate::data::battle_setup::sBadgeFlags).cast());
+    Table::of(&crate::data::battle_setup::gRematchTable);
+static sBadgeFlags: Table<CArray<u16, 8>> = Table::of(&crate::data::battle_setup::sBadgeFlags);
 static sBattleTransitionTable_BattleDome: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::battle_setup::sBattleTransitionTable_BattleDome).cast());
+    Table::of(&crate::data::battle_setup::sBattleTransitionTable_BattleDome);
 static sBattleTransitionTable_BattleFrontier: Table<CArray<u8, 12>> =
-    Table((&raw const crate::data::battle_setup::sBattleTransitionTable_BattleFrontier).cast());
+    Table::of(&crate::data::battle_setup::sBattleTransitionTable_BattleFrontier);
 static sBattleTransitionTable_BattlePyramid: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::battle_setup::sBattleTransitionTable_BattlePyramid).cast());
+    Table::of(&crate::data::battle_setup::sBattleTransitionTable_BattlePyramid);
 static sBattleTransitionTable_Trainer: Table<CArray<CArray<u8, 2>, 4>> =
-    Table((&raw const crate::data::battle_setup::sBattleTransitionTable_Trainer).cast());
+    Table::of(&crate::data::battle_setup::sBattleTransitionTable_Trainer);
 static sBattleTransitionTable_Wild: Table<CArray<CArray<u8, 2>, 4>> =
-    Table((&raw const crate::data::battle_setup::sBattleTransitionTable_Wild).cast());
+    Table::of(&crate::data::battle_setup::sBattleTransitionTable_Wild);
 static sContinueScriptBattleParams: Table<CArray<TrainerBattleParameter, 9>> =
-    Table((&raw const crate::data::battle_setup::sContinueScriptBattleParams).cast());
+    Table::of(&crate::data::battle_setup::sContinueScriptBattleParams);
 static sContinueScriptDoubleBattleParams: Table<CArray<TrainerBattleParameter, 9>> =
-    Table((&raw const crate::data::battle_setup::sContinueScriptDoubleBattleParams).cast());
+    Table::of(&crate::data::battle_setup::sContinueScriptDoubleBattleParams);
 static sDoubleBattleParams: Table<CArray<TrainerBattleParameter, 9>> =
-    Table((&raw const crate::data::battle_setup::sDoubleBattleParams).cast());
+    Table::of(&crate::data::battle_setup::sDoubleBattleParams);
 static sOrdinaryBattleParams: Table<CArray<TrainerBattleParameter, 9>> =
-    Table((&raw const crate::data::battle_setup::sOrdinaryBattleParams).cast());
+    Table::of(&crate::data::battle_setup::sOrdinaryBattleParams);
 static sOrdinaryNoIntroBattleParams: Table<CArray<TrainerBattleParameter, 9>> =
-    Table((&raw const crate::data::battle_setup::sOrdinaryNoIntroBattleParams).cast());
+    Table::of(&crate::data::battle_setup::sOrdinaryNoIntroBattleParams);
 static sTrainerBContinueScriptBattleParams: Table<CArray<TrainerBattleParameter, 9>> =
-    Table((&raw const crate::data::battle_setup::sTrainerBContinueScriptBattleParams).cast());
+    Table::of(&crate::data::battle_setup::sTrainerBContinueScriptBattleParams);
 static sTrainerBOrdinaryBattleParams: Table<CArray<TrainerBattleParameter, 9>> =
-    Table((&raw const crate::data::battle_setup::sTrainerBOrdinaryBattleParams).cast());
+    Table::of(&crate::data::battle_setup::sTrainerBOrdinaryBattleParams);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sTrainerBattleMode: crate::global::Global<u16> = crate::global::Global::new(0);

@@ -95,45 +95,43 @@ const STARTER_PKMN_POS_X: i16 = 120;
 const STARTER_PKMN_POS_Y: i16 = 64;
 
 static gBirchBagGrass_Gfx: Table<CArray<u32, 682>> =
-    Table((&raw const crate::data::starter_choose::gBirchBagGrass_Gfx).cast());
+    Table::of(&crate::data::starter_choose::gBirchBagGrass_Gfx);
 static gBirchBagGrass_Pal: Table<CArray<u16, 32>> =
-    Table((&raw const crate::data::starter_choose::gBirchBagGrass_Pal).cast());
+    Table::of(&crate::data::starter_choose::gBirchBagGrass_Pal);
 static gBirchBagTilemap: Table<CArray<u32, 99>> =
-    Table((&raw const crate::data::starter_choose::gBirchBagTilemap).cast());
+    Table::of(&crate::data::starter_choose::gBirchBagTilemap);
 static gBirchGrassTilemap: Table<CArray<u32, 126>> =
-    Table((&raw const crate::data::starter_choose::gBirchGrassTilemap).cast());
+    Table::of(&crate::data::starter_choose::gBirchGrassTilemap);
 static sAffineAnims_StarterPokemon: Table<*mut AffineAnimCmd> =
-    Table((&raw const crate::data::starter_choose::sAffineAnims_StarterPokemon).cast());
+    Table::of(&crate::data::starter_choose::sAffineAnims_StarterPokemon);
 static sBgTemplates: Table<CArray<BgTemplate, 3>> =
-    Table((&raw const crate::data::starter_choose::sBgTemplates).cast());
+    Table::of(&crate::data::starter_choose::sBgTemplates);
 static sCursorCoords: Table<CArray<CArray<u8, 2>, 3>> =
-    Table((&raw const crate::data::starter_choose::sCursorCoords).cast());
+    Table::of(&crate::data::starter_choose::sCursorCoords);
 static sPokeballCoords: Table<CArray<CArray<u8, 2>, 3>> =
-    Table((&raw const crate::data::starter_choose::sPokeballCoords).cast());
+    Table::of(&crate::data::starter_choose::sPokeballCoords);
 static sSpritePalettes_StarterChoose: Table<CArray<SpritePalette, 3>> =
-    Table((&raw const crate::data::starter_choose::sSpritePalettes_StarterChoose).cast());
+    Table::of(&crate::data::starter_choose::sSpritePalettes_StarterChoose);
 static sSpriteSheet_PokeballSelect: Table<CArray<CompressedSpriteSheet, 2>> =
-    Table((&raw const crate::data::starter_choose::sSpriteSheet_PokeballSelect).cast());
+    Table::of(&crate::data::starter_choose::sSpriteSheet_PokeballSelect);
 static sSpriteSheet_StarterCircle: Table<CArray<CompressedSpriteSheet, 2>> =
-    Table((&raw const crate::data::starter_choose::sSpriteSheet_StarterCircle).cast());
+    Table::of(&crate::data::starter_choose::sSpriteSheet_StarterCircle);
 static sSpriteTemplate_Hand: Table<SpriteTemplate> =
-    Table((&raw const crate::data::starter_choose::sSpriteTemplate_Hand).cast());
+    Table::of(&crate::data::starter_choose::sSpriteTemplate_Hand);
 static sSpriteTemplate_Pokeball: Table<SpriteTemplate> =
-    Table((&raw const crate::data::starter_choose::sSpriteTemplate_Pokeball).cast());
+    Table::of(&crate::data::starter_choose::sSpriteTemplate_Pokeball);
 static sSpriteTemplate_StarterCircle: Table<SpriteTemplate> =
-    Table((&raw const crate::data::starter_choose::sSpriteTemplate_StarterCircle).cast());
+    Table::of(&crate::data::starter_choose::sSpriteTemplate_StarterCircle);
 static sStarterLabelCoords: Table<CArray<CArray<u8, 2>, 3>> =
-    Table((&raw const crate::data::starter_choose::sStarterLabelCoords).cast());
-static sStarterMon: Table<CArray<u16, 3>> =
-    Table((&raw const crate::data::starter_choose::sStarterMon).cast());
-static sTextColors: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::starter_choose::sTextColors).cast());
+    Table::of(&crate::data::starter_choose::sStarterLabelCoords);
+static sStarterMon: Table<CArray<u16, 3>> = Table::of(&crate::data::starter_choose::sStarterMon);
+static sTextColors: Table<CArray<u8, 3>> = Table::of(&crate::data::starter_choose::sTextColors);
 static sWindowTemplate_ConfirmStarter: Table<WindowTemplate> =
-    Table((&raw const crate::data::starter_choose::sWindowTemplate_ConfirmStarter).cast());
+    Table::of(&crate::data::starter_choose::sWindowTemplate_ConfirmStarter);
 static sWindowTemplate_StarterLabel: Table<WindowTemplate> =
-    Table((&raw const crate::data::starter_choose::sWindowTemplate_StarterLabel).cast());
+    Table::of(&crate::data::starter_choose::sWindowTemplate_StarterLabel);
 static sWindowTemplates: Table<CArray<WindowTemplate, 2>> =
-    Table((&raw const crate::data::starter_choose::sWindowTemplates).cast());
+    Table::of(&crate::data::starter_choose::sWindowTemplates);
 
 pub(crate) static sStarterLabelWindowId: crate::global::Global<u16> = crate::global::Global::new(0);
 

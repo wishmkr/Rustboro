@@ -34,11 +34,11 @@ use core::ptr::null_mut;
 // Data tables (translate with cdata.py): gContestMoves gContestEffects gComboStarterLookupTable gContestEffectFuncs
 
 static gComboStarterLookupTable: Table<CArray<u8, 63>> =
-    Table((&raw const crate::data::contest_effect::gComboStarterLookupTable).cast());
+    Table::of(&crate::data::contest_effect::gComboStarterLookupTable);
 static gContestEffects: Table<CArray<ContestEffect, 48>> =
-    Table((&raw const crate::data::contest_effect::gContestEffects).cast());
+    Table::of(&crate::data::contest_effect::gContestEffects);
 static gContestMoves: Table<CArray<ContestMove, 355>> =
-    Table((&raw const crate::data::contest_effect::gContestMoves).cast());
+    Table::of(&crate::data::contest_effect::gContestMoves);
 
 pub fn AreMovesContestCombo(lastMove: u16, nextMove: u16) -> u8 {
     let mut nextMoveComboMoves: CArray<u8, 4> = zeroed();

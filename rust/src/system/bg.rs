@@ -814,15 +814,15 @@ pub fn SetBgAffine(
     // struct BgAffineDstData: pa, pb, pc, pd, then two 32-bit origins.
     let mut dest = [0u8; 16];
     // SAFETY: one source, and the sixteen bytes one result takes.
-    unsafe {
+    {
         BgAffineSet(
             {
                 /* SAFETY: a local, which `BgAffineSet` doesn't keep. */
-                crate::global::Rom::new(&raw const src)
+                crate::global::View::lent(&src)
             },
             {
                 /* SAFETY: a local, which `BgAffineSet` doesn't keep. */
-                crate::global::Link::new(dest.as_mut_ptr())
+                crate::global::Loan::items(&mut dest)
             },
             1,
         )

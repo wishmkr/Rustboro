@@ -115,47 +115,44 @@ const tBattlerSpriteId: usize = 15;
 
 const IDX_ACTIVE_SPRITES: i16 = 10;
 
-static DefenseCurlDeformMonAffineAnimCmds: Table<CArray<AffineAnimCmd, 4>> = Table(
-    (&raw const crate::data::battle_anim_effects_3::DefenseCurlDeformMonAffineAnimCmds).cast(),
-);
+static DefenseCurlDeformMonAffineAnimCmds: Table<CArray<AffineAnimCmd, 4>> =
+    Table::of(&crate::data::battle_anim_effects_3::DefenseCurlDeformMonAffineAnimCmds);
 static gBarrageBallSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::battle_anim_effects_3::gBarrageBallSpriteTemplate).cast());
+    Table::of(&crate::data::battle_anim_effects_3::gBarrageBallSpriteTemplate);
 static gDeepInhaleAffineAnimCmds: Table<CArray<AffineAnimCmd, 6>> =
-    Table((&raw const crate::data::battle_anim_effects_3::gDeepInhaleAffineAnimCmds).cast());
+    Table::of(&crate::data::battle_anim_effects_3::gDeepInhaleAffineAnimCmds);
 static gDoomDesireLightBeamCoordTable: Table<CArray<i8, 4>> =
-    Table((&raw const crate::data::battle_anim_effects_3::gDoomDesireLightBeamCoordTable).cast());
+    Table::of(&crate::data::battle_anim_effects_3::gDoomDesireLightBeamCoordTable);
 static gDoomDesireLightBeamDelayTable: Table<CArray<u8, 5>> =
-    Table((&raw const crate::data::battle_anim_effects_3::gDoomDesireLightBeamDelayTable).cast());
+    Table::of(&crate::data::battle_anim_effects_3::gDoomDesireLightBeamDelayTable);
 static gFacadeBlendColors: Table<CArray<u16, 24>> =
-    Table((&raw const crate::data::battle_anim_effects_3::gFacadeBlendColors).cast());
+    Table::of(&crate::data::battle_anim_effects_3::gFacadeBlendColors);
 static gFacadeSquishAffineAnimCmds: Table<CArray<AffineAnimCmd, 4>> =
-    Table((&raw const crate::data::battle_anim_effects_3::gFacadeSquishAffineAnimCmds).cast());
+    Table::of(&crate::data::battle_anim_effects_3::gFacadeSquishAffineAnimCmds);
 static gFacadeSweatDropSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::battle_anim_effects_3::gFacadeSweatDropSpriteTemplate).cast());
+    Table::of(&crate::data::battle_anim_effects_3::gFacadeSweatDropSpriteTemplate);
 static gGlareEyeDotSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::battle_anim_effects_3::gGlareEyeDotSpriteTemplate).cast());
+    Table::of(&crate::data::battle_anim_effects_3::gGlareEyeDotSpriteTemplate);
 static gGreenStarSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::battle_anim_effects_3::gGreenStarSpriteTemplate).cast());
+    Table::of(&crate::data::battle_anim_effects_3::gGreenStarSpriteTemplate);
 static gMiniTwinklingStarSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::battle_anim_effects_3::gMiniTwinklingStarSpriteTemplate).cast());
+    Table::of(&crate::data::battle_anim_effects_3::gMiniTwinklingStarSpriteTemplate);
 static gMorningSunLightBeamCoordsTable: Table<CArray<i8, 4>> =
-    Table((&raw const crate::data::battle_anim_effects_3::gMorningSunLightBeamCoordsTable).cast());
+    Table::of(&crate::data::battle_anim_effects_3::gMorningSunLightBeamCoordsTable);
 static gSlackOffSquishAffineAnimCmds: Table<CArray<AffineAnimCmd, 6>> =
-    Table((&raw const crate::data::battle_anim_effects_3::gSlackOffSquishAffineAnimCmds).cast());
-static gSmellingSaltsSquishAffineAnimCmds: Table<CArray<AffineAnimCmd, 3>> = Table(
-    (&raw const crate::data::battle_anim_effects_3::gSmellingSaltsSquishAffineAnimCmds).cast(),
-);
+    Table::of(&crate::data::battle_anim_effects_3::gSlackOffSquishAffineAnimCmds);
+static gSmellingSaltsSquishAffineAnimCmds: Table<CArray<AffineAnimCmd, 3>> =
+    Table::of(&crate::data::battle_anim_effects_3::gSmellingSaltsSquishAffineAnimCmds);
 static gSpitUpDeformMonAffineAnimCmds: Table<CArray<AffineAnimCmd, 7>> =
-    Table((&raw const crate::data::battle_anim_effects_3::gSpitUpDeformMonAffineAnimCmds).cast());
-static gStockpileDeformMonAffineAnimCmds: Table<CArray<AffineAnimCmd, 5>> = Table(
-    (&raw const crate::data::battle_anim_effects_3::gStockpileDeformMonAffineAnimCmds).cast(),
-);
+    Table::of(&crate::data::battle_anim_effects_3::gSpitUpDeformMonAffineAnimCmds);
+static gStockpileDeformMonAffineAnimCmds: Table<CArray<AffineAnimCmd, 5>> =
+    Table::of(&crate::data::battle_anim_effects_3::gStockpileDeformMonAffineAnimCmds);
 static gStrongFrustrationAffineAnimCmds: Table<CArray<AffineAnimCmd, 4>> =
-    Table((&raw const crate::data::battle_anim_effects_3::gStrongFrustrationAffineAnimCmds).cast());
+    Table::of(&crate::data::battle_anim_effects_3::gStrongFrustrationAffineAnimCmds);
 static gSwallowDeformMonAffineAnimCmds: Table<CArray<AffineAnimCmd, 6>> =
-    Table((&raw const crate::data::battle_anim_effects_3::gSwallowDeformMonAffineAnimCmds).cast());
+    Table::of(&crate::data::battle_anim_effects_3::gSwallowDeformMonAffineAnimCmds);
 static sAffineAnims_Torment: Table<CArray<AffineAnimCmd, 4>> =
-    Table((&raw const crate::data::battle_anim_effects_3::sAffineAnims_Torment).cast());
+    Table::of(&crate::data::battle_anim_effects_3::sAffineAnims_Torment);
 
 /// `CpuSet` with this module's view of its types.
 #[inline]
@@ -1037,10 +1034,7 @@ pub fn AnimTask_DefenseCurlDeformMon(taskId: u8) {
             PrepareAffineAnimInTaskData(
                 crate::gl!(&gTasks[taskId]),
                 GetAnimBattlerSpriteId(ANIM_ATTACKER),
-                unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new(DefenseCurlDeformMonAffineAnimCmds.as_ptr().cast_mut())
-                },
+                crate::global::Link::first(&DefenseCurlDeformMonAffineAnimCmds),
             );
             task_set(taskId, 0, task_get(taskId, 0) + 1);
         }

@@ -160,23 +160,19 @@ const tBattlerId: usize = 0;
 // Data tables (translate with cdata.py): sSpriteSheet_SinglesPlayerHealthbox sSpriteSheet_SinglesOpponentHealthbox sSpriteSheets_DoublesPlayerHealthbox sSpriteSheets_DoublesOpponentHealthbox sSpriteSheet_SafariHealthbox sSpriteSheets_HealthBar sSpritePalettes_HealthBoxHealthBar
 
 static sSpritePalettes_HealthBoxHealthBar: Table<CArray<SpritePalette, 2>> =
-    Table((&raw const crate::data::battle_gfx_sfx_util::sSpritePalettes_HealthBoxHealthBar).cast());
+    Table::of(&crate::data::battle_gfx_sfx_util::sSpritePalettes_HealthBoxHealthBar);
 static sSpriteSheet_SafariHealthbox: Table<CompressedSpriteSheet> =
-    Table((&raw const crate::data::battle_gfx_sfx_util::sSpriteSheet_SafariHealthbox).cast());
-static sSpriteSheet_SinglesOpponentHealthbox: Table<CompressedSpriteSheet> = Table(
-    (&raw const crate::data::battle_gfx_sfx_util::sSpriteSheet_SinglesOpponentHealthbox).cast(),
-);
-static sSpriteSheet_SinglesPlayerHealthbox: Table<CompressedSpriteSheet> = Table(
-    (&raw const crate::data::battle_gfx_sfx_util::sSpriteSheet_SinglesPlayerHealthbox).cast(),
-);
-static sSpriteSheets_DoublesOpponentHealthbox: Table<CArray<CompressedSpriteSheet, 2>> = Table(
-    (&raw const crate::data::battle_gfx_sfx_util::sSpriteSheets_DoublesOpponentHealthbox).cast(),
-);
-static sSpriteSheets_DoublesPlayerHealthbox: Table<CArray<CompressedSpriteSheet, 2>> = Table(
-    (&raw const crate::data::battle_gfx_sfx_util::sSpriteSheets_DoublesPlayerHealthbox).cast(),
-);
+    Table::of(&crate::data::battle_gfx_sfx_util::sSpriteSheet_SafariHealthbox);
+static sSpriteSheet_SinglesOpponentHealthbox: Table<CompressedSpriteSheet> =
+    Table::of(&crate::data::battle_gfx_sfx_util::sSpriteSheet_SinglesOpponentHealthbox);
+static sSpriteSheet_SinglesPlayerHealthbox: Table<CompressedSpriteSheet> =
+    Table::of(&crate::data::battle_gfx_sfx_util::sSpriteSheet_SinglesPlayerHealthbox);
+static sSpriteSheets_DoublesOpponentHealthbox: Table<CArray<CompressedSpriteSheet, 2>> =
+    Table::of(&crate::data::battle_gfx_sfx_util::sSpriteSheets_DoublesOpponentHealthbox);
+static sSpriteSheets_DoublesPlayerHealthbox: Table<CArray<CompressedSpriteSheet, 2>> =
+    Table::of(&crate::data::battle_gfx_sfx_util::sSpriteSheets_DoublesPlayerHealthbox);
 static sSpriteSheets_HealthBar: Table<CArray<CompressedSpriteSheet, 4>> =
-    Table((&raw const crate::data::battle_gfx_sfx_util::sSpriteSheets_HealthBar).cast());
+    Table::of(&crate::data::battle_gfx_sfx_util::sSpriteSheets_HealthBar);
 
 /// `AllocZeroed` with this module's view of its types.
 #[inline]
@@ -588,16 +584,7 @@ pub fn TryHandleLaunchBattleTableAnimation(
     gBattleAnimTarget.set(defBattler);
     crate::gl!((crate::gl!((gBattleSpritesDataPtr.r()).animationData).r()).animArg = argument);
     LaunchBattleAnimation(
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(
-                ((*crate::label!(gBattleAnims_General)
-                    .cast::<CArray<crate::global::Link<u8>, 0>>())
-                .as_ptr()
-                .cast_mut())
-                .cast(),
-            )
-        },
+        crate::label!(gBattleAnims_General).link().cast(),
         tableId as u16,
         FALSE,
     );
@@ -653,16 +640,7 @@ pub fn InitAndLaunchSpecialAnimation(
     gBattleAnimAttacker.set(atkBattler);
     gBattleAnimTarget.set(defBattler);
     LaunchBattleAnimation(
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(
-                ((*crate::label!(gBattleAnims_Special)
-                    .cast::<CArray<crate::global::Link<u8>, 0>>())
-                .as_ptr()
-                .cast_mut())
-                .cast(),
-            )
-        },
+        crate::label!(gBattleAnims_Special).link().cast(),
         tableId as u16,
         FALSE,
     );
@@ -1511,13 +1489,11 @@ pub fn HandleSpeciesGfxDataChange(battlerAtk: u8, battlerDef: u8, castform: u8) 
         );
         if targetSpecies == SPECIES_CASTFORM {
             crate::gl!(
-                gSprites[crate::gl!(gBattlerSpriteIds[battlerAtk])].anims =
-                    unsafe {
-                        /* SAFETY: a pointer the game made itself, as in C. */
-                        (*(&raw const crate::data::data_tables::gMonFrontAnimsPtrTable)
-                            .cast::<CArray<crate::global::Rom<crate::global::Rom<AnimCmd>>, 0>>())
-                            [targetSpecies]
-                    }
+                gSprites[crate::gl!(gBattlerSpriteIds[battlerAtk])].anims = {
+                    (*crate::global::Rom::of(&crate::data::data_tables::gMonFrontAnimsPtrTable)
+                        .cast::<CArray<crate::global::Rom<crate::global::Rom<AnimCmd>>, 0>>())
+                        [targetSpecies]
+                }
             );
             LZDecompressWram(
                 lzPaletteData,
@@ -1832,12 +1808,10 @@ pub fn LoadAndCreateEnemyShadowSprites() {
             .at(battler)
             .r())
         .shadowSpriteId = CreateSprite(
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                crate::global::Rom::new((&raw const (*(&raw const crate::battle_anim_smokescreen::gSpriteTemplate_EnemyShadow)
-            .cast::<SpriteTemplate>()))
-            .cast_mut())
-            },
+            crate::global::Rom::of(&crate::battle_anim_smokescreen::gSpriteTemplate_EnemyShadow)
+                .link()
+                .cast::<SpriteTemplate>()
+                .rom(),
             GetBattlerSpriteCoord(battler, BATTLER_COORD_X) as i16,
             GetBattlerSpriteCoord(battler, BATTLER_COORD_Y) as i16 + 29,
             0xC8,
@@ -1859,10 +1833,12 @@ pub fn LoadAndCreateEnemyShadowSprites() {
                 .at(battler)
                 .r())
             .shadowSpriteId = CreateSprite(
-                unsafe {
-                    /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                    crate::global::Rom::new((&raw const (*(&raw const crate::battle_anim_smokescreen::gSpriteTemplate_EnemyShadow).cast::<SpriteTemplate>())).cast_mut())
-                },
+                crate::global::Rom::of(
+                    &crate::battle_anim_smokescreen::gSpriteTemplate_EnemyShadow
+                )
+                .link()
+                .cast::<SpriteTemplate>()
+                .rom(),
                 GetBattlerSpriteCoord(battler, BATTLER_COORD_X) as i16,
                 GetBattlerSpriteCoord(battler, BATTLER_COORD_Y) as i16 + 29,
                 0xC8,

@@ -179,22 +179,14 @@ const DMA_ENABLE: u16 = 0x8000;
 /// Reads a 16-bit I/O register.
 #[inline]
 pub fn read_reg16(offset: usize) -> u16 {
-    {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            ((REG_BASE + offset) as *const u16).read_volatile()
-        }
-    }
+    crate::global::Link::<u16>::io(REG_BASE + offset).read_volatile()
 }
 
 /// Writes a 16-bit I/O register.
 #[inline]
 pub fn write_reg16(offset: usize, value: u16) {
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            ((REG_BASE + offset) as *mut u16).write_volatile(value)
-        }
+        crate::global::Link::<u16>::io(REG_BASE + offset).write_volatile(value)
     };
 }
 
@@ -202,27 +194,21 @@ pub fn write_reg16(offset: usize, value: u16) {
 /// dummy read of the control register, exactly as the macro does.
 #[inline]
 fn dma3_set(src: u32, dest: u32, control: u32) {
-    let regs = (REG_BASE + REG_OFFSET_DMA3) as *mut u32;
+    let regs = crate::global::Link::<u32>::io(REG_BASE + REG_OFFSET_DMA3);
     // Every store the transfer may read (stack temporaries included) must
     // have happened before the DMA starts.
     core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::SeqCst);
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+        {
             regs.write_volatile(src)
         };
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+        {
             regs.add(1).write_volatile(dest)
         };
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
+        {
             regs.add(2).write_volatile(control)
         };
-        let _ = unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            regs.add(2).read_volatile()
-        };
+        let _ = { regs.add(2).read_volatile() };
     }
 }
 
@@ -330,6 +316,11 @@ pub struct Align4<T>(pub T);
 pub struct RomBytes<const N: usize>(pub [u8; N]);
 
 impl<const N: usize> RomBytes<N> {
+    /// From the first byte on.
+    #[inline]
+    pub fn rom(&'static self) -> crate::global::Rom<u8> {
+        crate::global::View::items(&self.0)
+    }
     #[inline]
     pub const fn as_ptr(&self) -> *const u8 {
         self.0.as_ptr()
@@ -350,6 +341,14 @@ impl<T: ?Sized> RomPtr<T> {
     #[inline]
     pub const fn get(&self) -> *const T {
         self.0
+    }
+}
+
+impl<T: crate::c::AnyBits> RomPtr<T> {
+    /// The table's entries, if the address is one the console has.
+    #[inline]
+    pub fn rom(&self) -> crate::global::Rom<T> {
+        crate::global::Link::<T>::mapped(self.0 as usize).rom()
     }
 }
 
@@ -473,7 +472,7 @@ unsafe impl Sync for SpriteTemplate {}
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct CompressedSpriteSheet {
-    pub data: *const u32,
+    pub data: crate::global::Rom<u32>,
     pub size: u16,
     pub tag: u16,
 }
@@ -487,7 +486,7 @@ unsafe impl Sync for CompressedSpriteSheet {}
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct CompressedSpritePalette {
-    pub data: *const u32,
+    pub data: crate::global::Rom<u32>,
     pub tag: u16,
 }
 
@@ -547,11 +546,10 @@ pub const B_BUTTON: u16 = 0x0002;
 
 /// `&gMain.state`
 #[inline]
-pub fn main_state() -> *mut u8 {
+pub fn main_state() -> crate::global::Link<u8> {
     crate::global::Loan::to(crate::gl!(&@at crate::agb_main::gMain;))
         .cast::<u8>()
         .add(MAIN_STATE_OFFSET)
-        .ptr()
 }
 
 /// `JOY_NEW(mask)`
@@ -593,8 +591,8 @@ pub type MenuFieldCallback = fn();
 unsafe extern "C" {}
 /// `GetMonData2` with this module's view of its types.
 #[inline]
-pub fn GetMonData2(a0: *mut u8, a1: c_int) -> u32 {
-    crate::pokemon::GetMonData2(crate::global::cell(a0.cast()), a1)
+pub fn GetMonData2(a0: crate::global::Loan<'_, u8>, a1: c_int) -> u32 {
+    crate::pokemon::GetMonData2(a0.cast::<crate::types::Pokemon>().r(), a1)
 }
 
 /// `SetMonData` with this module's view of its types.
@@ -604,8 +602,8 @@ pub fn SetMonData(a0: crate::global::Loan<'_, u8>, a1: c_int, a2: crate::global:
 }
 /// `GetBoxMonData2` with this module's view of its types.
 #[inline]
-pub fn GetBoxMonData2(a0: *mut u8, a1: c_int) -> u32 {
-    crate::box_mon::GetBoxMonData2(crate::global::cell(a0.cast()), a1)
+pub fn GetBoxMonData2(a0: crate::global::Loan<'_, u8>, a1: c_int) -> u32 {
+    crate::box_mon::GetBoxMonData2(a0.cast::<crate::types::BoxPokemon>().r(), a1)
 }
 
 /// `GetMonNickname` with this module's view of its types.
@@ -623,7 +621,7 @@ pub use crate::c::{CpuFastSet, CpuSet};
 pub fn AddTextPrinterParameterized(
     a0: u8,
     a1: u8,
-    a2: crate::global::View<'_, u8>,
+    a2: crate::global::Rom<u8>,
     a3: u8,
     a4: u8,
     a5: u8,
@@ -645,7 +643,9 @@ pub fn SetWindowTemplateFields(
 ) {
     {
         crate::menu::SetWindowTemplateFields(
-            crate::global::cell(a0.as_ptr().cast()),
+            crate::global::Loan::to(a0)
+                .cast::<crate::types::WindowTemplate>()
+                .r(),
             a1,
             a2,
             a3,
@@ -834,6 +834,7 @@ pub fn set_task_func(task_id: u8, func: TaskFunc) {
 /// generic 32-bit task argument helper.
 #[inline]
 pub fn set_field_move_callback(task_id: u8, callback: MenuFieldCallback) {
+    crate::fldeff_rocksmash::FIELD_MOVE_FUNCS.set(task_id, Some(callback));
     let address = callback as usize as u32;
     {
         set_task_data(task_id, 8, (address >> 16) as i16)
@@ -978,8 +979,8 @@ mod tests {
         let oam = OamData([0x00, 0x40, 0x00, 0x80, 0x00, 0x00, 0x00, 0x00]);
         // SAFETY: a local, used only in this function.
         let p = oam.0;
-        assert_eq!(unsafe { oam_shape(crate::global::Rom::new(p.as_ptr())) }, 1);
-        assert_eq!(unsafe { oam_size(crate::global::Rom::new(p.as_ptr())) }, 2);
+        assert_eq!(oam_shape(crate::global::View::items(&p)), 1);
+        assert_eq!(oam_size(crate::global::View::items(&p)), 2);
     }
 
     #[test]

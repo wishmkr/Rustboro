@@ -47,19 +47,19 @@ use core::ptr::null_mut;
 // Data tables (translate with cdata.py): sRequiredMoveCounts sMoves_TotalPreparation sMoves_ImpossibleToPredict sMoves_WeakeningTheFoe sMoves_HighRiskHighReturn sMoves_Endurance sMoves_SlowAndSteady sMoves_DependsOnTheBattlesFlow sMoveStyles sBattleFactoryFunctions sWinStreakFlags sWinStreakMasks sFixedIVTable sInitialRentalMonRanges
 
 static sBattleFactoryFunctions: Table<CArray<Option<fn()>, 17>> =
-    Table((&raw const crate::data::battle_factory::sBattleFactoryFunctions).cast());
+    Table::of(&crate::data::battle_factory::sBattleFactoryFunctions);
 static sFixedIVTable: Table<CArray<CArray<u8, 2>, 8>> =
-    Table((&raw const crate::data::battle_factory::sFixedIVTable).cast());
+    Table::of(&crate::data::battle_factory::sFixedIVTable);
 static sInitialRentalMonRanges: Table<CArray<CArray<u16, 2>, 16>> =
-    Table((&raw const crate::data::battle_factory::sInitialRentalMonRanges).cast());
+    Table::of(&crate::data::battle_factory::sInitialRentalMonRanges);
 static sMoveStyles: Table<CArray<crate::global::Link<u16>, 7>> =
-    Table((&raw const crate::data::battle_factory::sMoveStyles).cast());
+    Table::of(&crate::data::battle_factory::sMoveStyles);
 static sRequiredMoveCounts: Table<CArray<u8, 7>> =
-    Table((&raw const crate::data::battle_factory::sRequiredMoveCounts).cast());
+    Table::of(&crate::data::battle_factory::sRequiredMoveCounts);
 static sWinStreakFlags: Table<CArray<CArray<u32, 2>, 2>> =
-    Table((&raw const crate::data::battle_factory::sWinStreakFlags).cast());
+    Table::of(&crate::data::battle_factory::sWinStreakFlags);
 static sWinStreakMasks: Table<CArray<CArray<u32, 2>, 2>> =
-    Table((&raw const crate::data::battle_factory::sWinStreakMasks).cast());
+    Table::of(&crate::data::battle_factory::sWinStreakMasks);
 
 pub(crate) static sPerformedRentalSwap: crate::global::Global<u8> = crate::global::Global::new(0);
 

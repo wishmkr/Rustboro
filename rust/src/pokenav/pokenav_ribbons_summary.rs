@@ -142,7 +142,7 @@ fn LoadCompressedSpriteSheet(a0: &crate::global::Global<CompressedSpriteSheet>) 
 #[inline]
 fn StringCopy<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringCopy(a0 as _, a1.rom().cast()).cast()
 }
@@ -281,44 +281,41 @@ const RIBBONS_SUMMARY_FUNC_SELECT_RIBBON: u32 = 2;
 const RIBBONS_SUMMARY_FUNC_SWITCH_MONS: u32 = 1;
 
 static gGiftRibbonDescriptionPointers: Table<CArray<CArray<crate::global::Link<u8>, 2>, 64>> =
-    Table((&raw const crate::data::pokenav_ribbons_summary::gGiftRibbonDescriptionPointers).cast());
+    Table::of(&crate::data::pokenav_ribbons_summary::gGiftRibbonDescriptionPointers);
 static gRibbonDescriptionPointers: Table<CArray<CArray<crate::global::Link<u8>, 2>, 25>> =
-    Table((&raw const crate::data::pokenav_ribbons_summary::gRibbonDescriptionPointers).cast());
+    Table::of(&crate::data::pokenav_ribbons_summary::gRibbonDescriptionPointers);
 static sBgTemplates: Table<CArray<BgTemplate, 2>> =
-    Table((&raw const crate::data::pokenav_ribbons_summary::sBgTemplates).cast());
+    Table::of(&crate::data::pokenav_ribbons_summary::sBgTemplates);
 static sGenderlessIconString: Table<CArray<u8, 2>> =
-    Table((&raw const crate::data::pokenav_ribbons_summary::sGenderlessIconString).cast());
+    Table::of(&crate::data::pokenav_ribbons_summary::sGenderlessIconString);
 static sMonInfo_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::pokenav_ribbons_summary::sMonInfo_Pal).cast());
+    Table::of(&crate::data::pokenav_ribbons_summary::sMonInfo_Pal);
 static sRibbonCountWindowTemplate: Table<WindowTemplate> =
-    Table((&raw const crate::data::pokenav_ribbons_summary::sRibbonCountWindowTemplate).cast());
+    Table::of(&crate::data::pokenav_ribbons_summary::sRibbonCountWindowTemplate);
 static sRibbonData: Table<CArray<sRibbonData_0_t, 17>> =
-    Table((&raw const crate::data::pokenav_ribbons_summary::sRibbonData).cast());
+    Table::of(&crate::data::pokenav_ribbons_summary::sRibbonData);
 static sRibbonGfxData: Table<CArray<sRibbonGfxData_0_t, 32>> =
-    Table((&raw const crate::data::pokenav_ribbons_summary::sRibbonGfxData).cast());
+    Table::of(&crate::data::pokenav_ribbons_summary::sRibbonGfxData);
 static sRibbonIcons1_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::pokenav_ribbons_summary::sRibbonIcons1_Pal).cast());
+    Table::of(&crate::data::pokenav_ribbons_summary::sRibbonIcons1_Pal);
 static sRibbonIconsSmall_Gfx: Table<CArray<u32, 114>> =
-    Table((&raw const crate::data::pokenav_ribbons_summary::sRibbonIconsSmall_Gfx).cast());
-static sRibbonMonListIndexWindowTemplate: Table<CArray<WindowTemplate, 2>> = Table(
-    (&raw const crate::data::pokenav_ribbons_summary::sRibbonMonListIndexWindowTemplate).cast(),
-);
-static sRibbonSummaryMonNameWindowTemplate: Table<WindowTemplate> = Table(
-    (&raw const crate::data::pokenav_ribbons_summary::sRibbonSummaryMonNameWindowTemplate).cast(),
-);
-static sRibbonsSummaryMenuLoopTaskFuncs: Table<CArray<Option<fn(i32) -> u32>, 6>> = Table(
-    (&raw const crate::data::pokenav_ribbons_summary::sRibbonsSummaryMenuLoopTaskFuncs).cast(),
-);
+    Table::of(&crate::data::pokenav_ribbons_summary::sRibbonIconsSmall_Gfx);
+static sRibbonMonListIndexWindowTemplate: Table<CArray<WindowTemplate, 2>> =
+    Table::of(&crate::data::pokenav_ribbons_summary::sRibbonMonListIndexWindowTemplate);
+static sRibbonSummaryMonNameWindowTemplate: Table<WindowTemplate> =
+    Table::of(&crate::data::pokenav_ribbons_summary::sRibbonSummaryMonNameWindowTemplate);
+static sRibbonsSummaryMenuLoopTaskFuncs: Table<CArray<Option<fn(i32) -> u32>, 6>> =
+    Table::of(&crate::data::pokenav_ribbons_summary::sRibbonsSummaryMenuLoopTaskFuncs);
 static sSpritePalettes_RibbonIcons: Table<CArray<SpritePalette, 6>> =
-    Table((&raw const crate::data::pokenav_ribbons_summary::sSpritePalettes_RibbonIcons).cast());
+    Table::of(&crate::data::pokenav_ribbons_summary::sSpritePalettes_RibbonIcons);
 static sSpriteSheet_RibbonIconsBig: Table<CompressedSpriteSheet> =
-    Table((&raw const crate::data::pokenav_ribbons_summary::sSpriteSheet_RibbonIconsBig).cast());
+    Table::of(&crate::data::pokenav_ribbons_summary::sSpriteSheet_RibbonIconsBig);
 static sSpriteTemplate_RibbonIconBig: Table<SpriteTemplate> =
-    Table((&raw const crate::data::pokenav_ribbons_summary::sSpriteTemplate_RibbonIconBig).cast());
+    Table::of(&crate::data::pokenav_ribbons_summary::sSpriteTemplate_RibbonIconBig);
 static sText_FemaleSymbol: Table<CArray<u8, 12>> =
-    Table((&raw const crate::data::pokenav_ribbons_summary::sText_FemaleSymbol).cast());
+    Table::of(&crate::data::pokenav_ribbons_summary::sText_FemaleSymbol);
 static sText_MaleSymbol: Table<CArray<u8, 12>> =
-    Table((&raw const crate::data::pokenav_ribbons_summary::sText_MaleSymbol).cast());
+    Table::of(&crate::data::pokenav_ribbons_summary::sText_MaleSymbol);
 
 pub(crate) static sRibbonDraw_Total: crate::global::Global<u32> = crate::global::Global::new(0);
 pub(crate) static sRibbonDraw_Current: crate::global::Global<u32> = crate::global::Global::new(0);

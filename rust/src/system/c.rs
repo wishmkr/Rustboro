@@ -96,6 +96,20 @@ unsafe impl<T: Zeroed, const N: usize> Zeroed for [T; N] {}
 unsafe impl<T: Zeroed, const N: usize> Zeroed for CArray<T, N> {}
 unsafe impl<T: Zeroed> Zeroed for Aligned<T> {}
 
+/// A `union` whose members are all plain data.
+///
+/// # Safety
+///
+/// Any bytes must be a value of `M`, which must be a member of the union.
+pub unsafe trait Member<M> {}
+
+/// The union seen as its member `M`.
+#[inline(always)]
+pub fn member<M: 'static, U: Member<M>>(union: &U) -> &M {
+    const { assert!(size_of::<M>() <= size_of::<U>() && align_of::<M>() <= align_of::<U>()) };
+    crate::global::View::lent(union).seen::<M>().whole()
+}
+
 /// C's `= {0}`.
 #[inline(always)]
 pub const fn zeroed<T: Zeroed>() -> T {
@@ -103,29 +117,17 @@ pub const fn zeroed<T: Zeroed>() -> T {
     unsafe { core::mem::zeroed() }
 }
 
-/// A volatile store preceded by a compiler fence, so every earlier store
+/// A volatile store to a local, after a compiler fence, so every earlier store
 /// (say, to a stack buffer a DMA is about to read) has really happened.
-///
-/// # Safety
-/// As `write_volatile`.
 #[inline(always)]
-pub unsafe fn volatile_write<T>(p: *mut T, v: T) {
-    core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::SeqCst);
-    unsafe { p.write_volatile(v) }
-}
-
-/// [`volatile_write`] to a local, which is always there.
-#[inline(always)]
-pub fn store<T>(place: &mut T, v: T) {
-    // SAFETY: a reference.
-    unsafe { volatile_write(place, v) }
+pub fn store<T: Copy + 'static>(place: &mut T, v: T) {
+    crate::global::lend(place).write_volatile(v)
 }
 
 /// A volatile load of a local.
 #[inline(always)]
-pub fn load<T: Copy>(place: &T) -> T {
-    // SAFETY: a reference.
-    unsafe { core::ptr::from_ref(place).read_volatile() }
+pub fn load<T: Copy + 'static>(place: &T) -> T {
+    crate::global::View::lent(place).read_volatile()
 }
 
 /// [`store`], with the value worked out before the local is borrowed.
@@ -213,78 +215,93 @@ impl<T, const N: usize> Items<T> for CArray<T, N> {
 
 /// Somewhere [`copy`] and [`fill`] can write: a local, or what a `Link`
 /// points to.
-pub trait Place {
+pub trait Place<'a> {
     /// Where, and how many bytes there are if that is known.
-    fn place(self) -> (*mut u8, usize);
+    fn place(self) -> (crate::global::Loan<'a, u8>, usize);
 }
-impl<T: AnyBits> Place for &mut T {
+impl<'a, T: AnyBits> Place<'a> for &'a mut T {
     #[inline(always)]
-    fn place(self) -> (*mut u8, usize) {
-        (core::ptr::from_mut(self).cast(), size_of::<T>())
+    fn place(self) -> (crate::global::Loan<'a, u8>, usize) {
+        (crate::global::Loan::of(self).cast(), size_of::<T>())
     }
 }
-impl Place for crate::global::Loan<'_, u8> {
+impl<'a> Place<'a> for crate::global::Loan<'a, u8> {
     #[inline(always)]
-    fn place(self) -> (*mut u8, usize) {
-        (self.ptr(), usize::MAX)
+    fn place(self) -> (crate::global::Loan<'a, u8>, usize) {
+        (self, usize::MAX)
     }
 }
 
 /// Somewhere [`copy`] can read.
-pub trait Source {
-    fn source(self) -> (*const u8, usize);
+pub trait Source<'a> {
+    fn source(self) -> (crate::global::View<'a, u8>, usize);
 }
-impl<T: AnyBits> Source for &T {
+impl<'a, T: AnyBits> Source<'a> for &'a T {
     #[inline(always)]
-    fn source(self) -> (*const u8, usize) {
-        (core::ptr::from_ref(self).cast(), size_of::<T>())
+    fn source(self) -> (crate::global::View<'a, u8>, usize) {
+        (crate::global::View::lent(self).cast(), size_of::<T>())
     }
 }
 /// A table's content, not the pointer it is known by.
-impl<T: AnyBits> Source for &Table<T> {
+impl<'a, T: AnyBits> Source<'a> for &'a Table<T> {
     #[inline(always)]
-    fn source(self) -> (*const u8, usize) {
-        (self.0.cast(), size_of::<T>())
+    fn source(self) -> (crate::global::View<'a, u8>, usize) {
+        (crate::global::View::lent(&**self).cast(), size_of::<T>())
     }
 }
-impl Source for &crate::types::TextPrinterTemplate<'_> {
+impl<'a> Source<'a> for &'a crate::types::TextPrinterTemplate<'_> {
     #[inline(always)]
-    fn source(self) -> (*const u8, usize) {
+    fn source(self) -> (crate::global::View<'a, u8>, usize) {
         (
-            core::ptr::from_ref(self).cast(),
+            crate::global::View::lent(self).cast(),
             size_of::<crate::types::TextPrinterTemplate>(),
         )
     }
 }
-impl Source for crate::global::Loan<'_, u8> {
+impl<'a> Source<'a> for crate::global::Loan<'a, u8> {
     #[inline(always)]
-    fn source(self) -> (*const u8, usize) {
-        (self.ptr(), usize::MAX)
+    fn source(self) -> (crate::global::View<'a, u8>, usize) {
+        (self.rom(), usize::MAX)
     }
 }
-impl Source for crate::global::View<'_, u8> {
+impl<'a> Source<'a> for crate::global::View<'a, u8> {
     #[inline(always)]
-    fn source(self) -> (*const u8, usize) {
-        (self.as_ptr(), usize::MAX)
+    fn source(self) -> (crate::global::View<'a, u8>, usize) {
+        (self, usize::MAX)
     }
+}
+
+/// Copies the first `halfwords` halfwords of the Thumb function `code` to `to`
+/// and gives the copy, a function of the same type. For what can't run from
+/// ROM, such as code that reads the save chip. `code` must fit and must not
+/// call anything: only its type is checked.
+pub fn run_from_ram<F: Copy>(code: F, to: crate::global::Loan<'_, u16>, halfwords: usize) -> F {
+    const { assert!(size_of::<F>() == size_of::<usize>()) };
+    let copy = |from: usize| {
+        let from = crate::global::Link::<u16>::mapped(from & !1);
+        for i in 0..halfwords {
+            to.at(i).poke(from.at(i).peek());
+        }
+        core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::SeqCst);
+        to.addr() + 1 // Thumb
+    };
+    // SAFETY: `F` is a function's type and as big as an address; the copy is
+    // the same code, so it has the same type.
+    unsafe { core::mem::transmute_copy(&copy(core::mem::transmute_copy(&code))) }
 }
 
 /// C's `memcpy`, `n` bytes; no more than a local has.
 #[inline(always)]
-pub fn copy(to: impl Place, from: impl Source, n: u32) {
+pub fn copy<'a, 'b>(to: impl Place<'a>, from: impl Source<'b>, n: u32) {
     let ((to, room), (from, there)) = (to.place(), from.source());
-    let n = (n as usize).min(room).min(there);
-    // SAFETY: a local is as big as its type; for the rest, the promise of
-    // `Link::new` and `Rom::new`.
-    unsafe { core::ptr::copy(from, to, n) };
+    to.copy_from(from, (n as usize).min(room).min(there));
 }
 
 /// C's `memset`, `n` bytes; no more than a local has.
 #[inline(always)]
-pub fn fill(to: impl Place, value: i32, n: u32) {
+pub fn fill<'a>(to: impl Place<'a>, value: i32, n: u32) {
     let (to, room) = to.place();
-    // SAFETY: as for `copy`; any byte is fine for an `AnyBits` type.
-    unsafe { core::ptr::write_bytes(to, value as u8, (n as usize).min(room)) };
+    to.write_bytes(value as u8, (n as usize).min(room));
 }
 
 /// The BIOS call; see [`copy`] for what is promised.
@@ -327,11 +344,10 @@ pub fn RLUnCompWram(from: crate::global::View<'_, u8>, to: crate::global::Loan<'
     crate::syscall::RLUnCompWram(from, to)
 }
 
-/// [`volatile_write`] to a port: a register, or the cartridge's.
+/// The same to a port: a register, or the cartridge's.
 #[inline(always)]
-pub fn port<T: AnyBits>(to: crate::global::Loan<'_, T>, value: T) {
-    // SAFETY: the promise of `Link::new`.
-    unsafe { volatile_write(to.ptr(), value) }
+pub fn port<T: AnyBits + Copy + 'static>(to: crate::global::Loan<'_, T>, value: T) {
+    to.r().write_volatile(value)
 }
 
 // libc functions used by translated code, with C's signatures as c2rs sees
@@ -580,14 +596,12 @@ constant!(i8, u8, i16, u16, i32, u32);
 /// A table seen as the type C declares it with. (`CArray<T, 0>` stands for
 /// C's `T x[]`: like all of a `CArray`, its index is not checked.)
 #[inline(always)]
-pub const fn view<T: AnyBits, S: Constant>(table: &'static S) -> &'static T {
+pub fn view<T: AnyBits, S: Constant>(table: &'static S) -> &'static T {
     const {
         assert!(size_of::<T>() <= size_of::<S>());
         assert!(align_of::<T>() <= align_of::<S>());
     }
-    // SAFETY: the table is big enough, aligned and never written, and any
-    // bytes are a `T`.
-    unsafe { &*(&raw const *table).cast() }
+    crate::global::View::of(table).seen::<T>().whole()
 }
 
 /// C pointer arithmetic: `p.at(i)` is `p + i` (wrapping, like the hardware).
@@ -633,14 +647,18 @@ impl<T> core::ops::DerefMut for Aligned<T> {
 
 /// A typed view of a const table that cdata.py stored as bytes: derefs to
 /// the table, so `sTable[i].field` reads as in C.
-pub struct Table<T>(pub *const T);
+pub struct Table<T: 'static>(crate::global::Rom<T>);
 
-unsafe impl<T> Sync for Table<T> {}
+impl<T> Table<T> {
+    pub const fn of<S>(table: &'static S) -> Self {
+        Self(crate::global::Rom::of(table).seen())
+    }
+}
 
 impl<T> core::ops::Deref for Table<T> {
     type Target = T;
     #[inline(always)]
     fn deref(&self) -> &T {
-        unsafe { &*self.0 }
+        self.0.whole()
     }
 }

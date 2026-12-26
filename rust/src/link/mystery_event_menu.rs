@@ -298,17 +298,11 @@ fn cancel() -> u8 {
 
 fn cb2_mystery_event_menu() {
     let state = { main_state() };
-    let current = {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            state.read()
-        }
-    };
+    let current = { state.read() };
     let link_status = || {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            (&raw const (*crate::link::gLinkStatus.as_ptr().cast::<u32>())).read()
-        }
+        crate::global::Loan::to(&crate::link::gLinkStatus)
+            .cast::<u32>()
+            .read()
     };
     let mut next = current;
 
@@ -531,10 +525,7 @@ fn cb2_mystery_event_menu() {
         _ => {}
     }
     {
-        unsafe {
-            /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-            state.write(next)
-        }
+        state.write(next)
     };
 
     if link_status() & LINK_STAT_CONN_ESTABLISHED != 0 && { IsLinkMaster() } == 0 {
@@ -543,10 +534,7 @@ fn cb2_mystery_event_menu() {
         };
         let failed = { fail_with_load_error() };
         {
-            unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                state.write(failed)
-            }
+            state.write(failed)
         };
     }
     RunTasks();

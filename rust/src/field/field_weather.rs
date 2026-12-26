@@ -122,18 +122,16 @@ const COLOR_MAP_CONTRAST: u8 = 2;
 const COLOR_MAP_DARK_CONTRAST: u8 = 1;
 const COLOR_MAP_NONE: u8 = 0;
 
-static gFogPalette: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::field_weather::gFogPalette).cast());
+static gFogPalette: Table<CArray<u16, 16>> = Table::of(&crate::data::field_weather::gFogPalette);
 static gWeatherPalStateFuncs: Table<CArray<Option<fn()>, 4>> =
-    Table((&raw const crate::data::field_weather::gWeatherPalStateFuncs).cast());
-static gWeatherPtr: Table<*mut Weather> =
-    Table((&raw const crate::data::field_weather::gWeatherPtr).cast());
+    Table::of(&crate::data::field_weather::gWeatherPalStateFuncs);
+static gWeatherPtr: Table<*mut Weather> = Table::of(&crate::data::field_weather::gWeatherPtr);
 static sBasePaletteColorMapTypes: Table<CArray<u8, 32>> =
-    Table((&raw const crate::data::field_weather::sBasePaletteColorMapTypes).cast());
+    Table::of(&crate::data::field_weather::sBasePaletteColorMapTypes);
 static sDroughtWeatherColors: Table<CArray<CArray<u16, 4096>, 6>> =
-    Table((&raw const crate::data::field_weather::sDroughtWeatherColors).cast());
+    Table::of(&crate::data::field_weather::sDroughtWeatherColors);
 static sWeatherFuncs: Table<CArray<WeatherCallbacks, 15>> =
-    Table((&raw const crate::data::field_weather::sWeatherFuncs).cast());
+    Table::of(&crate::data::field_weather::sWeatherFuncs);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub static gWeather: crate::global::Global<Weather> = crate::global::Global::new(zeroed());

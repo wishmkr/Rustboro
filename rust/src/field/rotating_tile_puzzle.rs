@@ -249,17 +249,17 @@ pub fn TurnRotatingTileObjects() {
 
         let turn = match rotation {
             ROTATE_COUNTERCLOCKWISE => match direction {
-                DIR_EAST => (sMovement_FaceUp.as_ptr(), MOVEMENT_TYPE_FACE_UP),
-                DIR_SOUTH => (sMovement_FaceRight.as_ptr(), MOVEMENT_TYPE_FACE_RIGHT),
-                DIR_WEST => (sMovement_FaceDown.as_ptr(), MOVEMENT_TYPE_FACE_DOWN),
-                DIR_NORTH => (sMovement_FaceLeft.as_ptr(), MOVEMENT_TYPE_FACE_LEFT),
+                DIR_EAST => (sMovement_FaceUp.rom(), MOVEMENT_TYPE_FACE_UP),
+                DIR_SOUTH => (sMovement_FaceRight.rom(), MOVEMENT_TYPE_FACE_RIGHT),
+                DIR_WEST => (sMovement_FaceDown.rom(), MOVEMENT_TYPE_FACE_DOWN),
+                DIR_NORTH => (sMovement_FaceLeft.rom(), MOVEMENT_TYPE_FACE_LEFT),
                 _ => continue,
             },
             ROTATE_CLOCKWISE => match direction {
-                DIR_EAST => (sMovement_FaceDown.as_ptr(), MOVEMENT_TYPE_FACE_DOWN),
-                DIR_SOUTH => (sMovement_FaceLeft.as_ptr(), MOVEMENT_TYPE_FACE_LEFT),
-                DIR_WEST => (sMovement_FaceUp.as_ptr(), MOVEMENT_TYPE_FACE_UP),
-                DIR_NORTH => (sMovement_FaceRight.as_ptr(), MOVEMENT_TYPE_FACE_RIGHT),
+                DIR_EAST => (sMovement_FaceDown.rom(), MOVEMENT_TYPE_FACE_DOWN),
+                DIR_SOUTH => (sMovement_FaceLeft.rom(), MOVEMENT_TYPE_FACE_LEFT),
+                DIR_WEST => (sMovement_FaceUp.rom(), MOVEMENT_TYPE_FACE_UP),
+                DIR_NORTH => (sMovement_FaceRight.rom(), MOVEMENT_TYPE_FACE_RIGHT),
                 _ => continue,
             },
             _ => continue,
@@ -268,10 +268,7 @@ pub fn TurnRotatingTileObjects() {
             *t.at(TEMPLATE_MOVEMENT_TYPE) = turn.1
         };
         {
-            ScriptMovement_StartObjectMovementScript(local_id, map_num, map_group, unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                crate::global::Rom::new(turn.0)
-            })
+            ScriptMovement_StartObjectMovementScript(local_id, map_num, map_group, turn.0)
         };
     }
 }

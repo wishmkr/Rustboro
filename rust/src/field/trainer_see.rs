@@ -113,17 +113,17 @@ const TRSEE_REVEAL_DISGUISE: i16 = 6;
 
 static sDirectionalApproachDistanceFuncs: Table<
     CArray<Option<fn(crate::global::Ref<ObjectEvent>, i16, i16, i16) -> u8>, 4>,
-> = Table((&raw const crate::data::trainer_see::sDirectionalApproachDistanceFuncs).cast());
+> = Table::of(&crate::data::trainer_see::sDirectionalApproachDistanceFuncs);
 static sSpriteTemplate_ExclamationQuestionMark: Table<SpriteTemplate> =
-    Table((&raw const crate::data::trainer_see::sSpriteTemplate_ExclamationQuestionMark).cast());
+    Table::of(&crate::data::trainer_see::sSpriteTemplate_ExclamationQuestionMark);
 static sSpriteTemplate_HeartIcon: Table<SpriteTemplate> =
-    Table((&raw const crate::data::trainer_see::sSpriteTemplate_HeartIcon).cast());
+    Table::of(&crate::data::trainer_see::sSpriteTemplate_HeartIcon);
 static sTrainerSeeFuncList: Table<
     CArray<Option<fn(u8, crate::global::Ref<Task>, crate::global::Ref<ObjectEvent>) -> u8>, 12>,
-> = Table((&raw const crate::data::trainer_see::sTrainerSeeFuncList).cast());
+> = Table::of(&crate::data::trainer_see::sTrainerSeeFuncList);
 static sTrainerSeeFuncList2: Table<
     CArray<Option<fn(u8, crate::global::Ref<Task>, crate::global::Ref<ObjectEvent>) -> u8>, 4>,
-> = Table((&raw const crate::data::trainer_see::sTrainerSeeFuncList2).cast());
+> = Table::of(&crate::data::trainer_see::sTrainerSeeFuncList2);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gWhichTrainerToFaceAfterBattle: crate::global::Global<u16> =

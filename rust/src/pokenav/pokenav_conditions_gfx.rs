@@ -151,27 +151,27 @@ const _: () = {
 };
 
 static gConditionGraphData_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::pokenav_conditions_gfx::gConditionGraphData_Pal).cast());
+    Table::of(&crate::data::pokenav_conditions_gfx::gConditionGraphData_Pal);
 static gConditionText_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::pokenav_conditions_gfx::gConditionText_Pal).cast());
+    Table::of(&crate::data::pokenav_conditions_gfx::gConditionText_Pal);
 static sConditionGraphData_Gfx: Table<CArray<u32, 5>> =
-    Table((&raw const crate::data::pokenav_conditions_gfx::sConditionGraphData_Gfx).cast());
+    Table::of(&crate::data::pokenav_conditions_gfx::sConditionGraphData_Gfx);
 static sConditionGraphData_Tilemap: Table<CArray<u32, 63>> =
-    Table((&raw const crate::data::pokenav_conditions_gfx::sConditionGraphData_Tilemap).cast());
+    Table::of(&crate::data::pokenav_conditions_gfx::sConditionGraphData_Tilemap);
 static sListIndexWindowTemplate: Table<WindowTemplate> =
-    Table((&raw const crate::data::pokenav_conditions_gfx::sListIndexWindowTemplate).cast());
+    Table::of(&crate::data::pokenav_conditions_gfx::sListIndexWindowTemplate);
 static sLoopedTaskFuncs: Table<CArray<Option<fn(i32) -> u32>, 7>> =
-    Table((&raw const crate::data::pokenav_conditions_gfx::sLoopedTaskFuncs).cast());
+    Table::of(&crate::data::pokenav_conditions_gfx::sLoopedTaskFuncs);
 static sMenuBgTemplates: Table<CArray<BgTemplate, 3>> =
-    Table((&raw const crate::data::pokenav_conditions_gfx::sMenuBgTemplates).cast());
+    Table::of(&crate::data::pokenav_conditions_gfx::sMenuBgTemplates);
 static sMonMarkings_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::pokenav_conditions_gfx::sMonMarkings_Pal).cast());
+    Table::of(&crate::data::pokenav_conditions_gfx::sMonMarkings_Pal);
 static sMonNameGenderWindowTemplate: Table<WindowTemplate> =
-    Table((&raw const crate::data::pokenav_conditions_gfx::sMonNameGenderWindowTemplate).cast());
+    Table::of(&crate::data::pokenav_conditions_gfx::sMonNameGenderWindowTemplate);
 static sUnusedWindowTemplate1: Table<WindowTemplate> =
-    Table((&raw const crate::data::pokenav_conditions_gfx::sUnusedWindowTemplate1).cast());
+    Table::of(&crate::data::pokenav_conditions_gfx::sUnusedWindowTemplate1);
 static sUnusedWindowTemplate2: Table<WindowTemplate> =
-    Table((&raw const crate::data::pokenav_conditions_gfx::sUnusedWindowTemplate2).cast());
+    Table::of(&crate::data::pokenav_conditions_gfx::sUnusedWindowTemplate2);
 
 pub(crate) static sInitialLoadId: crate::global::Global<u8> = crate::global::Global::new(0);
 
@@ -1026,7 +1026,7 @@ fn CreateMonMarkingsOrPokeballIndicators() {
         LoadSpriteSheets(crate::global::Loan::items(&mut sprSheets));
         Pokenav_AllocAndLoadPalettes({
             /* SAFETY: a local, which `Pokenav_AllocAndLoadPalettes` doesn't keep. */
-            crate::global::cell(sprPals.as_mut_ptr())
+            crate::global::Loan::items(&mut sprPals).r()
         });
         i = 0;
         while (i as i32) < GetMonListCount() as i32 - 1 {
@@ -1080,13 +1080,13 @@ fn CreateMonMarkingsOrPokeballIndicators() {
     }
     LoadConditionSparkle(crate::global::lend(&mut sprSheet), {
         /* SAFETY: a local, which `LoadConditionSparkle` doesn't keep. */
-        crate::global::cell(&raw mut sprPals[0])
+        crate::global::lend(&mut sprPals[0])
     });
     LoadSpriteSheet(crate::global::Loan::of(&mut sprSheet));
     sprPals[1].data = crate::global::Link::NULL;
     Pokenav_AllocAndLoadPalettes({
         /* SAFETY: a local, which `Pokenav_AllocAndLoadPalettes` doesn't keep. */
-        crate::global::cell(sprPals.as_mut_ptr())
+        crate::global::Loan::items(&mut sprPals).r()
     });
 }
 fn FreeConditionMenuGfx(menu: &crate::global::Global<Pokenav_ConditionMenuGfx>) {

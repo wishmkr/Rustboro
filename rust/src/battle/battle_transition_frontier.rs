@@ -79,46 +79,42 @@ const sDelayY: usize = 7;
 
 const PALTAG_LOGO_CIRCLES: u16 = 11920;
 
-static sFrontierCirclesAsymmetricSpiralInSeq_Funcs: Table<CArray<Option<fn(crate::global::Ref<Task>) -> u8>, 5>> = Table((&raw const crate::data::battle_transition_frontier::sFrontierCirclesAsymmetricSpiralInSeq_Funcs).cast());
+static sFrontierCirclesAsymmetricSpiralInSeq_Funcs: Table<
+    CArray<Option<fn(crate::global::Ref<Task>) -> u8>, 5>,
+> = Table::of(
+    &crate::data::battle_transition_frontier::sFrontierCirclesAsymmetricSpiralInSeq_Funcs,
+);
 static sFrontierCirclesAsymmetricSpiral_Funcs: Table<
     CArray<Option<fn(crate::global::Ref<Task>) -> u8>, 5>,
-> = Table(
-    (&raw const crate::data::battle_transition_frontier::sFrontierCirclesAsymmetricSpiral_Funcs)
-        .cast(),
-);
+> = Table::of(&crate::data::battle_transition_frontier::sFrontierCirclesAsymmetricSpiral_Funcs);
 static sFrontierCirclesCrossInSeq_Funcs: Table<
     CArray<Option<fn(crate::global::Ref<Task>) -> u8>, 5>,
-> = Table(
-    (&raw const crate::data::battle_transition_frontier::sFrontierCirclesCrossInSeq_Funcs).cast(),
-);
+> = Table::of(&crate::data::battle_transition_frontier::sFrontierCirclesCrossInSeq_Funcs);
 static sFrontierCirclesCross_Funcs: Table<CArray<Option<fn(crate::global::Ref<Task>) -> u8>, 5>> =
-    Table((&raw const crate::data::battle_transition_frontier::sFrontierCirclesCross_Funcs).cast());
+    Table::of(&crate::data::battle_transition_frontier::sFrontierCirclesCross_Funcs);
 static sFrontierCirclesMeetInSeq_Funcs: Table<
     CArray<Option<fn(crate::global::Ref<Task>) -> u8>, 5>,
-> = Table(
-    (&raw const crate::data::battle_transition_frontier::sFrontierCirclesMeetInSeq_Funcs).cast(),
-);
+> = Table::of(&crate::data::battle_transition_frontier::sFrontierCirclesMeetInSeq_Funcs);
 static sFrontierCirclesMeet_Funcs: Table<CArray<Option<fn(crate::global::Ref<Task>) -> u8>, 5>> =
-    Table((&raw const crate::data::battle_transition_frontier::sFrontierCirclesMeet_Funcs).cast());
-static sFrontierCirclesSymmetricSpiralInSeq_Funcs: Table<CArray<Option<fn(crate::global::Ref<Task>) -> u8>, 5>> = Table((&raw const crate::data::battle_transition_frontier::sFrontierCirclesSymmetricSpiralInSeq_Funcs).cast());
+    Table::of(&crate::data::battle_transition_frontier::sFrontierCirclesMeet_Funcs);
+static sFrontierCirclesSymmetricSpiralInSeq_Funcs: Table<
+    CArray<Option<fn(crate::global::Ref<Task>) -> u8>, 5>,
+> = Table::of(&crate::data::battle_transition_frontier::sFrontierCirclesSymmetricSpiralInSeq_Funcs);
 static sFrontierCirclesSymmetricSpiral_Funcs: Table<
     CArray<Option<fn(crate::global::Ref<Task>) -> u8>, 5>,
-> = Table(
-    (&raw const crate::data::battle_transition_frontier::sFrontierCirclesSymmetricSpiral_Funcs)
-        .cast(),
-);
+> = Table::of(&crate::data::battle_transition_frontier::sFrontierCirclesSymmetricSpiral_Funcs);
 static sLogoCenter_Gfx: Table<CArray<u32, 119>> =
-    Table((&raw const crate::data::battle_transition_frontier::sLogoCenter_Gfx).cast());
+    Table::of(&crate::data::battle_transition_frontier::sLogoCenter_Gfx);
 static sLogoCenter_Tilemap: Table<CArray<u32, 107>> =
-    Table((&raw const crate::data::battle_transition_frontier::sLogoCenter_Tilemap).cast());
+    Table::of(&crate::data::battle_transition_frontier::sLogoCenter_Tilemap);
 static sLogo_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::battle_transition_frontier::sLogo_Pal).cast());
+    Table::of(&crate::data::battle_transition_frontier::sLogo_Pal);
 static sSpritePalette_LogoCircles: Table<SpritePalette> =
-    Table((&raw const crate::data::battle_transition_frontier::sSpritePalette_LogoCircles).cast());
+    Table::of(&crate::data::battle_transition_frontier::sSpritePalette_LogoCircles);
 static sSpriteSheet_LogoCircles: Table<CompressedSpriteSheet> =
-    Table((&raw const crate::data::battle_transition_frontier::sSpriteSheet_LogoCircles).cast());
+    Table::of(&crate::data::battle_transition_frontier::sSpriteSheet_LogoCircles);
 static sSpriteTemplate_LogoCircles: Table<SpriteTemplate> =
-    Table((&raw const crate::data::battle_transition_frontier::sSpriteTemplate_LogoCircles).cast());
+    Table::of(&crate::data::battle_transition_frontier::sSpriteTemplate_LogoCircles);
 
 /// `LZ77UnCompVram` with this module's view of its types.
 #[inline]

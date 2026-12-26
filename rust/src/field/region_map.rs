@@ -168,69 +168,69 @@ const WIN_MAPSEC_NAME: u8 = 0;
 const WIN_MAPSEC_NAME_TALL: u8 = 1;
 
 static gRegionMapEntries: Table<CArray<RegionMapLocation, 213>> =
-    Table((&raw const crate::data::region_map::gRegionMapEntries).cast());
+    Table::of(&crate::data::region_map::gRegionMapEntries);
 static sFlyDestIconSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::region_map::sFlyDestIconSpriteTemplate).cast());
+    Table::of(&crate::data::region_map::sFlyDestIconSpriteTemplate);
 static sFlyMapBgTemplates: Table<CArray<BgTemplate, 3>> =
-    Table((&raw const crate::data::region_map::sFlyMapBgTemplates).cast());
+    Table::of(&crate::data::region_map::sFlyMapBgTemplates);
 static sFlyMapWindowTemplates: Table<CArray<WindowTemplate, 4>> =
-    Table((&raw const crate::data::region_map::sFlyMapWindowTemplates).cast());
+    Table::of(&crate::data::region_map::sFlyMapWindowTemplates);
 static sFlyTargetIconsSpritePalette: Table<SpritePalette> =
-    Table((&raw const crate::data::region_map::sFlyTargetIconsSpritePalette).cast());
+    Table::of(&crate::data::region_map::sFlyTargetIconsSpritePalette);
 static sFlyTargetIcons_Gfx: Table<CArray<u32, 53>> =
-    Table((&raw const crate::data::region_map::sFlyTargetIcons_Gfx).cast());
+    Table::of(&crate::data::region_map::sFlyTargetIcons_Gfx);
 static sMapHealLocations: Table<CArray<CArray<u8, 3>, 50>> =
-    Table((&raw const crate::data::region_map::sMapHealLocations).cast());
+    Table::of(&crate::data::region_map::sMapHealLocations);
 static sMapSecAquaHideoutOld: Table<CArray<u8, 1>> =
-    Table((&raw const crate::data::region_map::sMapSecAquaHideoutOld).cast());
+    Table::of(&crate::data::region_map::sMapSecAquaHideoutOld);
 static sMapSecIdsOffMap: Table<CArray<u8, 3>> =
-    Table((&raw const crate::data::region_map::sMapSecIdsOffMap).cast());
+    Table::of(&crate::data::region_map::sMapSecIdsOffMap);
 static sMarineCaveLocationCoords: Table<CArray<UCoords16, 8>> =
-    Table((&raw const crate::data::region_map::sMarineCaveLocationCoords).cast());
+    Table::of(&crate::data::region_map::sMarineCaveLocationCoords);
 static sMarineCaveMapSecIds: Table<CArray<u16, 3>> =
-    Table((&raw const crate::data::region_map::sMarineCaveMapSecIds).cast());
+    Table::of(&crate::data::region_map::sMarineCaveMapSecIds);
 static sMultiNameFlyDestinations: Table<CArray<MultiNameFlyDest, 1>> =
-    Table((&raw const crate::data::region_map::sMultiNameFlyDestinations).cast());
+    Table::of(&crate::data::region_map::sMultiNameFlyDestinations);
 static sRedOutlineFlyDestinations: Table<CArray<CArray<u16, 2>, 2>> =
-    Table((&raw const crate::data::region_map::sRedOutlineFlyDestinations).cast());
+    Table::of(&crate::data::region_map::sRedOutlineFlyDestinations);
 static sRegionMapBg_GfxLZ: Table<CArray<u32, 857>> =
-    Table((&raw const crate::data::region_map::sRegionMapBg_GfxLZ).cast());
+    Table::of(&crate::data::region_map::sRegionMapBg_GfxLZ);
 static sRegionMapBg_Pal: Table<CArray<u16, 32>> =
-    Table((&raw const crate::data::region_map::sRegionMapBg_Pal).cast());
+    Table::of(&crate::data::region_map::sRegionMapBg_Pal);
 static sRegionMapBg_TilemapLZ: Table<CArray<u32, 211>> =
-    Table((&raw const crate::data::region_map::sRegionMapBg_TilemapLZ).cast());
+    Table::of(&crate::data::region_map::sRegionMapBg_TilemapLZ);
 static sRegionMapCursorLargeGfxLZ: Table<CArray<u32, 59>> =
-    Table((&raw const crate::data::region_map::sRegionMapCursorLargeGfxLZ).cast());
+    Table::of(&crate::data::region_map::sRegionMapCursorLargeGfxLZ);
 static sRegionMapCursorSmallGfxLZ: Table<CArray<u32, 17>> =
-    Table((&raw const crate::data::region_map::sRegionMapCursorSmallGfxLZ).cast());
+    Table::of(&crate::data::region_map::sRegionMapCursorSmallGfxLZ);
 static sRegionMapCursorSpritePalette: Table<SpritePalette> =
-    Table((&raw const crate::data::region_map::sRegionMapCursorSpritePalette).cast());
+    Table::of(&crate::data::region_map::sRegionMapCursorSpritePalette);
 static sRegionMapCursorSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::region_map::sRegionMapCursorSpriteTemplate).cast());
+    Table::of(&crate::data::region_map::sRegionMapCursorSpriteTemplate);
 static sRegionMapFrameGfxLZ: Table<CArray<u32, 14>> =
-    Table((&raw const crate::data::region_map::sRegionMapFrameGfxLZ).cast());
+    Table::of(&crate::data::region_map::sRegionMapFrameGfxLZ);
 static sRegionMapFramePal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::region_map::sRegionMapFramePal).cast());
+    Table::of(&crate::data::region_map::sRegionMapFramePal);
 static sRegionMapFrameTilemapLZ: Table<CArray<u32, 46>> =
-    Table((&raw const crate::data::region_map::sRegionMapFrameTilemapLZ).cast());
+    Table::of(&crate::data::region_map::sRegionMapFrameTilemapLZ);
 static sRegionMapPlayerIconAnimTable: Table<CArray<crate::global::Rom<AnimCmd>, 1>> =
-    Table((&raw const crate::data::region_map::sRegionMapPlayerIconAnimTable).cast());
+    Table::of(&crate::data::region_map::sRegionMapPlayerIconAnimTable);
 static sRegionMapPlayerIconOam: Table<OamData> =
-    Table((&raw const crate::data::region_map::sRegionMapPlayerIconOam).cast());
+    Table::of(&crate::data::region_map::sRegionMapPlayerIconOam);
 static sRegionMapPlayerIcon_BrendanGfx: Table<CArray<u8, 128>> =
-    Table((&raw const crate::data::region_map::sRegionMapPlayerIcon_BrendanGfx).cast());
+    Table::of(&crate::data::region_map::sRegionMapPlayerIcon_BrendanGfx);
 static sRegionMapPlayerIcon_BrendanPal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::region_map::sRegionMapPlayerIcon_BrendanPal).cast());
+    Table::of(&crate::data::region_map::sRegionMapPlayerIcon_BrendanPal);
 static sRegionMapPlayerIcon_MayGfx: Table<CArray<u8, 128>> =
-    Table((&raw const crate::data::region_map::sRegionMapPlayerIcon_MayGfx).cast());
+    Table::of(&crate::data::region_map::sRegionMapPlayerIcon_MayGfx);
 static sRegionMapPlayerIcon_MayPal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::region_map::sRegionMapPlayerIcon_MayPal).cast());
+    Table::of(&crate::data::region_map::sRegionMapPlayerIcon_MayPal);
 static sRegionMap_MapSectionLayout: Table<CArray<CArray<u8, 28>, 15>> =
-    Table((&raw const crate::data::region_map::sRegionMap_MapSectionLayout).cast());
+    Table::of(&crate::data::region_map::sRegionMap_MapSectionLayout);
 static sRegionMap_SpecialPlaceLocations: Table<CArray<CArray<u16, 2>, 24>> =
-    Table((&raw const crate::data::region_map::sRegionMap_SpecialPlaceLocations).cast());
+    Table::of(&crate::data::region_map::sRegionMap_SpecialPlaceLocations);
 static sTerraOrMarineCaveMapSecIds: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::region_map::sTerraOrMarineCaveMapSecIds).cast());
+    Table::of(&crate::data::region_map::sTerraOrMarineCaveMapSecIds);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sRegionMap: crate::global::Slot<RegionMap> = crate::global::Slot::new();
@@ -1554,10 +1554,10 @@ pub fn TrySetPlayerIconBlink() {
 }
 #[unsafe(no_mangle)]
 pub fn GetMapName(
-    dest: crate::global::Link<u8>,
+    dest: crate::global::Loan<'_, u8>,
     regionMapId: u16,
     mut padLength: u16,
-) -> crate::global::Link<u8> {
+) -> crate::global::Loan<'_, u8> {
     let mut str: crate::global::Loan<'_, u8> = crate::global::Link::NULL;
     if regionMapId == MAPSEC_SECRET_BASE as u16 {
         str = GetSecretBaseMapName(dest);
@@ -1581,7 +1581,10 @@ pub fn GetMapName(
     }
     str
 }
-pub fn GetMapNameGeneric(dest: crate::global::Link<u8>, mapSecId: u16) -> crate::global::Link<u8> {
+pub fn GetMapNameGeneric(
+    dest: crate::global::Loan<'_, u8>,
+    mapSecId: u16,
+) -> crate::global::Loan<'_, u8> {
     match mapSecId {
         MAPSEC_DYNAMIC => {
             return StringCopy(
@@ -1605,9 +1608,9 @@ pub fn GetMapNameGeneric(dest: crate::global::Link<u8>, mapSecId: u16) -> crate:
     }
 }
 pub fn GetMapNameHandleAquaHideout(
-    dest: crate::global::Link<u8>,
+    dest: crate::global::Loan<'_, u8>,
     mapSecId: u16,
-) -> crate::global::Link<u8> {
+) -> crate::global::Loan<'_, u8> {
     if mapSecId == MAPSEC_AQUA_HIDEOUT_OLD {
         return StringCopy(
             dest,

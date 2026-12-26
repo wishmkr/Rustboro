@@ -87,31 +87,29 @@ const ROTATING_GATE_PUZZLE_MAX: i32 = 12;
 const ROTATING_GATE_TILE_TAG: u16 = 4864;
 
 static sRotatingGate_ArmLayout: Table<CArray<CArray<u8, 8>, 12>> =
-    Table((&raw const crate::data::rotating_gate::sRotatingGate_ArmLayout).cast());
-static sRotatingGate_ArmPositionsAntiClockwiseRotation: Table<CArray<Coords8, 8>> = Table(
-    (&raw const crate::data::rotating_gate::sRotatingGate_ArmPositionsAntiClockwiseRotation).cast(),
-);
-static sRotatingGate_ArmPositionsClockwiseRotation: Table<CArray<Coords8, 8>> = Table(
-    (&raw const crate::data::rotating_gate::sRotatingGate_ArmPositionsClockwiseRotation).cast(),
-);
+    Table::of(&crate::data::rotating_gate::sRotatingGate_ArmLayout);
+static sRotatingGate_ArmPositionsAntiClockwiseRotation: Table<CArray<Coords8, 8>> =
+    Table::of(&crate::data::rotating_gate::sRotatingGate_ArmPositionsAntiClockwiseRotation);
+static sRotatingGate_ArmPositionsClockwiseRotation: Table<CArray<Coords8, 8>> =
+    Table::of(&crate::data::rotating_gate::sRotatingGate_ArmPositionsClockwiseRotation);
 static sRotatingGate_FortreePuzzleConfig: Table<CArray<RotatingGatePuzzle, 8>> =
-    Table((&raw const crate::data::rotating_gate::sRotatingGate_FortreePuzzleConfig).cast());
+    Table::of(&crate::data::rotating_gate::sRotatingGate_FortreePuzzleConfig);
 static sRotatingGate_RotationInfoEast: Table<CArray<u8, 16>> =
-    Table((&raw const crate::data::rotating_gate::sRotatingGate_RotationInfoEast).cast());
+    Table::of(&crate::data::rotating_gate::sRotatingGate_RotationInfoEast);
 static sRotatingGate_RotationInfoNorth: Table<CArray<u8, 16>> =
-    Table((&raw const crate::data::rotating_gate::sRotatingGate_RotationInfoNorth).cast());
+    Table::of(&crate::data::rotating_gate::sRotatingGate_RotationInfoNorth);
 static sRotatingGate_RotationInfoSouth: Table<CArray<u8, 16>> =
-    Table((&raw const crate::data::rotating_gate::sRotatingGate_RotationInfoSouth).cast());
+    Table::of(&crate::data::rotating_gate::sRotatingGate_RotationInfoSouth);
 static sRotatingGate_RotationInfoWest: Table<CArray<u8, 16>> =
-    Table((&raw const crate::data::rotating_gate::sRotatingGate_RotationInfoWest).cast());
+    Table::of(&crate::data::rotating_gate::sRotatingGate_RotationInfoWest);
 static sRotatingGate_TrickHousePuzzleConfig: Table<CArray<RotatingGatePuzzle, 11>> =
-    Table((&raw const crate::data::rotating_gate::sRotatingGate_TrickHousePuzzleConfig).cast());
+    Table::of(&crate::data::rotating_gate::sRotatingGate_TrickHousePuzzleConfig);
 static sRotatingGatesGraphicsTable: Table<CArray<SpriteSheet, 9>> =
-    Table((&raw const crate::data::rotating_gate::sRotatingGatesGraphicsTable).cast());
+    Table::of(&crate::data::rotating_gate::sRotatingGatesGraphicsTable);
 static sSpriteTemplate_RotatingGateLarge: Table<SpriteTemplate> =
-    Table((&raw const crate::data::rotating_gate::sSpriteTemplate_RotatingGateLarge).cast());
+    Table::of(&crate::data::rotating_gate::sSpriteTemplate_RotatingGateLarge);
 static sSpriteTemplate_RotatingGateRegular: Table<SpriteTemplate> =
-    Table((&raw const crate::data::rotating_gate::sSpriteTemplate_RotatingGateRegular).cast());
+    Table::of(&crate::data::rotating_gate::sSpriteTemplate_RotatingGateRegular);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sRotatingGate_GateSpriteIds: crate::global::Global<Aligned<CArray<u8, 12>>> =

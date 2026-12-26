@@ -67,7 +67,7 @@ const _: () = {
 };
 
 static sSaveSlotLayout: Table<CArray<sSaveSlotLayout_0_t, 14>> =
-    Table((&raw const crate::data::save::sSaveSlotLayout).cast());
+    Table::of(&crate::data::save::sSaveSlotLayout);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "common_data"))]
 pub static gLastWrittenSector: crate::global::Global<u16> = crate::global::Global::new(0);
@@ -595,7 +595,7 @@ fn ReadFlashSector(sectorId: u8, sector: &crate::global::Global<SaveSector>) -> 
     ReadFlash(
         sectorId as u16,
         0,
-        crate::gl!(&raw sector.data[0]),
+        crate::global::Loan::to(crate::gl!(&sector.data[0])),
         SECTOR_SIZE,
     );
     TRUE
@@ -892,7 +892,7 @@ pub fn TryReadSpecialSaveSector(sector: u8, dst: crate::global::Loan<'_, u8>) ->
     ReadFlash(
         sector as u16,
         0,
-        crate::gl!(&raw gSaveDataBuffer) as *mut u8,
+        crate::global::Loan::to(&gSaveDataBuffer).cast(),
         SECTOR_SIZE,
     );
     if crate::global::Loan::to(crate::gl!(&gSaveDataBuffer.data[0]))

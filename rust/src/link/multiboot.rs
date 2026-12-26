@@ -100,10 +100,11 @@ pub fn MultiBootMain(mp: crate::global::Loan<'_, u8>) -> i32 {
         let set = |off: usize, v: u8| mp.add(off).write(v);
         let siocnt = || i32::from(crate::global::Link::<u16>::io(0x0400_0128).read_volatile());
         let siomulti = |i: i32| {
-            i32::from(unsafe {
-                /* SAFETY: runs in the game's own order, its state is set up, as in C. */
-                (0x0400_0120 as *const u16).add(i as usize).read_volatile()
-            })
+            i32::from(
+                crate::global::Link::<u16>::io(0x0400_0120 as usize)
+                    .add(i as usize)
+                    .read_volatile(),
+            )
         };
         let required = crate::global::Loan::to(crate::gl!(&MultiBoot_required_data)).cast::<u16>();
         let masterp = || b(MASTERP).cast::<crate::global::Rom<u8>>().read();
@@ -441,14 +442,15 @@ fn MultiBootHandShake(mp: crate::global::Loan<'_, u8>) -> i32 {
         Start0xE0,
         OutputCommon,
     }
-    unsafe {
+    {
         let send_data = mp.cast::<u32>();
         let must_data = mp.cast::<u32>().add(1);
         let probe_count = mp.add(0x18);
         let client_bit = mp.add(0x1E).read();
         let masterp = mp.add(0x28).cast::<crate::global::Rom<u8>>().read();
-        let siomulti =
-            |i: i32| i32::from((0x0400_0120 as *const u16).add(i as usize).read_volatile());
+        let siomulti = |i: i32| {
+            i32::from(crate::global::Link::<u16>::io(0x0400_0120 + 2 * i as usize).read_volatile())
+        };
 
         let step = match probe_count.read() {
             0xE0 => Step::Start0xE0,

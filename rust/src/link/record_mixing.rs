@@ -214,15 +214,15 @@ const MULTIPLAYER_ID: i32 = 0;
 const NUM_SWAP_COMBOS: i32 = 3;
 
 static sDaycareMailSwapIds_3Player: Table<CArray<CArray<u8, 2>, 3>> =
-    Table((&raw const crate::data::record_mixing::sDaycareMailSwapIds_3Player).cast());
+    Table::of(&crate::data::record_mixing::sDaycareMailSwapIds_3Player);
 static sDaycareMailSwapIds_4Player: Table<CArray<CArray<u8, 4>, 3>> =
-    Table((&raw const crate::data::record_mixing::sDaycareMailSwapIds_4Player).cast());
+    Table::of(&crate::data::record_mixing::sDaycareMailSwapIds_4Player);
 static sPlayerIdxOrders_2Player: Table<CArray<u8, 2>> =
-    Table((&raw const crate::data::record_mixing::sPlayerIdxOrders_2Player).cast());
+    Table::of(&crate::data::record_mixing::sPlayerIdxOrders_2Player);
 static sPlayerIdxOrders_3Player: Table<CArray<CArray<u8, 3>, 2>> =
-    Table((&raw const crate::data::record_mixing::sPlayerIdxOrders_3Player).cast());
+    Table::of(&crate::data::record_mixing::sPlayerIdxOrders_3Player);
 static sPlayerIdxOrders_4Player: Table<CArray<CArray<u8, 4>, 9>> =
-    Table((&raw const crate::data::record_mixing::sPlayerIdxOrders_4Player).cast());
+    Table::of(&crate::data::record_mixing::sPlayerIdxOrders_4Player);
 
 pub(crate) static sReadyToReceive: crate::global::Global<u8> = crate::global::Global::new(0);
 pub(crate) static sSecretBasesSave: crate::global::Slot<SecretBase> = crate::global::Slot::new();
@@ -233,13 +233,12 @@ pub(crate) static sDewfordTrendsSave: crate::global::Slot<DewfordTrend> =
     crate::global::Slot::new();
 pub(crate) static sRecordMixMailSave: crate::global::Slot<RecordMixingDaycareMail> =
     crate::global::Slot::new();
-pub(crate) static sBattleTowerSave: crate::global::Global<*mut c_void> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sBattleTowerSave: crate::global::Slot<EmeraldBattleTowerRecord> =
+    crate::global::Slot::new();
 pub(crate) static sLilycoveLadySave: crate::global::Slot<LilycoveLady> = crate::global::Slot::new();
-pub(crate) static sApprenticesSave: crate::global::Global<*mut c_void> =
-    crate::global::Global::new(null_mut());
-pub(crate) static sBattleTowerSave_Duplicate: crate::global::Global<*mut c_void> =
-    crate::global::Global::new(null_mut());
+pub(crate) static sApprenticesSave: crate::global::Slot<Apprentice> = crate::global::Slot::new();
+pub(crate) static sBattleTowerSave_Duplicate: crate::global::Slot<EmeraldBattleTowerRecord> =
+    crate::global::Slot::new();
 pub(crate) static sRecordStructSize: crate::global::Global<u32> = crate::global::Global::new(0);
 pub(crate) static sDaycareMailRandSum: crate::global::Global<u8> = crate::global::Global::new(0);
 pub(crate) static sPartnerHallRecords: crate::global::Global<
@@ -258,7 +257,7 @@ pub(crate) static sSentRecord: crate::global::Slot<PlayerRecord> = crate::global
 fn AddTextPrinterParameterized(
     a0: u8,
     a1: u8,
-    a2: crate::global::Link<u8>,
+    a2: crate::global::Loan<'_, u8>,
     a3: u8,
     a4: u8,
     a5: u8,
@@ -293,19 +292,14 @@ fn SetSrcLookupPointers() {
     sOldManSave.point_at(crate::gl!(&(crate::save_blocks::save1()).oldMan));
     sDewfordTrendsSave.point_at(crate::gl!(&(crate::save_blocks::save1()).dewfordTrends[0]));
     sRecordMixMailSave.point_at(crate::gl!(&sRecordMixMail));
-    crate::gl!(
-        sBattleTowerSave =
-            crate::gl!(&raw(crate::save_blocks::save2()).frontier.towerPlayer) as *mut c_void
-    );
+    sBattleTowerSave.point_at(crate::gl!(
+        &(crate::save_blocks::save2()).frontier.towerPlayer
+    ));
     sLilycoveLadySave.point_at(crate::gl!(&(crate::save_blocks::save1()).lilycoveLady));
-    crate::gl!(
-        sApprenticesSave =
-            crate::gl!(&raw(crate::save_blocks::save2()).apprentices[0]) as *mut c_void
-    );
-    crate::gl!(
-        sBattleTowerSave_Duplicate =
-            crate::gl!(&raw(crate::save_blocks::save2()).frontier.towerPlayer) as *mut c_void
-    );
+    sApprenticesSave.point_at(crate::gl!(&(crate::save_blocks::save2()).apprentices[0]));
+    sBattleTowerSave_Duplicate.point_at(crate::gl!(
+        &(crate::save_blocks::save2()).frontier.towerPlayer
+    ));
 }
 fn PrepareUnknownExchangePacket(dest: crate::global::Ref<PlayerRecordRS>) {
     crate::c::copy(
@@ -336,7 +330,7 @@ fn PrepareUnknownExchangePacket(dest: crate::global::Ref<PlayerRecordRS>) {
     );
     GetRecordMixingDaycareMail(crate::gl!(&dest.daycareMail));
     EmeraldBattleTowerRecordToRuby(
-        crate::global::cell(crate::gl!(sBattleTowerSave) as *mut EmeraldBattleTowerRecord),
+        sBattleTowerSave.r(),
         crate::global::Loan::to(crate::gl!(&dest.battleTowerRecord)),
     );
     if GetMultiplayerId() == 0 {
@@ -375,7 +369,7 @@ fn PrepareExchangePacketForRubySapphire(dest: crate::global::Ref<PlayerRecordRS>
     GetRecordMixingDaycareMail(crate::gl!(&dest.daycareMail));
     SanitizeDaycareMailForRuby(crate::gl!(&dest.daycareMail));
     EmeraldBattleTowerRecordToRuby(
-        crate::global::cell(crate::gl!(sBattleTowerSave) as *mut EmeraldBattleTowerRecord),
+        sBattleTowerSave.r(),
         crate::global::Loan::to(crate::gl!(&dest.battleTowerRecord)),
     );
     SanitizeRubyBattleTowerRecord(crate::gl!(&dest.battleTowerRecord));
@@ -432,12 +426,7 @@ fn PrepareExchangePacket() {
         memcpy(
             crate::global::Loan::to(crate::gl!(&(sSentRecord.r()).emerald.battleTowerRecord))
                 .cast(),
-            {
-                unsafe {
-                    /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                    crate::global::Link::new((crate::gl!(sBattleTowerSave) as *mut u8))
-                }
-            },
+            sBattleTowerSave.link().cast(),
             236,
         );
         SanitizeEmeraldBattleTowerRecord(crate::gl!(&(sSentRecord.r()).emerald.battleTowerRecord));
@@ -446,10 +435,7 @@ fn PrepareExchangePacket() {
         }
         GetSavedApprentices(
             crate::global::Loan::to(crate::gl!(&(sSentRecord.r()).emerald.apprentices[0])),
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(crate::gl!(sApprenticesSave) as *mut Apprentice)
-            },
+            sApprenticesSave.link(),
         );
         GetPlayerHallRecords(crate::gl!(&(sSentRecord.r()).emerald.hallRecords));
     }
@@ -865,11 +851,7 @@ pub(crate) fn Task_SendPacket_SwitchToReceive(taskId: u8) {
     sReadyToReceive.set(TRUE);
 }
 fn LoadPtrFromTaskData(asShort: crate::global::Loan<'_, u16>) -> crate::global::Link<u8> {
-    unsafe {
-        crate::global::Link::new(
-            ((*asShort as i32 | (*asShort.at(1) as i32) << 16) as usize as *mut c_void).cast(),
-        )
-    }
+    crate::global::Link::mapped((*asShort as i32 | (*asShort.at(1) as i32) << 16) as usize)
 }
 fn StorePtrInTaskData(
     records: crate::global::Loan<'_, u8>,
@@ -1088,19 +1070,21 @@ fn SwapDaycareMail(
     playerSlot2: u8,
 ) {
     let mut temp: DaycareMail = zeroed();
-    let mixMail1: &crate::global::Global<RecordMixingDaycareMail> = crate::global::cell(
-        (records.ptr() as *mut c_void as *mut u8).at(recordSize * (*idxs.at(playerSlot1))[0] as u32)
-            as *mut c_void as *mut RecordMixingDaycareMail,
-    );
+    let mixMail1: &crate::global::Global<RecordMixingDaycareMail> = records
+        .cast::<u8>()
+        .at(recordSize * (*idxs.at(playerSlot1))[0] as u32)
+        .cast::<RecordMixingDaycareMail>()
+        .r();
     memcpy(
         crate::global::Loan::of(&mut temp).cast(),
         crate::global::Loan::to(crate::gl!(&mixMail1.mail[(*idxs.at(playerSlot1))[1]])).cast(),
         56,
     );
-    let mixMail2: &crate::global::Global<RecordMixingDaycareMail> = crate::global::cell(
-        (records.ptr() as *mut c_void as *mut u8).at(recordSize * (*idxs.at(playerSlot2))[0] as u32)
-            as *mut c_void as *mut RecordMixingDaycareMail,
-    );
+    let mixMail2: &crate::global::Global<RecordMixingDaycareMail> = records
+        .cast::<u8>()
+        .at(recordSize * (*idxs.at(playerSlot2))[0] as u32)
+        .cast::<RecordMixingDaycareMail>()
+        .r();
     memcpy(
         crate::global::Loan::to(crate::gl!(&mixMail1.mail[(*idxs.at(playerSlot1))[1]])).cast(),
         crate::global::Loan::to(crate::gl!(&mixMail2.mail[(*idxs.at(playerSlot2))[1]])).cast(),
@@ -1152,10 +1136,11 @@ fn ReceiveDaycareMailData(
     while i < GetLinkPlayerCount() as u16 {
         let mut language: u32 = 0;
         let mut version: u32 = 0;
-        mixMail = crate::global::cell(
-            (records.ptr() as *mut c_void as *mut u8).at(i as u32 * recordSize) as *mut c_void
-                as *mut RecordMixingDaycareMail,
-        );
+        mixMail = records
+            .cast::<u8>()
+            .at(i as u32 * recordSize)
+            .cast::<RecordMixingDaycareMail>()
+            .r();
         language = crate::gl!(gLinkPlayers[i].language) as u32;
         version = crate::gl!(gLinkPlayers[i].version) as u32 & 0xFF;
         j = 0;
@@ -1218,10 +1203,11 @@ fn ReceiveDaycareMailData(
     let mut numDaycareCanHold: u8 = 0;
     for i in 0..(linkPlayerCount as u16) {
         'l5: {
-            mixMail = crate::global::cell(
-                (records.ptr() as *mut c_void as *mut u8).at(i as u32 * recordSize) as *mut c_void
-                    as *mut RecordMixingDaycareMail,
-            );
+            mixMail = records
+                .cast::<u8>()
+                .at(i as u32 * recordSize)
+                .cast::<RecordMixingDaycareMail>()
+                .r();
             if crate::gl!(mixMail.numDaycareMons) == 0 {
                 break 'l5;
             }
@@ -1237,10 +1223,11 @@ fn ReceiveDaycareMailData(
     j = 0;
     i = 0;
     while i < linkPlayerCount as u16 {
-        mixMail = crate::global::cell(
-            (records.ptr() as *mut c_void as *mut u8).at(i as u32 * recordSize) as *mut c_void
-                as *mut RecordMixingDaycareMail,
-        );
+        mixMail = records
+            .cast::<u8>()
+            .at(i as u32 * recordSize)
+            .cast::<RecordMixingDaycareMail>()
+            .r();
         if canHoldItem[i][0] == 1 || canHoldItem[i][1] == 1 {
             numDaycareCanHold += 1;
         }
@@ -1316,10 +1303,11 @@ fn ReceiveDaycareMailData(
         }
         _ => {}
     }
-    mixMail = crate::global::cell(
-        (records.ptr() as *mut c_void as *mut u8).at(multiplayerId as u32 * recordSize)
-            as *mut c_void as *mut RecordMixingDaycareMail,
-    );
+    mixMail = records
+        .cast::<u8>()
+        .at(multiplayerId as u32 * recordSize)
+        .cast::<RecordMixingDaycareMail>()
+        .r();
     crate::c::copy(
         crate::global::Loan::to(crate::gl!(
             &(crate::save_blocks::save1()).daycare.mons[0].mail
@@ -1654,7 +1642,7 @@ fn ReceiveApprenticeData(
 }
 fn GetNewHallRecords(
     dst: &crate::global::Global<RecordMixingHallRecords>,
-    mut records: crate::global::Loan<'_, u8>,
+    mut records: crate::global::Link<u8>,
     recordSize: u32,
     multiplayerId: u32,
     linkPlayerCount: i32,
@@ -1665,18 +1653,13 @@ fn GetNewHallRecords(
     while i < linkPlayerCount {
         if i as u32 != multiplayerId {
             {
-                let gl_v = records.ptr().cast();
+                let gl_v = records.cast();
                 let gl_i0 = {
                     let t1 = k;
                     k += 1;
                     t1
                 };
-                crate::gl!(
-                    sPartnerHallRecords[gl_i0] = unsafe {
-                        /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                        crate::global::Link::new(gl_v)
-                    }
-                )
+                crate::gl!(sPartnerHallRecords[gl_i0] = gl_v)
             };
         }
         if k == HALL_RECORDS_COUNT {
@@ -1832,7 +1815,7 @@ fn SaveHighestWinStreakRecords(mixHallRecords: &crate::global::Global<RecordMixi
     }
 }
 fn ReceiveRankingHallRecords(
-    records: crate::global::Loan<'_, PlayerHallRecords>,
+    records: crate::global::Link<PlayerHallRecords>,
     recordSize: u32,
     multiplayerId: u32,
 ) {

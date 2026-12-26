@@ -143,7 +143,7 @@ use core::ptr::null_mut;
 /// `gRefereeStringsTable`: texts, whose addresses the data file keeps as plain pointers.
 pub(crate) static gRefereeStringsTable: crate::c::Table<
     crate::c::CArray<crate::global::Link<u8>, 9>,
-> = crate::c::Table((&raw const crate::data::battle_message::gRefereeStringsTable).cast());
+> = crate::c::Table::of(&crate::data::battle_message::gRefereeStringsTable);
 /// `ConvertIntToDecimalStringN` with this module's view of its types.
 #[inline]
 fn ConvertIntToDecimalStringN<'a>(
@@ -188,7 +188,7 @@ fn LoadSpriteSheet(a0: crate::global::Loan<'_, SpriteSheet>) -> u16 {
 #[inline]
 fn StringCopy<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringCopy(a0 as _, a1.rom().cast()).cast()
 }
@@ -229,43 +229,41 @@ const STAT_CHANGE_WORKED: u8 = 0;
 const TAG_LVLUP_BANNER_MON_ICON: u16 = 55130;
 
 static sAccuracyStageRatios: Table<CArray<StatFractions, 13>> =
-    Table((&raw const crate::data::battle_script_commands::sAccuracyStageRatios).cast());
+    Table::of(&crate::data::battle_script_commands::sAccuracyStageRatios);
 static sBallCatchBonuses: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::battle_script_commands::sBallCatchBonuses).cast());
-static sBattlePalaceNatureToFlavorTextId: Table<CArray<u8, 25>> = Table(
-    (&raw const crate::data::battle_script_commands::sBattlePalaceNatureToFlavorTextId).cast(),
-);
+    Table::of(&crate::data::battle_script_commands::sBallCatchBonuses);
+static sBattlePalaceNatureToFlavorTextId: Table<CArray<u8, 25>> =
+    Table::of(&crate::data::battle_script_commands::sBattlePalaceNatureToFlavorTextId);
 static sCriticalHitChance: Table<CArray<u16, 5>> =
-    Table((&raw const crate::data::battle_script_commands::sCriticalHitChance).cast());
+    Table::of(&crate::data::battle_script_commands::sCriticalHitChance);
 static sEnvironmentToType: Table<CArray<u8, 10>> =
-    Table((&raw const crate::data::battle_script_commands::sEnvironmentToType).cast());
+    Table::of(&crate::data::battle_script_commands::sEnvironmentToType);
 static sFlailHpScaleToPowerTable: Table<CArray<u8, 12>> =
-    Table((&raw const crate::data::battle_script_commands::sFlailHpScaleToPowerTable).cast());
+    Table::of(&crate::data::battle_script_commands::sFlailHpScaleToPowerTable);
 static sLevelUpBanner_Gfx: Table<CArray<u32, 50>> =
-    Table((&raw const crate::data::battle_script_commands::sLevelUpBanner_Gfx).cast());
+    Table::of(&crate::data::battle_script_commands::sLevelUpBanner_Gfx);
 static sLevelUpBanner_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::battle_script_commands::sLevelUpBanner_Pal).cast());
+    Table::of(&crate::data::battle_script_commands::sLevelUpBanner_Pal);
 static sMoveEffectBS_Ptrs: Table<CArray<crate::global::Script, 39>> =
-    Table((&raw const crate::data::battle_script_commands::sMoveEffectBS_Ptrs).cast());
+    Table::of(&crate::data::battle_script_commands::sMoveEffectBS_Ptrs);
 static sMovesForbiddenToCopy: Table<CArray<u16, 20>> =
-    Table((&raw const crate::data::battle_script_commands::sMovesForbiddenToCopy).cast());
+    Table::of(&crate::data::battle_script_commands::sMovesForbiddenToCopy);
 static sNaturePowerMoves: Table<CArray<u16, 10>> =
-    Table((&raw const crate::data::battle_script_commands::sNaturePowerMoves).cast());
+    Table::of(&crate::data::battle_script_commands::sNaturePowerMoves);
 static sPickupItems: Table<CArray<u16, 18>> =
-    Table((&raw const crate::data::battle_script_commands::sPickupItems).cast());
+    Table::of(&crate::data::battle_script_commands::sPickupItems);
 static sPickupProbabilities: Table<CArray<u8, 9>> =
-    Table((&raw const crate::data::battle_script_commands::sPickupProbabilities).cast());
+    Table::of(&crate::data::battle_script_commands::sPickupProbabilities);
 static sProtectSuccessRates: Table<CArray<u16, 4>> =
-    Table((&raw const crate::data::battle_script_commands::sProtectSuccessRates).cast());
+    Table::of(&crate::data::battle_script_commands::sProtectSuccessRates);
 static sRarePickupItems: Table<CArray<u16, 11>> =
-    Table((&raw const crate::data::battle_script_commands::sRarePickupItems).cast());
-static sSpriteTemplate_MonIconOnLvlUpBanner: Table<SpriteTemplate> = Table(
-    (&raw const crate::data::battle_script_commands::sSpriteTemplate_MonIconOnLvlUpBanner).cast(),
-);
+    Table::of(&crate::data::battle_script_commands::sRarePickupItems);
+static sSpriteTemplate_MonIconOnLvlUpBanner: Table<SpriteTemplate> =
+    Table::of(&crate::data::battle_script_commands::sSpriteTemplate_MonIconOnLvlUpBanner);
 static sStatusFlagsForMoveEffects: Table<CArray<u32, 60>> =
-    Table((&raw const crate::data::battle_script_commands::sStatusFlagsForMoveEffects).cast());
+    Table::of(&crate::data::battle_script_commands::sStatusFlagsForMoveEffects);
 static sWeightToDamageTable: Table<CArray<u16, 12>> =
-    Table((&raw const crate::data::battle_script_commands::sWeightToDamageTable).cast());
+    Table::of(&crate::data::battle_script_commands::sWeightToDamageTable);
 
 /// `Sqrt` with this module's view of its types.
 #[inline]
@@ -4677,10 +4675,9 @@ pub(crate) fn Cmd_copyarray() {
     let src = gBattlescriptCurrInstr.get().var(5);
     let size: i32 = gBattlescriptCurrInstr.get().byte(9) as i32;
     for i in 0..size {
-        unsafe {
-            /* SAFETY: a pointer the game made itself, as in C. */
-            *dest.as_ptr().at(i) = *src.as_ptr().at(i)
-        };
+        crate::global::Loan::to(&dest)
+            .at(i)
+            .write(crate::global::Loan::to(&src).at(i).read());
     }
     gBattlescriptCurrInstr.set(gBattlescriptCurrInstr.get().at(10));
 }
@@ -4690,10 +4687,11 @@ pub(crate) fn Cmd_copyarraywithindex() {
     let index = gBattlescriptCurrInstr.get().var(9);
     let size: i32 = gBattlescriptCurrInstr.get().byte(13) as i32;
     for i in 0..size {
-        unsafe {
-            /* SAFETY: a pointer the game made itself, as in C. */
-            *dest.as_ptr().at(i) = *src.as_ptr().at(i + index.get() as i32)
-        };
+        crate::global::Loan::to(&dest).at(i).write(
+            crate::global::Loan::to(&src)
+                .at(i + index.get() as i32)
+                .read(),
+        );
     }
     gBattlescriptCurrInstr.set(gBattlescriptCurrInstr.get().at(14));
 }

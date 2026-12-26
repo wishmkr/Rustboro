@@ -126,13 +126,13 @@ const ITEM_STATUS_CHANGE: u8 = 1;
 const SOUND_MOVES_END: u16 = 65535;
 
 static sGoNearCounterToCatchFactor: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::battle_util::sGoNearCounterToCatchFactor).cast());
+    Table::of(&crate::data::battle_util::sGoNearCounterToCatchFactor);
 static sGoNearCounterToEscapeFactor: Table<CArray<u8, 4>> =
-    Table((&raw const crate::data::battle_util::sGoNearCounterToEscapeFactor).cast());
+    Table::of(&crate::data::battle_util::sGoNearCounterToEscapeFactor);
 static sPkblToEscapeFactor: Table<CArray<CArray<u8, 3>, 5>> =
-    Table((&raw const crate::data::battle_util::sPkblToEscapeFactor).cast());
+    Table::of(&crate::data::battle_util::sPkblToEscapeFactor);
 static sSoundMovesTable: Table<CArray<u16, 11>> =
-    Table((&raw const crate::data::battle_util::sSoundMovesTable).cast());
+    Table::of(&crate::data::battle_util::sSoundMovesTable);
 
 pub fn HandleAction_UseMove() {
     let mut var: u8 = 4;
@@ -4660,34 +4660,30 @@ pub fn AbilityBattleEffects(
 }
 pub fn BattleScriptExecute(BS_ptr: crate::global::Script) {
     gBattlescriptCurrInstr.set(BS_ptr);
-    unsafe {
-        /* SAFETY: a pointer the game made itself, as in C. */
-        (*crate::gl!((gBattleResources.r()).battleCallbackStack)
-            .r()
-            .as_ptr())
-        .function[{
-            let t1 = crate::gl!((crate::gl!((gBattleResources.r()).battleCallbackStack).r()).size);
-            crate::gl!((crate::gl!((gBattleResources.r()).battleCallbackStack).r()).size += 1);
-            t1
-        }] = crate::gl!(gBattleMainFunc)
+    let slot = {
+        let t1 = crate::gl!((crate::gl!((gBattleResources.r()).battleCallbackStack).r()).size);
+        crate::gl!((crate::gl!((gBattleResources.r()).battleCallbackStack).r()).size += 1);
+        t1
     };
+    crate::gl!(
+        (crate::gl!((gBattleResources.r()).battleCallbackStack).r()).function[slot] =
+            crate::gl!(gBattleMainFunc)
+    );
     crate::gl!(gBattleMainFunc = Some(RunBattleScriptCommands_PopCallbacksStack));
     gCurrentActionFuncId.set(0);
 }
 pub fn BattleScriptPushCursorAndCallback(BS_ptr: crate::global::Script) {
     BattleScriptPushCursor();
     gBattlescriptCurrInstr.set(BS_ptr);
-    unsafe {
-        /* SAFETY: a pointer the game made itself, as in C. */
-        (*crate::gl!((gBattleResources.r()).battleCallbackStack)
-            .r()
-            .as_ptr())
-        .function[{
-            let t1 = crate::gl!((crate::gl!((gBattleResources.r()).battleCallbackStack).r()).size);
-            crate::gl!((crate::gl!((gBattleResources.r()).battleCallbackStack).r()).size += 1);
-            t1
-        }] = crate::gl!(gBattleMainFunc)
+    let slot = {
+        let t1 = crate::gl!((crate::gl!((gBattleResources.r()).battleCallbackStack).r()).size);
+        crate::gl!((crate::gl!((gBattleResources.r()).battleCallbackStack).r()).size += 1);
+        t1
     };
+    crate::gl!(
+        (crate::gl!((gBattleResources.r()).battleCallbackStack).r()).function[slot] =
+            crate::gl!(gBattleMainFunc)
+    );
     crate::gl!(gBattleMainFunc = Some(RunBattleScriptCommands));
 }
 pub fn ItemBattleEffects(caseID: u8, mut battler: u8, moveTurn: u8) -> u8 {

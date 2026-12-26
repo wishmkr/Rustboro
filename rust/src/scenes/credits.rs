@@ -214,37 +214,36 @@ const POS_RIGHT: u16 = 2;
 const TIMER_STOP: i16 = 32767;
 
 static sAnims_Player: Table<CArray<crate::global::Rom<AnimCmd>, 4>> =
-    Table((&raw const crate::data::credits::sAnims_Player).cast());
+    Table::of(&crate::data::credits::sAnims_Player);
 static sAnims_Rival: Table<CArray<crate::global::Rom<AnimCmd>, 3>> =
-    Table((&raw const crate::data::credits::sAnims_Rival).cast());
+    Table::of(&crate::data::credits::sAnims_Rival);
 static sBackgroundTemplates: Table<CArray<BgTemplate, 1>> =
-    Table((&raw const crate::data::credits::sBackgroundTemplates).cast());
+    Table::of(&crate::data::credits::sBackgroundTemplates);
 static sCreditsCopyrightEnd_Gfx: Table<CArray<u32, 271>> =
-    Table((&raw const crate::data::credits::sCreditsCopyrightEnd_Gfx).cast());
+    Table::of(&crate::data::credits::sCreditsCopyrightEnd_Gfx);
 static sCreditsEntryPointerTable: Table<CArray<CArray<crate::global::Link<CreditsEntry>, 5>, 57>> =
-    Table((&raw const crate::data::credits::sCreditsEntryPointerTable).cast());
-static sCredits_Pal: Table<CArray<u16, 64>> =
-    Table((&raw const crate::data::credits::sCredits_Pal).cast());
+    Table::of(&crate::data::credits::sCreditsEntryPointerTable);
+static sCredits_Pal: Table<CArray<u16, 64>> = Table::of(&crate::data::credits::sCredits_Pal);
 static sMonSpritePos: Table<CArray<CArray<u8, 2>, 3>> =
-    Table((&raw const crate::data::credits::sMonSpritePos).cast());
+    Table::of(&crate::data::credits::sMonSpritePos);
 static sSpritePalette_MonBg: Table<CArray<SpritePalette, 2>> =
-    Table((&raw const crate::data::credits::sSpritePalette_MonBg).cast());
+    Table::of(&crate::data::credits::sSpritePalette_MonBg);
 static sSpriteSheet_MonBg: Table<CArray<SpriteSheet, 2>> =
-    Table((&raw const crate::data::credits::sSpriteSheet_MonBg).cast());
+    Table::of(&crate::data::credits::sSpriteSheet_MonBg);
 static sSpriteTemplate_CreditsMonBg: Table<SpriteTemplate> =
-    Table((&raw const crate::data::credits::sSpriteTemplate_CreditsMonBg).cast());
+    Table::of(&crate::data::credits::sSpriteTemplate_CreditsMonBg);
 static sTheEnd_LetterMap_D: Table<CArray<u8, 15>> =
-    Table((&raw const crate::data::credits::sTheEnd_LetterMap_D).cast());
+    Table::of(&crate::data::credits::sTheEnd_LetterMap_D);
 static sTheEnd_LetterMap_E: Table<CArray<u8, 15>> =
-    Table((&raw const crate::data::credits::sTheEnd_LetterMap_E).cast());
+    Table::of(&crate::data::credits::sTheEnd_LetterMap_E);
 static sTheEnd_LetterMap_H: Table<CArray<u8, 15>> =
-    Table((&raw const crate::data::credits::sTheEnd_LetterMap_H).cast());
+    Table::of(&crate::data::credits::sTheEnd_LetterMap_H);
 static sTheEnd_LetterMap_N: Table<CArray<u8, 15>> =
-    Table((&raw const crate::data::credits::sTheEnd_LetterMap_N).cast());
+    Table::of(&crate::data::credits::sTheEnd_LetterMap_N);
 static sTheEnd_LetterMap_T: Table<CArray<u8, 15>> =
-    Table((&raw const crate::data::credits::sTheEnd_LetterMap_T).cast());
+    Table::of(&crate::data::credits::sTheEnd_LetterMap_T);
 static sWindowTemplates: Table<CArray<WindowTemplate, 2>> =
-    Table((&raw const crate::data::credits::sWindowTemplates).cast());
+    Table::of(&crate::data::credits::sWindowTemplates);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sUnkVar: crate::global::Global<i16> = crate::global::Global::new(0);
@@ -1173,27 +1172,33 @@ fn LoadBikeScene(scene: u8, taskId: u8) -> u8 {
         }
         2 => {
             if crate::gl!((crate::save_blocks::save2()).playerGender) == MALE {
-                LoadCompressedSpriteSheet(crate::global::cell(
-                    (*crate::c::view::<CArray<CompressedSpriteSheet, 0>, _>(
-                        &crate::data::intro_credits_graphics::gSpriteSheet_CreditsBrendan,
-                    ))
-                    .as_ptr()
-                    .cast_mut(),
-                ));
-                LoadCompressedSpriteSheet(crate::global::cell(
-                    (*crate::c::view::<CArray<CompressedSpriteSheet, 0>, _>(
-                        &crate::data::intro_credits_graphics::gSpriteSheet_CreditsRivalMay,
-                    ))
-                    .as_ptr()
-                    .cast_mut(),
-                ));
-                LoadCompressedSpriteSheet(crate::global::cell(
-                    (*crate::c::view::<CArray<CompressedSpriteSheet, 0>, _>(
-                        &crate::data::intro_credits_graphics::gSpriteSheet_CreditsBicycle,
-                    ))
-                    .as_ptr()
-                    .cast_mut(),
-                ));
+                LoadCompressedSpriteSheet(
+                    crate::global::Rom::of(
+                        &(*crate::c::view::<CArray<CompressedSpriteSheet, 0>, _>(
+                            &crate::data::intro_credits_graphics::gSpriteSheet_CreditsBrendan,
+                        ))[0],
+                    )
+                    .link()
+                    .r(),
+                );
+                LoadCompressedSpriteSheet(
+                    crate::global::Rom::of(
+                        &(*crate::c::view::<CArray<CompressedSpriteSheet, 0>, _>(
+                            &crate::data::intro_credits_graphics::gSpriteSheet_CreditsRivalMay,
+                        ))[0],
+                    )
+                    .link()
+                    .r(),
+                );
+                LoadCompressedSpriteSheet(
+                    crate::global::Rom::of(
+                        &(*crate::c::view::<CArray<CompressedSpriteSheet, 0>, _>(
+                            &crate::data::intro_credits_graphics::gSpriteSheet_CreditsBicycle,
+                        ))[0],
+                    )
+                    .link()
+                    .r(),
+                );
                 LoadSpritePalettes(crate::global::Link::table(
                     &crate::data::intro_credits_graphics::gSpritePalettes_Credits,
                 ));
@@ -1206,27 +1211,33 @@ fn LoadBikeScene(scene: u8, taskId: u8) -> u8 {
                 crate::gl!(gSprites[spriteId].callback = Some(SpriteCB_Rival));
                 crate::gl!(gSprites[spriteId].anims = crate::global::Rom::of(&sAnims_Rival[0]));
             } else {
-                LoadCompressedSpriteSheet(crate::global::cell(
-                    (*crate::c::view::<CArray<CompressedSpriteSheet, 0>, _>(
-                        &crate::data::intro_credits_graphics::gSpriteSheet_CreditsMay,
-                    ))
-                    .as_ptr()
-                    .cast_mut(),
-                ));
-                LoadCompressedSpriteSheet(crate::global::cell(
-                    (*crate::c::view::<CArray<CompressedSpriteSheet, 0>, _>(
-                        &crate::data::intro_credits_graphics::gSpriteSheet_CreditsRivalBrendan,
-                    ))
-                    .as_ptr()
-                    .cast_mut(),
-                ));
-                LoadCompressedSpriteSheet(crate::global::cell(
-                    (*crate::c::view::<CArray<CompressedSpriteSheet, 0>, _>(
-                        &crate::data::intro_credits_graphics::gSpriteSheet_CreditsBicycle,
-                    ))
-                    .as_ptr()
-                    .cast_mut(),
-                ));
+                LoadCompressedSpriteSheet(
+                    crate::global::Rom::of(
+                        &(*crate::c::view::<CArray<CompressedSpriteSheet, 0>, _>(
+                            &crate::data::intro_credits_graphics::gSpriteSheet_CreditsMay,
+                        ))[0],
+                    )
+                    .link()
+                    .r(),
+                );
+                LoadCompressedSpriteSheet(
+                    crate::global::Rom::of(
+                        &(*crate::c::view::<CArray<CompressedSpriteSheet, 0>, _>(
+                            &crate::data::intro_credits_graphics::gSpriteSheet_CreditsRivalBrendan,
+                        ))[0],
+                    )
+                    .link()
+                    .r(),
+                );
+                LoadCompressedSpriteSheet(
+                    crate::global::Rom::of(
+                        &(*crate::c::view::<CArray<CompressedSpriteSheet, 0>, _>(
+                            &crate::data::intro_credits_graphics::gSpriteSheet_CreditsBicycle,
+                        ))[0],
+                    )
+                    .link()
+                    .r(),
+                );
                 LoadSpritePalettes(crate::global::Link::table(
                     &crate::data::intro_credits_graphics::gSpritePalettes_Credits,
                 ));

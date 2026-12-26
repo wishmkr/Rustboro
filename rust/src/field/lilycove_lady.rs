@@ -42,29 +42,29 @@ use core::ptr::null_mut;
 // Data tables (translate with cdata.py): sContestLadyMonGfxId sLilycoveLadyGfxId sQuizLadyQuestion1 sQuizLadyQuestion2 sQuizLadyQuestion3 sQuizLadyQuestion4 sQuizLadyQuestion5 sQuizLadyQuestion6 sQuizLadyQuestion7 sQuizLadyQuestion8 sQuizLadyQuestion9 sQuizLadyQuestion10 sQuizLadyQuestion11 sQuizLadyQuestion12 sQuizLadyQuestion13 sQuizLadyQuestion14 sQuizLadyQuestion15 sQuizLadyQuestion16 sQuizLadyQuizQuestions sQuizLadyQuizAnswers sQuizLadyPrizes sFavorLadyRequests sFavorLadyAcceptedItems_Slippery sFavorLadyAcceptedItems_Roundish sFavorLadyAcceptedItems_Whamish sFavorLadyAcceptedItems_Shiny sFavorLadyAcceptedItems_Sticky sFavorLadyAcceptedItems_Pointy sFavorLadyAcceptedItemLists sFavorLadyPrizes sContestLadyMonNames sContestLadyCategoryNames sContestNames sContestLadyMonSpecies
 
 static sContestLadyCategoryNames: Table<CArray<crate::global::Link<u8>, 5>> =
-    Table((&raw const crate::data::lilycove_lady::sContestLadyCategoryNames).cast());
+    Table::of(&crate::data::lilycove_lady::sContestLadyCategoryNames);
 static sContestLadyMonGfxId: Table<CArray<u16, 5>> =
-    Table((&raw const crate::data::lilycove_lady::sContestLadyMonGfxId).cast());
+    Table::of(&crate::data::lilycove_lady::sContestLadyMonGfxId);
 static sContestLadyMonNames: Table<CArray<crate::global::Link<u8>, 5>> =
-    Table((&raw const crate::data::lilycove_lady::sContestLadyMonNames).cast());
+    Table::of(&crate::data::lilycove_lady::sContestLadyMonNames);
 static sContestLadyMonSpecies: Table<CArray<u16, 5>> =
-    Table((&raw const crate::data::lilycove_lady::sContestLadyMonSpecies).cast());
+    Table::of(&crate::data::lilycove_lady::sContestLadyMonSpecies);
 static sContestNames: Table<CArray<crate::global::Link<u8>, 5>> =
-    Table((&raw const crate::data::lilycove_lady::sContestNames).cast());
+    Table::of(&crate::data::lilycove_lady::sContestNames);
 static sFavorLadyAcceptedItemLists: Table<CArray<crate::global::Link<u16>, 6>> =
-    Table((&raw const crate::data::lilycove_lady::sFavorLadyAcceptedItemLists).cast());
+    Table::of(&crate::data::lilycove_lady::sFavorLadyAcceptedItemLists);
 static sFavorLadyPrizes: Table<CArray<u16, 6>> =
-    Table((&raw const crate::data::lilycove_lady::sFavorLadyPrizes).cast());
+    Table::of(&crate::data::lilycove_lady::sFavorLadyPrizes);
 static sFavorLadyRequests: Table<CArray<crate::global::Link<u8>, 6>> =
-    Table((&raw const crate::data::lilycove_lady::sFavorLadyRequests).cast());
+    Table::of(&crate::data::lilycove_lady::sFavorLadyRequests);
 static sLilycoveLadyGfxId: Table<CArray<u16, 3>> =
-    Table((&raw const crate::data::lilycove_lady::sLilycoveLadyGfxId).cast());
+    Table::of(&crate::data::lilycove_lady::sLilycoveLadyGfxId);
 static sQuizLadyPrizes: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::lilycove_lady::sQuizLadyPrizes).cast());
+    Table::of(&crate::data::lilycove_lady::sQuizLadyPrizes);
 static sQuizLadyQuizAnswers: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::lilycove_lady::sQuizLadyQuizAnswers).cast());
+    Table::of(&crate::data::lilycove_lady::sQuizLadyQuizAnswers);
 static sQuizLadyQuizQuestions: Table<CArray<crate::global::Link<u16>, 16>> =
-    Table((&raw const crate::data::lilycove_lady::sQuizLadyQuizQuestions).cast());
+    Table::of(&crate::data::lilycove_lady::sQuizLadyQuizQuestions);
 
 #[cfg_attr(target_os = "none", unsafe(link_section = "ewram_data"))]
 pub(crate) static sFavorLadyPtr: crate::global::Slot<LilycoveLadyFavor> =

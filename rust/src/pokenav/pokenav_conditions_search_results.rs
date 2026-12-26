@@ -134,39 +134,30 @@ const CONDITION_SEARCH_FUNC_PAGE_DOWN: u32 = 4;
 const CONDITION_SEARCH_FUNC_PAGE_UP: u32 = 3;
 const CONDITION_SEARCH_FUNC_SELECT_MON: u32 = 6;
 
-static sConditionSearchLoopedTaskFuncs: Table<CArray<Option<fn(i32) -> u32>, 4>> = Table(
-    (&raw const crate::data::pokenav_conditions_search_results::sConditionSearchLoopedTaskFuncs)
-        .cast(),
-);
-static sConditionSearchResultBgTemplates: Table<CArray<BgTemplate, 2>> = Table(
-    (&raw const crate::data::pokenav_conditions_search_results::sConditionSearchResultBgTemplates)
-        .cast(),
-);
-static sConditionSearchResultFramePal: Table<CArray<u16, 16>> = Table(
-    (&raw const crate::data::pokenav_conditions_search_results::sConditionSearchResultFramePal)
-        .cast(),
-);
-static sConditionSearchResultTilemap: Table<CArray<u32, 49>> = Table(
-    (&raw const crate::data::pokenav_conditions_search_results::sConditionSearchResultTilemap)
-        .cast(),
-);
-static sConditionSearchResultTiles: Table<CArray<u32, 50>> = Table(
-    (&raw const crate::data::pokenav_conditions_search_results::sConditionSearchResultTiles).cast(),
-);
+static sConditionSearchLoopedTaskFuncs: Table<CArray<Option<fn(i32) -> u32>, 4>> =
+    Table::of(&crate::data::pokenav_conditions_search_results::sConditionSearchLoopedTaskFuncs);
+static sConditionSearchResultBgTemplates: Table<CArray<BgTemplate, 2>> =
+    Table::of(&crate::data::pokenav_conditions_search_results::sConditionSearchResultBgTemplates);
+static sConditionSearchResultFramePal: Table<CArray<u16, 16>> =
+    Table::of(&crate::data::pokenav_conditions_search_results::sConditionSearchResultFramePal);
+static sConditionSearchResultTilemap: Table<CArray<u32, 49>> =
+    Table::of(&crate::data::pokenav_conditions_search_results::sConditionSearchResultTilemap);
+static sConditionSearchResultTiles: Table<CArray<u32, 50>> =
+    Table::of(&crate::data::pokenav_conditions_search_results::sConditionSearchResultTiles);
 static sListBg_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::pokenav_conditions_search_results::sListBg_Pal).cast());
+    Table::of(&crate::data::pokenav_conditions_search_results::sListBg_Pal);
 static sSearchMonDataIds: Table<CArray<u32, 5>> =
-    Table((&raw const crate::data::pokenav_conditions_search_results::sSearchMonDataIds).cast());
-static sSearchResultListMenuWindowTemplate: Table<WindowTemplate> = Table((&raw const crate::data::pokenav_conditions_search_results::sSearchResultListMenuWindowTemplate).cast());
-static sSearchResultLoopTaskFuncs: Table<CArray<Option<fn(i32) -> u32>, 7>> = Table(
-    (&raw const crate::data::pokenav_conditions_search_results::sSearchResultLoopTaskFuncs).cast(),
-);
+    Table::of(&crate::data::pokenav_conditions_search_results::sSearchMonDataIds);
+static sSearchResultListMenuWindowTemplate: Table<WindowTemplate> =
+    Table::of(&crate::data::pokenav_conditions_search_results::sSearchResultListMenuWindowTemplate);
+static sSearchResultLoopTaskFuncs: Table<CArray<Option<fn(i32) -> u32>, 7>> =
+    Table::of(&crate::data::pokenav_conditions_search_results::sSearchResultLoopTaskFuncs);
 static sText_FemaleSymbol: Table<CArray<u8, 12>> =
-    Table((&raw const crate::data::pokenav_conditions_search_results::sText_FemaleSymbol).cast());
+    Table::of(&crate::data::pokenav_conditions_search_results::sText_FemaleSymbol);
 static sText_MaleSymbol: Table<CArray<u8, 12>> =
-    Table((&raw const crate::data::pokenav_conditions_search_results::sText_MaleSymbol).cast());
+    Table::of(&crate::data::pokenav_conditions_search_results::sText_MaleSymbol);
 static sText_NoGenderSymbol: Table<CArray<u8, 2>> =
-    Table((&raw const crate::data::pokenav_conditions_search_results::sText_NoGenderSymbol).cast());
+    Table::of(&crate::data::pokenav_conditions_search_results::sText_NoGenderSymbol);
 
 /// `AddTextPrinterParameterized` with this module's view of its types.
 #[inline]
@@ -848,13 +839,16 @@ fn CreateSearchResultsList() {
     template.maxShowed = 8;
     template.fillValue = 2;
     template.fontId = FONT_NORMAL;
-    template.bufferItemFunc = unsafe {
-        /* SAFETY: a pointer of the same size, stored as a number. */
-        core::mem::transmute::<
-            Option<fn(crate::global::Ref<PokenavMonListItem>, crate::global::Link<u8>)>,
-            Option<fn(crate::global::Ref<PokenavListItem>, crate::global::Link<u8>)>,
-        >(Some(BufferSearchMonListItem))
-    };
+    template.bufferItemFunc = Some(
+        |item: crate::global::Ref<PokenavListItem>, dest: crate::global::Link<u8>| {
+            BufferSearchMonListItem(
+                crate::global::Loan::to(item)
+                    .cast::<PokenavMonListItem>()
+                    .r(),
+                dest,
+            )
+        },
+    );
     template.iconDrawFunc = None;
     CreatePokenavList(
         crate::global::Rom::of(&sConditionSearchResultBgTemplates[1])

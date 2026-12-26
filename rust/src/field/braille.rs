@@ -390,27 +390,23 @@ fn handle_char(printer: Printer) -> u16 {
 fn decompress_glyph_braille(glyph: u16) {
     let glyph = usize::from(glyph);
     let glyphs = sFont_Braille
-        .as_ptr()
+        .rom()
         .cast::<u16>()
         .wrapping_add(0x100 * (glyph / 8) + 0x10 * (glyph % 8));
     // SAFETY (for all four): the cell\'s tiles, and the glyph buffer, which has
     // room for four.
-    unsafe { DecompressGlyphTile(crate::global::Rom::new(glyphs.cast()), glyph_top().cast()) };
-    unsafe {
-        DecompressGlyphTile(
-            crate::global::Rom::new(glyphs.wrapping_add(0x8).cast()),
-            glyph_top().add(8).cast(),
-        )
+    {
+        DecompressGlyphTile(glyphs.cast(), glyph_top().cast())
     };
-    unsafe {
-        DecompressGlyphTile(
-            crate::global::Rom::new(glyphs.wrapping_add(0x80).cast()),
-            glyph_bottom().cast(),
-        )
+    {
+        DecompressGlyphTile(glyphs.wrapping_add(0x8).cast(), glyph_top().add(8).cast())
     };
-    unsafe {
+    {
+        DecompressGlyphTile(glyphs.wrapping_add(0x80).cast(), glyph_bottom().cast())
+    };
+    {
         DecompressGlyphTile(
-            crate::global::Rom::new(glyphs.wrapping_add(0x88).cast()),
+            glyphs.wrapping_add(0x88).cast(),
             glyph_bottom().add(8).cast(),
         )
     };

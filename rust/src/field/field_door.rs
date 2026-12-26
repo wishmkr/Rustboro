@@ -97,13 +97,13 @@ const DOOR_TILE_START_SIZE1: u16 = 1016;
 const DOOR_TILE_START_SIZE2: u16 = 1008;
 
 static sBigDoorOpenAnimFrames: Table<CArray<DoorAnimFrame, 5>> =
-    Table((&raw const crate::data::field_door::sBigDoorOpenAnimFrames).cast());
+    Table::of(&crate::data::field_door::sBigDoorOpenAnimFrames);
 static sDoorAnimGraphicsTable: Table<CArray<DoorGraphics, 54>> =
-    Table((&raw const crate::data::field_door::sDoorAnimGraphicsTable).cast());
+    Table::of(&crate::data::field_door::sDoorAnimGraphicsTable);
 static sDoorCloseAnimFrames: Table<CArray<DoorAnimFrame, 5>> =
-    Table((&raw const crate::data::field_door::sDoorCloseAnimFrames).cast());
+    Table::of(&crate::data::field_door::sDoorCloseAnimFrames);
 static sDoorOpenAnimFrames: Table<CArray<DoorAnimFrame, 5>> =
-    Table((&raw const crate::data::field_door::sDoorOpenAnimFrames).cast());
+    Table::of(&crate::data::field_door::sDoorOpenAnimFrames);
 
 /// `CpuFastSet` with this module's view of its types.
 #[inline]
@@ -300,12 +300,15 @@ fn AnimateDoorFrame(
 pub(crate) fn Task_AnimateDoor(taskId: u8) {
     let data: crate::global::Loan<'_, u16> =
         crate::global::Loan::to(crate::gl!(&gTasks[taskId].data[0])).cast();
-    let frames: &crate::global::Global<DoorAnimFrame> = crate::global::cell(
-        ((*data as i32) << 16 | *data.at(1) as i32) as usize as *mut DoorAnimFrame,
-    );
-    let gfx: &crate::global::Global<DoorGraphics> = crate::global::cell(
-        ((*data.at(2) as i32) << 16 | *data.at(3) as i32) as usize as *mut DoorGraphics,
-    );
+    let frames: &crate::global::Global<DoorAnimFrame> =
+        crate::global::Link::<u8>::mapped(((*data as i32) << 16 | *data.at(1) as i32) as usize)
+            .cast::<DoorAnimFrame>()
+            .r();
+    let gfx: &crate::global::Global<DoorGraphics> = crate::global::Link::<u8>::mapped(
+        ((*data.at(2) as i32) << 16 | *data.at(3) as i32) as usize,
+    )
+    .cast::<DoorGraphics>()
+    .r();
     if AnimateDoorFrame(gfx, crate::global::Loan::to(frames), data.cast()) == FALSE as u32 {
         DestroyTask(taskId);
     }

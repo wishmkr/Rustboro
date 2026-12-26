@@ -154,7 +154,7 @@ fn RequestDma3Copy(
 #[inline]
 fn StringCopy<'a>(
     a0: crate::global::Loan<'a, u8>,
-    a1: crate::global::Loan<'a, u8>,
+    a1: crate::global::Loan<'_, u8>,
 ) -> crate::global::Loan<'a, u8> {
     crate::string_util::StringCopy(a0 as _, a1.rom().cast()).cast()
 }
@@ -229,42 +229,41 @@ const POKEBALL_ICON_EMPTY: u16 = 20482;
 const POKEBALL_ICON_TOP: u16 = 20480;
 
 static sCallMsgBoxWindowTemplate: Table<WindowTemplate> =
-    Table((&raw const crate::data::pokenav_match_call_gfx::sCallMsgBoxWindowTemplate).cast());
+    Table::of(&crate::data::pokenav_match_call_gfx::sCallMsgBoxWindowTemplate);
 static sCallWindow_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::pokenav_match_call_gfx::sCallWindow_Pal).cast());
+    Table::of(&crate::data::pokenav_match_call_gfx::sCallWindow_Pal);
 static sListWindow_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::pokenav_match_call_gfx::sListWindow_Pal).cast());
+    Table::of(&crate::data::pokenav_match_call_gfx::sListWindow_Pal);
 static sMatchCallBgTemplates: Table<CArray<BgTemplate, 3>> =
-    Table((&raw const crate::data::pokenav_match_call_gfx::sMatchCallBgTemplates).cast());
+    Table::of(&crate::data::pokenav_match_call_gfx::sMatchCallBgTemplates);
 static sMatchCallInfoBoxWindowTemplate: Table<WindowTemplate> =
-    Table((&raw const crate::data::pokenav_match_call_gfx::sMatchCallInfoBoxWindowTemplate).cast());
-static sMatchCallLocationWindowTemplate: Table<WindowTemplate> = Table(
-    (&raw const crate::data::pokenav_match_call_gfx::sMatchCallLocationWindowTemplate).cast(),
-);
+    Table::of(&crate::data::pokenav_match_call_gfx::sMatchCallInfoBoxWindowTemplate);
+static sMatchCallLocationWindowTemplate: Table<WindowTemplate> =
+    Table::of(&crate::data::pokenav_match_call_gfx::sMatchCallLocationWindowTemplate);
 static sMatchCallLoopTaskFuncs: Table<CArray<Option<fn(i32) -> u32>, 16>> =
-    Table((&raw const crate::data::pokenav_match_call_gfx::sMatchCallLoopTaskFuncs).cast());
+    Table::of(&crate::data::pokenav_match_call_gfx::sMatchCallLoopTaskFuncs);
 static sMatchCallOptionTexts: Table<CArray<crate::global::Link<u8>, 3>> =
-    Table((&raw const crate::data::pokenav_match_call_gfx::sMatchCallOptionTexts).cast());
+    Table::of(&crate::data::pokenav_match_call_gfx::sMatchCallOptionTexts);
 static sMatchCallUI_Gfx: Table<CArray<u32, 41>> =
-    Table((&raw const crate::data::pokenav_match_call_gfx::sMatchCallUI_Gfx).cast());
+    Table::of(&crate::data::pokenav_match_call_gfx::sMatchCallUI_Gfx);
 static sMatchCallUI_Pal: Table<CArray<u16, 16>> =
-    Table((&raw const crate::data::pokenav_match_call_gfx::sMatchCallUI_Pal).cast());
+    Table::of(&crate::data::pokenav_match_call_gfx::sMatchCallUI_Pal);
 static sMatchCallUI_Tilemap: Table<CArray<u32, 49>> =
-    Table((&raw const crate::data::pokenav_match_call_gfx::sMatchCallUI_Tilemap).cast());
+    Table::of(&crate::data::pokenav_match_call_gfx::sMatchCallUI_Tilemap);
 static sOptionsCursorSpritePalettes: Table<CArray<SpritePalette, 2>> =
-    Table((&raw const crate::data::pokenav_match_call_gfx::sOptionsCursorSpritePalettes).cast());
+    Table::of(&crate::data::pokenav_match_call_gfx::sOptionsCursorSpritePalettes);
 static sOptionsCursorSpriteSheets: Table<CArray<CompressedSpriteSheet, 1>> =
-    Table((&raw const crate::data::pokenav_match_call_gfx::sOptionsCursorSpriteSheets).cast());
+    Table::of(&crate::data::pokenav_match_call_gfx::sOptionsCursorSpriteSheets);
 static sOptionsCursorSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::pokenav_match_call_gfx::sOptionsCursorSpriteTemplate).cast());
+    Table::of(&crate::data::pokenav_match_call_gfx::sOptionsCursorSpriteTemplate);
 static sPokeball_Gfx: Table<CArray<u32, 11>> =
-    Table((&raw const crate::data::pokenav_match_call_gfx::sPokeball_Gfx).cast());
+    Table::of(&crate::data::pokenav_match_call_gfx::sPokeball_Gfx);
 static sPokeball_Pal: Table<CArray<u16, 32>> =
-    Table((&raw const crate::data::pokenav_match_call_gfx::sPokeball_Pal).cast());
+    Table::of(&crate::data::pokenav_match_call_gfx::sPokeball_Pal);
 static sText_CallingDots: Table<CArray<u8, 19>> =
-    Table((&raw const crate::data::pokenav_match_call_gfx::sText_CallingDots).cast());
+    Table::of(&crate::data::pokenav_match_call_gfx::sText_CallingDots);
 static sTrainerPicSpriteTemplate: Table<SpriteTemplate> =
-    Table((&raw const crate::data::pokenav_match_call_gfx::sTrainerPicSpriteTemplate).cast());
+    Table::of(&crate::data::pokenav_match_call_gfx::sTrainerPicSpriteTemplate);
 
 /// `AddTextPrinterParameterized` with this module's view of its types.
 #[inline]
@@ -938,13 +937,16 @@ fn CreateMatchCallList() {
     template.maxShowed = 8;
     template.fillValue = 3;
     template.fontId = FONT_NARROW;
-    template.bufferItemFunc = unsafe {
-        /* SAFETY: a pointer of the same size, stored as a number. */
-        core::mem::transmute::<
-            Option<fn(crate::global::Ref<PokenavMatchCallEntry>, crate::global::Link<u8>)>,
-            Option<fn(crate::global::Ref<PokenavListItem>, crate::global::Link<u8>)>,
-        >(Some(BufferMatchCallNameAndDesc))
-    };
+    template.bufferItemFunc = Some(
+        |item: crate::global::Ref<PokenavListItem>, dest: crate::global::Link<u8>| {
+            BufferMatchCallNameAndDesc(
+                crate::global::Loan::to(item)
+                    .cast::<PokenavMatchCallEntry>()
+                    .r(),
+                dest,
+            )
+        },
+    );
     template.iconDrawFunc = Some(TryDrawRematchPokeballIcon);
     CreatePokenavList(
         crate::global::Rom::of(&sMatchCallBgTemplates[2]).link().r(),
@@ -1093,14 +1095,7 @@ fn PrintMatchCallLocation(gfx: &crate::global::Global<Pokenav_MatchCallGfx>, del
     let index: i32 = PokenavList_GetSelectedIndex() as i32 + delta;
     let mapSec: i32 = GetMatchCallMapSec(index) as i32;
     if mapSec != MAPSEC_NONE as i32 {
-        GetMapName(
-            unsafe {
-                /* SAFETY: the pointer is to memory the game keeps, as in C. */
-                crate::global::Link::new(mapName.as_mut_ptr())
-            },
-            mapSec as u16,
-            0,
-        );
+        GetMapName(crate::global::Loan::items(&mut mapName), mapSec as u16, 0);
     } else {
         StringCopy(
             crate::global::Loan::items(&mut mapName),
@@ -1109,20 +1104,14 @@ fn PrintMatchCallLocation(gfx: &crate::global::Global<Pokenav_MatchCallGfx>, del
     }
     let x: i32 = GetStringCenterAlignXOffset(
         FONT_NARROW as i32,
-        unsafe {
-            /* SAFETY: a local, which `GetStringCenterAlignXOffset` doesn't keep. */
-            crate::global::Link::new(mapName.as_mut_ptr())
-        },
+        crate::global::Loan::items(&mut mapName),
         88,
     );
     FillWindowPixelBuffer(crate::gl!(gfx.locWindowId) as u8, 17);
     AddTextPrinterParameterized(
         crate::gl!(gfx.locWindowId) as u8,
         FONT_NARROW,
-        unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new(mapName.as_mut_ptr())
-        },
+        crate::global::Loan::items(&mut mapName),
         x as u8,
         1,
         0,
@@ -1281,14 +1270,8 @@ fn AllocMatchCallSprites() {
     spriteSheet.size = 2048;
     spriteSheet.tag = GFXTAG_TRAINER_PIC;
     crate::gl!(
-        gfx.trainerPicGfxPtr = unsafe {
-            /* SAFETY: the pointer is to memory the game keeps, as in C. */
-            crate::global::Link::new((OBJ_VRAM0 as usize as *mut u8).at(LoadSpriteSheet({
-                /* SAFETY: a local, which `LoadSpriteSheet` doesn't keep. */
-                crate::global::Link::new(&raw mut spriteSheet)
-            }) as i32
-                * 0x20))
-        }
+        gfx.trainerPicGfxPtr = crate::global::Link::<u8>::vram(OBJ_VRAM0 as usize)
+            .at(LoadSpriteSheet(crate::global::Loan::of(&mut spriteSheet)) as i32 * 0x20)
     );
     let paletteNum: u8 = AllocSpritePalette(PALTAG_TRAINER_PIC);
     crate::gl!(gfx.trainerPicPalOffset = 0x100 + paletteNum as u16 * 16);
